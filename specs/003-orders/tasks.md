@@ -4,12 +4,12 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Cấu hình hỗ trợ kiểm thử đơn (tạo món, kho, thanh toán) trong `cafe-be/src/test/java/com/artisan/cafe/support/Fixtures.java`
+- [X] T001 Cấu hình hỗ trợ kiểm thử đơn (tạo món, kho, thanh toán) trong `cafe-be/src/test/java/com/artisan/cafe/support/Fixtures.java`
 
 ## Phase 2: Foundational
 
-- [ ] T002 Sửa bộ lọc file kiểm thử trong `database/run.ps1` (đang chỉ nhận `0[1-9]_`, sẽ bỏ sót `10_` trở đi) rồi viết kiểm thử SQL trong `database/tests/08_orders_foundation.sql`
-- [ ] T003 Migration `database/migrations/V11__orders_foundation.sql`
+- [X] T002 Sửa bộ lọc file kiểm thử trong `database/run.ps1` (đang chỉ nhận `0[1-9]_`, sẽ bỏ sót `10_` trở đi) rồi viết kiểm thử SQL trong `database/tests/08_orders_foundation.sql`
+- [X] T003 Migration `database/migrations/V11__orders_foundation.sql`
 - [ ] T004 Kiểm thử và thêm claim `typ` trong `common/security/` (G01)
 - [ ] T005 Khai báo `app.customer_id` trong `common/db/SessionContextTransactionManager.java` (G02)
 - [ ] T006 Khóa đăng nhập sau 5 lần sai trong `auth/AuthService.java` (G05)
