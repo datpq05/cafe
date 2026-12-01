@@ -54,7 +54,7 @@ public class OrderItem {
     @Column(insertable = false, updatable = false)
     private Long costAmount;
     @Enumerated(EnumType.STRING)
-    @Column(insertable = false, updatable = false)
+    @Column(insertable = false)
     private KitchenStatus kitchenStatus;
     @Column(insertable = false, updatable = false)
     private OffsetDateTime deductedAt;
