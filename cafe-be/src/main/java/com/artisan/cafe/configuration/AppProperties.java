@@ -21,6 +21,7 @@ public class AppProperties {
     private Jwt jwt = new Jwt();
     private Cors cors = new Cors();
     private String devPassword;
+    private String mediaDir = "./data/media";
     private Vnpay vnpay = new Vnpay();
 
     @Getter

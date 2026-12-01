@@ -1,14 +1,17 @@
 package com.artisan.cafe.service.impl;
 
+import com.artisan.cafe.common.enums.ErrorCode;
 import com.artisan.cafe.common.enums.ProductStatus;
 import com.artisan.cafe.dto.response.CategoryResponse;
 import com.artisan.cafe.dto.response.PageResponse;
 import com.artisan.cafe.dto.response.ProductResponse;
+import com.artisan.cafe.exception.AppException;
 import com.artisan.cafe.exception.NotFoundException;
 import com.artisan.cafe.mapper.MenuMapper;
 import com.artisan.cafe.model.Product;
 import com.artisan.cafe.repository.CategoryRepository;
 import com.artisan.cafe.repository.ProductRepository;
+import com.artisan.cafe.repository.ProductVariantRepository;
 import com.artisan.cafe.service.MenuService;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +31,7 @@ public class MenuServiceImpl implements MenuService {
 
     private final CategoryRepository categories;
     private final ProductRepository products;
+    private final ProductVariantRepository variants;
     private final MenuMapper mapper;
 
     @Override
@@ -56,6 +60,10 @@ public class MenuServiceImpl implements MenuService {
     @PreAuthorize("hasAuthority('PRODUCT_MANAGE')")
     public ProductResponse changeStatus(long id, ProductStatus status) {
         Product product = products.findById(id).orElseThrow(() -> new NotFoundException("Không tìm thấy món"));
+        if (status == ProductStatus.ACTIVE && !variants.existsByProductIdAndActiveTrue(id)) {
+            throw new AppException(ErrorCode.PRODUCT_NO_ACTIVE_VARIANT,
+                    "Món đang bán phải có ít nhất một size đang mở");
+        }
         product.setStatus(status);
         return mapper.toProduct(product);
     }

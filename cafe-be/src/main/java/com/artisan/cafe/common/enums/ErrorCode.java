@@ -31,7 +31,11 @@ public enum ErrorCode {
     REFUND_IN_PROGRESS(HttpStatus.CONFLICT),
     REFUND_EXCEEDS(HttpStatus.CONFLICT),
     REFUND_INVALID(HttpStatus.CONFLICT),
-    DISCOUNT_INVALID(HttpStatus.CONFLICT);
+    DISCOUNT_INVALID(HttpStatus.CONFLICT),
+    PRODUCT_HAS_ORDERS(HttpStatus.CONFLICT),
+    STALE_DATA(HttpStatus.CONFLICT),
+    PRODUCT_NO_ACTIVE_VARIANT(HttpStatus.CONFLICT),
+    PROMOTION_IN_USE(HttpStatus.CONFLICT);
 
     private final HttpStatus status;
 }

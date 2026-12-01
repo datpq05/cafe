@@ -37,6 +37,7 @@ services:
       CAFE_APP_DB_PASSWORD: ${CAFE_APP_DB_PASSWORD:?Thiếu CAFE_APP_DB_PASSWORD trong database/.env}
       CAFE_JWT_SECRET: ${CAFE_JWT_SECRET:?Thiếu CAFE_JWT_SECRET trong database/.env}
       CAFE_DEV_PASSWORD: ${CAFE_DEV_PASSWORD:-}
+      CAFE_MEDIA_DIR: /app/media
       CAFE_TRUSTED_PROXIES: ${CAFE_TRUSTED_PROXIES:-127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|0:0:0:0:0:0:0:1}
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
       VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
@@ -45,6 +46,8 @@ services:
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:8080/api/public/vnpay/return}
       VNPAY_FE_RETURN_URL: ${VNPAY_FE_RETURN_URL:-http://localhost:5173/payment-result}
       JAVA_TOOL_OPTIONS: -Xmx384m
+    volumes:
+      - cafe-media:/app/media
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -52,3 +55,6 @@ services:
       interval: 5s
       timeout: 4s
       retries: 40
+
+volumes:
+  cafe-media:

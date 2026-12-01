@@ -25,6 +25,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     ResponseEntity<ApiError> applicationError(AppException e) {
+        if (!e.getFields().isEmpty()) {
+            return ResponseEntity.status(e.getCode().getStatus())
+                    .body(new ApiError(e.getCode().name(), e.getMessage(), e.getFields()));
+        }
         return status(e.getCode().getStatus(), e.getCode().name(), e.getMessage());
     }
 
