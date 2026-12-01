@@ -2,7 +2,10 @@ package com.artisan.cafe.repository;
 
 import com.artisan.cafe.model.Order;
 import jakarta.persistence.LockModeType;
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -26,4 +29,13 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
 
     @EntityGraph(attributePaths = "table")
     Optional<Order> findWithTableById(long id);
+
+    @EntityGraph(attributePaths = "table")
+    Optional<Order> findWithTableByGuestToken(UUID guestToken);
+
+    /** Đơn web chưa xác nhận, chưa trả, quá hạn; hàng đang bị máy khác khóa thì bỏ qua. */
+    @Query(value = """
+            SELECT * FROM orders WHERE source = 'WEB' AND status = 'PENDING' AND payment_status IN ('UNPAID', 'FAILED')
+              AND created_at < :cutoff ORDER BY id LIMIT :batch FOR UPDATE SKIP LOCKED""", nativeQuery = true)
+    List<Order> lockExpiredWebOrders(@Param("cutoff") OffsetDateTime cutoff, @Param("batch") int batch);
 }

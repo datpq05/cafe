@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -20,6 +21,8 @@ public class CafeTable {
     private Long id;
     private String code;
     private int seats;
+    @Column(insertable = false, updatable = false)
+    private UUID qrToken;
     @Column(name = "is_dirty", insertable = false, updatable = false)
     private boolean dirty;
     @Column(name = "is_active")

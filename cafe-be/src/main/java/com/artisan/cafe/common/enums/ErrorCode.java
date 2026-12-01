@@ -16,7 +16,11 @@ public enum ErrorCode {
     PAYMENT_REQUIRED(HttpStatus.CONFLICT),
     ORDER_INVALID_TRANSITION(HttpStatus.CONFLICT),
     ORDER_LOCKED(HttpStatus.CONFLICT),
-    TABLE_UNAVAILABLE(HttpStatus.CONFLICT);
+    TABLE_UNAVAILABLE(HttpStatus.CONFLICT),
+    CHANNEL_CLOSED(HttpStatus.CONFLICT),
+    PRODUCT_UNAVAILABLE(HttpStatus.CONFLICT),
+    PRICE_CHANGED(HttpStatus.CONFLICT),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS);
 
     private final HttpStatus status;
 }

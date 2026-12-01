@@ -29,6 +29,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
+                        .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers("/ws", "/swagger", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         // Chặn quyền trước khi đọc và kiểm dữ liệu gửi lên; service vẫn kiểm lại.
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders", "/api/pos/orders/*")

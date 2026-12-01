@@ -15,4 +15,15 @@ public class SettingReader {
         return jdbc.sql("SELECT value #>> '{}' FROM settings WHERE key = :key").param("key", key)
                 .query(String.class).optional().map(Boolean::parseBoolean).orElse(fallback);
     }
+
+    public int integer(String key, int fallback) {
+        return jdbc.sql("SELECT value #>> '{}' FROM settings WHERE key = :key").param("key", key)
+                .query(String.class).optional().map(v -> {
+                    try {
+                        return Integer.parseInt(v);
+                    } catch (NumberFormatException e) {
+                        return fallback;
+                    }
+                }).orElse(fallback);
+    }
 }

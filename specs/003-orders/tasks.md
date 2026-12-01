@@ -26,9 +26,9 @@
 
 ## Phase 4: User Story 2 (P1)
 
-- [ ] T014 [US2] Kiểm thử trong `PublicOrderTests.java`
-- [ ] T015 [US2] Interface `service/PublicOrderService.java`, implementation `service/impl/PublicOrderServiceImpl.java`, giới hạn IP trong `configuration/`, kiểm tra `v_variant_availability`
-- [ ] T016 [US2] `service/impl/ExpireOrdersJob.java`
+- [X] T014 [US2] Kiểm thử trong `PublicOrderTests.java`
+- [X] T015 [US2] Interface `service/PublicOrderService.java`, implementation `service/impl/PublicOrderServiceImpl.java`, giới hạn IP trong `configuration/`, kiểm tra `v_variant_availability`
+- [X] T016 [US2] `service/impl/ExpireOrdersJob.java`
 
 ## Phase 5: User Story 3 (P1)
 

@@ -1,0 +1,154 @@
+package com.artisan.cafe.service.impl;
+
+import com.artisan.cafe.common.enums.ErrorCode;
+import com.artisan.cafe.common.enums.OrderChannel;
+import com.artisan.cafe.common.enums.OrderSource;
+import com.artisan.cafe.common.enums.OrderStatus;
+import com.artisan.cafe.configuration.CurrentUser;
+import com.artisan.cafe.configuration.PublicOrderRateLimiter;
+import com.artisan.cafe.dto.request.OrderItemRequest;
+import com.artisan.cafe.dto.request.PublicCreateOrderRequest;
+import com.artisan.cafe.dto.response.PublicOrderResponse;
+import com.artisan.cafe.dto.response.PublicTableResponse;
+import com.artisan.cafe.exception.AppException;
+import com.artisan.cafe.exception.NotFoundException;
+import com.artisan.cafe.mapper.OrderMapper;
+import com.artisan.cafe.model.CafeTable;
+import com.artisan.cafe.model.Order;
+import com.artisan.cafe.model.OrderItem;
+import com.artisan.cafe.repository.CafeTableRepository;
+import com.artisan.cafe.repository.OrderCatalogReader;
+import com.artisan.cafe.repository.OrderItemRepository;
+import com.artisan.cafe.repository.OrderRepository;
+import com.artisan.cafe.repository.PublicOrderReader;
+import com.artisan.cafe.repository.SettingReader;
+import com.artisan.cafe.service.PublicOrderService;
+import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class PublicOrderServiceImpl implements PublicOrderService {
+
+    private static final String ORDERS_TOPIC = "/topic/staff/orders";
+    private static final int MAX_UNITS_PER_LINE = 20;
+
+    private final OrderRepository orders;
+    private final OrderItemRepository items;
+    private final CafeTableRepository tables;
+    private final OrderCatalogReader catalog;
+    private final PublicOrderReader reader;
+    private final SettingReader settings;
+    private final OrderItemAssembler assembler;
+    private final OrderMapper mapper;
+    private final AfterCommitPublisher publisher;
+    private final PublicOrderRateLimiter limiter;
+    private final EntityManager em;
+
+    @Override
+    public PublicTableResponse table(UUID qrToken) {
+        CafeTable table = activeTable(qrToken);
+        return new PublicTableResponse(table.getCode(), reader.areaName(table.getId()));
+    }
+
+    @Override
+    @Transactional
+    public PublicOrderResponse create(PublicCreateOrderRequest request, String ip) {
+        if (!limiter.tryAcquire(ip)) {
+            throw new AppException(ErrorCode.TOO_MANY_REQUESTS, "Bạn đặt quá nhiều đơn, vui lòng thử lại sau ít phút");
+        }
+        for (OrderItemRequest line : request.getItems()) {
+            if (line.getQuantity() > MAX_UNITS_PER_LINE) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Mỗi dòng món tối đa " + MAX_UNITS_PER_LINE + " phần");
+            }
+        }
+        CafeTable table = resolveTable(request);
+        OrderSource source = table == null ? OrderSource.WEB : OrderSource.QR;
+        requireChannelOpen(request.getChannel());
+        if (request.getPickupAt() != null
+                && (request.getChannel() != OrderChannel.TAKEAWAY
+                || request.getPickupAt().isBefore(OffsetDateTime.now().minusMinutes(1)))) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Giờ lấy hàng không hợp lệ");
+        }
+
+        List<OrderItem> lines = assembler.build(request.getItems());
+        List<String> unavailable = catalog.productsOutOfStock(
+                request.getItems().stream().map(OrderItemRequest::getVariantId).distinct().toList(),
+                request.getChannel().name());
+        if (!unavailable.isEmpty()) {
+            throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, "Hết hàng: " + String.join(", ", unavailable));
+        }
+
+        Order order = new Order();
+        order.setChannel(request.getChannel());
+        order.setSource(source);
+        order.setTable(table);
+        order.setCustomerId(CurrentUser.customerId().orElse(null));
+        order.setGuestName(OrderItemAssembler.blankToNull(request.getGuestName()));
+        order.setGuestPhone(OrderItemAssembler.blankToNull(request.getGuestPhone()));
+        order.setNote(OrderItemAssembler.blankToNull(request.getNote()));
+        order.setPickupAt(request.getPickupAt());
+        orders.saveAndFlush(order);
+        em.refresh(order);
+
+        lines.forEach(line -> line.setOrder(order));
+        items.saveAllAndFlush(lines);
+        lines.forEach(em::refresh);
+        em.refresh(order);
+
+        if (request.getExpectedTotal() != null && request.getExpectedTotal() != order.getTotal()) {
+            throw new AppException(ErrorCode.PRICE_CHANGED,
+                    "Giá đã thay đổi, tổng mới là " + order.getTotal() + " đồng");
+        }
+        publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
+        return view(order);
+    }
+
+    @Override
+    public PublicOrderResponse track(UUID guestToken) {
+        return view(orders.findWithTableByGuestToken(guestToken)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn")));
+    }
+
+    private CafeTable resolveTable(PublicCreateOrderRequest request) {
+        if (request.getQrToken() == null) {
+            if (request.getChannel() != OrderChannel.TAKEAWAY) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Đặt tại bàn cần quét mã QR của bàn");
+            }
+            return null;
+        }
+        if (request.getChannel() != OrderChannel.DINE_IN) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Mã QR chỉ dùng để đặt tại bàn");
+        }
+        return activeTable(request.getQrToken());
+    }
+
+    private CafeTable activeTable(UUID qrToken) {
+        CafeTable table = tables.findByQrToken(qrToken).orElseThrow(() -> new NotFoundException("Không tìm thấy bàn"));
+        if (!table.isActive()) {
+            throw new NotFoundException("Không tìm thấy bàn");
+        }
+        return table;
+    }
+
+    private void requireChannelOpen(OrderChannel channel) {
+        String key = channel == OrderChannel.DINE_IN ? "order.allow_dine_in" : "order.allow_takeaway";
+        if (!settings.bool(key, true)) {
+            throw new AppException(ErrorCode.CHANNEL_CLOSED, "Quán đang tạm ngưng nhận đơn kênh này");
+        }
+    }
+
+    private PublicOrderResponse view(Order order) {
+        PublicOrderResponse response = mapper.toPublic(order);
+        response.setItems(mapper.toItems(items.findByOrder(order.getId())));
+        boolean waiting = order.getStatus() == OrderStatus.CONFIRMED || order.getStatus() == OrderStatus.PREPARING;
+        response.setOrdersAhead(waiting ? reader.ordersAhead(order.getId(), order.getBusinessDate()) : 0);
+        return response;
+    }
+}
