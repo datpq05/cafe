@@ -71,5 +71,11 @@
     `current_employee_id()` khi `payroll_periods.status IN ('FINALIZED', 'PAID')`, mở đúng một ngoại lệ qua
     `app.confirming_payslip` trong `payroll_guard()` và vẫn chặn mọi sửa đổi trực tiếp khác trên phiếu đã chốt.
 
+## V15: tổng hợp số dư quỹ
+
+26. `fund_balances()` (`SECURITY DEFINER`) trả `fund`, `sales_in`, `sales_refund`, `cash_in`, `cash_out`, `balance`
+    cho hai quỹ `CASH` và `BANK`, kiểm tra `has_permission(current_employee_id(), 'REPORT_VIEW')` và gộp cả các dòng
+    `cash_transactions` có `employee_id` mà không làm lộ chi tiết lương qua RLS.
+
 
 

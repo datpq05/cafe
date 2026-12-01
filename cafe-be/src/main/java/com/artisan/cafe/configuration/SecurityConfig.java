@@ -61,6 +61,26 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders/*/invoice", "/api/pos/invoices")
                         .hasAuthority("ORDER_PAYMENT")
                         .requestMatchers(HttpMethod.GET, "/api/admin/payments/review").hasAuthority("REPORT_VIEW")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/dashboard")
+                        .hasAnyAuthority("SHIFT_MANAGE", "REPORT_VIEW")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/orders")
+                        .hasAnyAuthority("REPORT_VIEW", "ORDER_CREATE")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/reports/**")
+                        .hasAuthority("REPORT_VIEW")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/cash-shifts")
+                        .hasAuthority("CASH_APPROVE")
+                        .requestMatchers("/api/admin/cash-transactions", "/api/admin/cash-transactions/**")
+                        .hasAuthority("REPORT_VIEW")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/funds", "/api/admin/audit-logs",
+                                "/api/admin/einvoices")
+                        .hasAuthority("REPORT_VIEW")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/orders/*/einvoice",
+                                "/api/admin/einvoices/*/retry", "/api/admin/einvoices/*/adjust")
+                        .hasAuthority("REPORT_VIEW")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/orders/*/einvoice")
+                        .hasAuthority("ORDER_PAYMENT")
+                        .requestMatchers("/api/admin/settings")
+                        .hasAuthority("USER_MANAGE")
                         .requestMatchers("/api/admin/employees/*/compensations",
                                 "/api/admin/employees/*/advances").hasAuthority("PAYROLL_FINALIZE")
                         .requestMatchers(HttpMethod.GET, "/api/admin/payrolls", "/api/admin/payrolls/*",
