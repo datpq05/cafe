@@ -23,6 +23,25 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 }) => {
   if (!product) return null;
 
+  return (
+    <ProductDetailModalContent
+      key={product.id}
+      product={product}
+      onClose={onClose}
+      onAddToCart={onAddToCart}
+    />
+  );
+};
+
+interface ProductDetailModalContentProps extends Omit<ProductDetailModalProps, 'product'> {
+  product: Product;
+}
+
+const ProductDetailModalContent: React.FC<ProductDetailModalContentProps> = ({
+  product,
+  onClose,
+  onAddToCart,
+}) => {
   const defaultSize = product.options?.sizes?.[0];
   const [selectedSize, setSelectedSize] = useState<ProductOption | undefined>(defaultSize);
   const [selectedSugar, setSelectedSugar] = useState<string>(

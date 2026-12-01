@@ -4,15 +4,15 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Cài thư viện đã duyệt trong plan vào `cafe-fe/package.json`; cấu hình vitest
-- [ ] T002 Chạy lint và build trên mã hiện tại, ghi lại lỗi có sẵn
+- [X] T001 Cài thư viện đã duyệt trong plan vào `cafe-fe/package.json`; cấu hình vitest
+- [X] T002 Chạy lint và build trên mã hiện tại, ghi lại lỗi có sẵn
 
 ## Phase 2: Foundational
 
-- [ ] T003 [P] Kiểm thử và `utils/money.ts`, `utils/datetime.ts`, `utils/idempotency.ts`
-- [ ] T004 [P] `styles/tokens.css`
-- [ ] T005 `services/http.ts`, xử lý lỗi và phiên, kiểm thử với msw
-- [ ] T006 `services/realtime.ts`
+- [X] T003 [P] Kiểm thử và `utils/money.ts`, `utils/datetime.ts`, `utils/idempotency.ts`
+- [X] T004 [P] `styles/tokens.css`
+- [X] T005 `services/http.ts`, xử lý lỗi và phiên, kiểm thử với msw
+- [X] T006 `services/realtime.ts`
 
 ## Phase 3: User Story 3 (P1)
 
