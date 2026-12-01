@@ -35,7 +35,11 @@ public enum ErrorCode {
     PRODUCT_HAS_ORDERS(HttpStatus.CONFLICT),
     STALE_DATA(HttpStatus.CONFLICT),
     PRODUCT_NO_ACTIVE_VARIANT(HttpStatus.CONFLICT),
-    PROMOTION_IN_USE(HttpStatus.CONFLICT);
+    PROMOTION_IN_USE(HttpStatus.CONFLICT),
+    STOCK_DIRECT_EDIT(HttpStatus.CONFLICT),
+    INGREDIENT_UNIT_LOCKED(HttpStatus.CONFLICT),
+    STOCK_DOC_LOCKED(HttpStatus.CONFLICT),
+    STOCK_LINE_INVALID(HttpStatus.BAD_REQUEST);
 
     private final HttpStatus status;
 }

@@ -1,0 +1,177 @@
+package com.artisan.cafe;
+
+import com.artisan.cafe.dto.response.RealtimeStatusResponse;
+import com.artisan.cafe.support.Fixtures;
+import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.JsonNode;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class StocktakeTests extends OrderTestBase {
+
+    @MockitoSpyBean
+    SimpMessagingTemplate messagingSpy;
+
+    private long managerId;
+    private String managerToken;
+    private long serverId;
+    private String serverToken;
+    private String baristaCode;
+    private String managerCode;
+    private String managerPin;
+
+    @BeforeAll
+    void init() throws Exception {
+        seedCatalog();
+        managerCode = Fixtures.unique("MGR-STK");
+        managerPin = "112233";
+        managerId = fixtures.employee(managerCode, "quanly_kiem", PASSWORD, managerPin, "MANAGER");
+        managerToken = fixtures.token("quanly_kiem", PASSWORD);
+
+        // Nhân viên có STOCK_MANAGE nhưng không có STOCK_APPROVE (dùng role riêng)
+        long noApproveRole = fixtures.role(Fixtures.unique("STOCK_CLERK"));
+        fixtures.permission(noApproveRole, "STOCK_MANAGE", false);
+        serverId = fixtures.employee(Fixtures.unique("CLK"), "thukho_no_approve", PASSWORD, null);
+        owner.sql("INSERT INTO employee_roles (employee_id, role_id) VALUES (?, ?)").param(serverId).param(noApproveRole).update();
+        serverToken = fixtures.token("thukho_no_approve", PASSWORD);
+
+        baristaCode = Fixtures.unique("BAR-PIN");
+    }
+
+    @Test
+    void kiemKhoLechThieuNguyenNhanTrungDongQuyenDuyetVaBanThemSauKhiDem() throws Exception {
+        long supId = fixtures.supplier(Fixtures.unique("NCC-STK"));
+        long ingId = fixtures.ingredient(Fixtures.unique("STK-ING"), Fixtures.unique("Matcha"), "RAW", "g");
+        owner.sql("UPDATE ingredients SET min_stock = 500, waste_limit_percent = 5 WHERE id = ?").param(ingId).update();
+        fixtures.receiveStock(managerId, supId, ingId, null, new BigDecimal("1000"), 100);
+
+        // Trùng nguyên liệu trong phiếu kiểm -> 400
+        mvc.perform(post("/api/admin/stock-documents")
+                        .header("Authorization", serverToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "kind", "COUNT",
+                                "lines", List.of(
+                                        Map.of("ingredientId", ingId, "actualQuantity", 900),
+                                        Map.of("ingredientId", ingId, "actualQuantity", 900))))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        // Lập phiếu kiểm đếm thực tế 900g (tồn hệ thống lúc đếm là 1000g -> lệch -100g) không ghi lý do
+        JsonNode countDraft = tree(mvc.perform(post("/api/admin/stock-documents")
+                        .header("Authorization", serverToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "kind", "COUNT",
+                                "lines", List.of(Map.of("ingredientId", ingId, "actualQuantity", 900))))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.lines[0].systemQuantity").value(1000)));
+        long countId = countDraft.get("id").asLong();
+        long lineId = countDraft.get("lines").get(0).get("id").asLong();
+
+        // Người không có STOCK_APPROVE tự duyệt -> 403
+        mvc.perform(post("/api/admin/stock-documents/" + countId + "/post")
+                        .header("Authorization", serverToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isForbidden());
+
+        // Bán thêm 200g sau khi đếm (tồn còn 800g)
+        long catId = fixtures.category(Fixtures.unique("StkCat"));
+        long prodId = fixtures.product(catId, Fixtures.unique("MK"), "Matcha đá");
+        long varId = fixtures.variant(prodId, "M", 50_000);
+        fixtures.recipe(varId, ingId, new BigDecimal("200"), "ALL");
+        long orderId = createdId(takeaway(line(varId, 1)));
+        pay(orderId);
+        action(orderId, "confirm", cashier).andExpect(status().isOk());
+        action(orderId, "start", barista).andExpect(status().isOk());
+
+        // Quản lý duyệt khi chưa có nguyên nhân -> 409 STOCK_LINE_INVALID
+        mvc.perform(post("/api/admin/stock-documents/" + countId + "/post")
+                        .header("Authorization", managerToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("STOCK_LINE_INVALID"));
+
+        // Sửa phiếu kiểm bổ sung lý do (khớp mã dòng -> giữ nguyên systemQuantity = 1000)
+        mvc.perform(put("/api/admin/stock-documents/" + countId)
+                        .header("Authorization", managerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "kind", "COUNT",
+                                "lines", List.of(Map.of("id", lineId, "ingredientId", ingId,
+                                        "actualQuantity", 900, "reason", "Rơi vãi khi pha"))))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines[0].systemQuantity").value(1000));
+
+        // Chốt phiếu kiểm: chỉ trừ chênh lệch lúc đếm (-100g) -> tồn còn 800 - 100 = 700g
+        mvc.perform(post("/api/admin/stock-documents/" + countId + "/post")
+                        .header("Authorization", managerToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("POSTED"));
+
+        assertThat(owner.sql("SELECT on_hand FROM ingredients WHERE id = ?").param(ingId)
+                .query(BigDecimal.class).single()).isEqualByComparingTo("700.000");
+
+        // Pha chế (có STOCK_MANAGE qua PIN) lập phiếu hủy 300g -> tồn còn 400g (< min_stock 500g) -> phát cảnh báo realtime
+        String pinToken = tree(send("/api/pos/approvals", barista,
+                Map.of("employeeCode", managerCode, "pin", managerPin,
+                        "permission", "STOCK_MANAGE", "target", "stock-document:create"), null)
+                .andExpect(status().isOk())).get("approvalToken").asString();
+
+        long wasteId = tree(mvc.perform(post("/api/admin/stock-documents")
+                        .header("Authorization", barista)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "kind", "WASTE",
+                                "reason", "Hỏng do nhiệt độ",
+                                "approvalToken", pinToken,
+                                "lines", List.of(Map.of("ingredientId", ingId, "quantity", 300))))))
+                .andExpect(status().isCreated())).get("id").asLong();
+
+        mvc.perform(post("/api/admin/stock-documents/" + wasteId + "/post")
+                        .header("Authorization", managerToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("POSTED"));
+
+        // Kiểm tra báo cáo hao hụt tháng hiện tại: (100 + 300) / 200 = 200% > định mức 5% -> overLimit = true
+        String month = YearMonth.now(ZoneId.of("Asia/Ho_Chi_Minh")).toString();
+        mvc.perform(get("/api/admin/stock/waste-report").param("month", month)
+                        .header("Authorization", managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.ingredientId==" + ingId + ")].overLimit")
+                        .value(org.hamcrest.Matchers.hasItem(true)));
+
+        // Cảnh báo realtime tồn thấp tới /topic/staff/inventory
+        verify(messagingSpy, atLeastOnce()).convertAndSend(
+                eq("/topic/staff/inventory"),
+                argThat((Object p) -> p instanceof RealtimeStatusResponse r
+                        && r.getId() == ingId && "LOW".equals(r.getStatus())));
+    }
+}

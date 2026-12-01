@@ -13,9 +13,13 @@ public class PageResponse<T> {
     private final long total;
 
     public PageResponse(Page<?> page, List<T> items) {
+        this(items, page.getNumber(), page.getSize(), page.getTotalElements());
+    }
+
+    public PageResponse(List<T> items, int page, int size, long total) {
         this.items = items;
-        this.page = page.getNumber();
-        this.size = page.getSize();
-        this.total = page.getTotalElements();
+        this.page = page;
+        this.size = size;
+        this.total = total;
     }
 }

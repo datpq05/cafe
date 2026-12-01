@@ -57,6 +57,13 @@ public class SecurityConfig {
                                 "/api/admin/promotions", "/api/admin/promotions/**",
                                 "/api/admin/media")
                         .hasAuthority("PRODUCT_MANAGE")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/stock-documents")
+                        .hasAnyAuthority("STOCK_MANAGE", "KITCHEN_UPDATE")
+                        .requestMatchers("/api/admin/ingredients", "/api/admin/ingredients/**",
+                                "/api/admin/stock-documents", "/api/admin/stock-documents/**",
+                                "/api/admin/stock/**",
+                                "/api/admin/suppliers", "/api/admin/suppliers/**")
+                        .hasAuthority("STOCK_MANAGE")
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders", "/api/pos/orders/*")
                         .hasAnyAuthority("ORDER_CREATE", "KITCHEN_UPDATE")
                         .requestMatchers(HttpMethod.POST, "/api/pos/orders", "/api/pos/orders/*/items",

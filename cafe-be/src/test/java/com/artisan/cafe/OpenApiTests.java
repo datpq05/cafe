@@ -38,7 +38,15 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/admin/option-values", "/api/admin/option-values/{id}",
             "/api/admin/variants/{id}/recipe", "/api/admin/option-values/{id}/recipe",
             "/api/admin/promotions", "/api/admin/promotions/{id}", "/api/admin/promotions/{id}/active",
-            "/api/admin/media", "/api/media/{file}");
+            "/api/admin/media", "/api/media/{file}",
+            "/api/admin/ingredients", "/api/admin/ingredients/suggestions", "/api/admin/ingredients/{id}",
+            "/api/admin/ingredients/{id}/movements", "/api/admin/ingredients/{id}/purchase-units",
+            "/api/admin/stock-documents", "/api/admin/stock-documents/{id}",
+            "/api/admin/stock-documents/{id}/submit", "/api/admin/stock-documents/{id}/post",
+            "/api/admin/stock-documents/{id}/cancel",
+            "/api/admin/stock/waste-report",
+            "/api/admin/suppliers", "/api/admin/suppliers/{id}",
+            "/api/admin/suppliers/debts", "/api/admin/suppliers/{id}/payments");
 
     @Test
     void taiLieuApiCoDuDuongDanCuaDonHang() throws Exception {
