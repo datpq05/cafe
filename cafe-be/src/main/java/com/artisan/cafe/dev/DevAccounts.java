@@ -1,7 +1,7 @@
 package com.artisan.cafe.dev;
 
-import com.artisan.cafe.auth.EmployeeRepository;
-import com.artisan.cafe.common.config.AppProperties;
+import com.artisan.cafe.configuration.AppProperties;
+import com.artisan.cafe.repository.EmployeeRepository;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

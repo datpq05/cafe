@@ -1,8 +1,9 @@
 package com.artisan.cafe;
 
-import com.artisan.cafe.auth.AuthService;
-import com.artisan.cafe.auth.LoginAttempts;
-import com.artisan.cafe.auth.dto.LoginRequest;
+import com.artisan.cafe.dto.request.LoginRequest;
+import com.artisan.cafe.service.AuthService;
+import com.artisan.cafe.service.impl.AuthServiceImpl;
+import com.artisan.cafe.service.impl.LoginAttempts;
 import com.artisan.cafe.support.Fixtures;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -121,7 +122,7 @@ class LoginLockoutTests extends IntegrationTestBase {
 
         try (var freshContext = new AnnotationConfigApplicationContext()) {
             freshContext.setParent(context);
-            freshContext.register(RestartTransactions.class, AuthService.class, LoginAttempts.class);
+            freshContext.register(RestartTransactions.class, AuthServiceImpl.class, LoginAttempts.class);
             freshContext.refresh();
             AuthService restarted = freshContext.getBean(AuthService.class);
             assertThat(restarted).isNotSameAs(auth);

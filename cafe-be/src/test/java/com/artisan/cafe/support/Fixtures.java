@@ -1,6 +1,6 @@
 package com.artisan.cafe.support;
 
-import com.artisan.cafe.auth.dto.LoginRequest;
+import com.artisan.cafe.dto.request.LoginRequest;
 import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.function.Supplier;

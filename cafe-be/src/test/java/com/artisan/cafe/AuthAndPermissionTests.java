@@ -1,11 +1,11 @@
 package com.artisan.cafe;
 
-import com.artisan.cafe.auth.EmployeeRepository;
-import com.artisan.cafe.common.config.AppProperties;
-import com.artisan.cafe.common.config.WebSocketConfig;
-import com.artisan.cafe.common.error.DbErrorTranslator;
-import com.artisan.cafe.common.security.CustomerAuthentication;
-import com.artisan.cafe.common.security.StaffAuthentication;
+import com.artisan.cafe.configuration.AppProperties;
+import com.artisan.cafe.configuration.CustomerAuthentication;
+import com.artisan.cafe.configuration.StaffAuthentication;
+import com.artisan.cafe.configuration.WebSocketConfig;
+import com.artisan.cafe.exception.DbErrorTranslator;
+import com.artisan.cafe.repository.EmployeeRepository;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
