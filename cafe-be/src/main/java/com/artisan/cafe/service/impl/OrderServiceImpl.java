@@ -57,6 +57,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderPaymentReader payments;
     private final OrderItemAssembler assembler;
     private final OrderWorkflow workflow;
+    private final OrderFollowUp followUp;
     private final OrderMapper mapper;
     private final AfterCommitPublisher publisher;
     private final EntityManager em;
@@ -85,7 +86,7 @@ public class OrderServiceImpl implements OrderService {
         orders.saveAndFlush(order);
         em.refresh(order);
 
-        attach(order, lines);
+        followUp.attach(order, lines);
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
         return view(order, stockWarnings(order, request.getItems()));
     }
@@ -133,22 +134,7 @@ public class OrderServiceImpl implements OrderService {
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public OrderResponse addItems(long orderId, AddOrderItemsRequest request) {
         Order order = lock(orderId);
-        if (isFinished(order) || order.getPaymentStatus() == PaymentStatus.PENDING
-                || order.getPaymentStatus() == PaymentStatus.REFUNDED) {
-            throw locked(order);
-        }
-        boolean followUp = order.getStatus() == OrderStatus.READY || order.getPaymentStatus() == PaymentStatus.PAID;
-        if (followUp && order.getChannel() != OrderChannel.DINE_IN) {
-            throw locked(order);
-        }
-        List<OrderItem> lines = assembler.build(request.getItems());
-        Order target = order;
-        if (followUp) {
-            target = openFollowUp(order);
-            publisher.publish(ORDERS_TOPIC, target.getId(), target.getStatus().name());
-        }
-        attach(target, lines);
-        publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
+        Order target = followUp.addTo(order, OrderSource.POS, () -> assembler.build(request.getItems()));
         return view(target, stockWarnings(target, request.getItems()));
     }
 
@@ -194,6 +180,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = lock(orderId);
         workflow.confirm(order);
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
+        publisher.publishQueue(order);
         return view(order, List.of());
     }
 
@@ -204,6 +191,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = lock(orderId);
         workflow.complete(order);
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
+        publisher.publishQueue(order);
         return view(order, List.of());
     }
 
@@ -223,28 +211,6 @@ public class OrderServiceImpl implements OrderService {
             throw new AppException(ErrorCode.TABLE_UNAVAILABLE, "Bàn đã ngừng sử dụng");
         }
         return table;
-    }
-
-    private Order openFollowUp(Order parent) {
-        Order next = new Order();
-        next.setChannel(parent.getChannel());
-        next.setSource(OrderSource.POS);
-        next.setTable(parent.getTable());
-        next.setParentOrderId(parent.getId());
-        next.setCustomerId(parent.getCustomerId());
-        next.setGuestName(parent.getGuestName());
-        next.setGuestPhone(parent.getGuestPhone());
-        orders.saveAndFlush(next);
-        em.refresh(next);
-        return next;
-    }
-
-    /** Ghi tất cả dòng món cùng lúc; lỗi bất kỳ làm hỏng cả giao dịch. */
-    private void attach(Order order, List<OrderItem> lines) {
-        lines.forEach(line -> line.setOrder(order));
-        items.saveAllAndFlush(lines);
-        lines.forEach(em::refresh);
-        em.refresh(order);
     }
 
     private List<String> stockWarnings(Order order, List<OrderItemRequest> lines) {

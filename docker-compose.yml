@@ -37,6 +37,7 @@ services:
       CAFE_APP_DB_PASSWORD: ${CAFE_APP_DB_PASSWORD:?Thiếu CAFE_APP_DB_PASSWORD trong database/.env}
       CAFE_JWT_SECRET: ${CAFE_JWT_SECRET:?Thiếu CAFE_JWT_SECRET trong database/.env}
       CAFE_DEV_PASSWORD: ${CAFE_DEV_PASSWORD:-}
+      CAFE_TRUSTED_PROXIES: ${CAFE_TRUSTED_PROXIES:-127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|0:0:0:0:0:0:0:1}
       JAVA_TOOL_OPTIONS: -Xmx384m
     ports:
       - "127.0.0.1:8080:8080"

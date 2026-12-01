@@ -5,6 +5,8 @@ import com.artisan.cafe.dto.response.OrderItemResponse;
 import com.artisan.cafe.dto.response.OrderPaymentResponse;
 import com.artisan.cafe.dto.response.OrderResponse;
 import com.artisan.cafe.dto.response.OrderStatusHistoryResponse;
+import com.artisan.cafe.dto.response.PublicOrderItemOptionResponse;
+import com.artisan.cafe.dto.response.PublicOrderItemResponse;
 import com.artisan.cafe.dto.response.PublicOrderResponse;
 import com.artisan.cafe.dto.response.OrderSummaryResponse;
 import com.artisan.cafe.model.Order;
@@ -37,6 +39,12 @@ public interface OrderMapper {
     @Mapping(target = "ordersAhead", ignore = true)
     @Mapping(target = "items", ignore = true)
     PublicOrderResponse toPublic(Order order);
+
+    PublicOrderItemResponse toPublicItem(OrderItem item);
+
+    List<PublicOrderItemResponse> toPublicItems(List<OrderItem> items);
+
+    PublicOrderItemOptionResponse toPublicOption(OrderItemOption option);
 
     OrderItemResponse toItem(OrderItem item);
 

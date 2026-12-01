@@ -30,5 +30,5 @@ public class PublicOrderResponse {
     private long discountAmount;
     private long total;
     private OffsetDateTime createdAt;
-    private List<OrderItemResponse> items = new ArrayList<>();
+    private List<PublicOrderItemResponse> items = new ArrayList<>();
 }

@@ -23,6 +23,10 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     @Query("SELECT o FROM Order o WHERE o.id = :id")
     Optional<Order> findForUpdate(@Param("id") long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.guestToken = :token")
+    Optional<Order> findForUpdateByGuestToken(@Param("token") UUID token);
+
     @Override
     @EntityGraph(attributePaths = "table")
     Page<Order> findAll(Specification<Order> spec, Pageable pageable);
@@ -33,9 +37,9 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     @EntityGraph(attributePaths = "table")
     Optional<Order> findWithTableByGuestToken(UUID guestToken);
 
-    /** Đơn web chưa xác nhận, chưa trả, quá hạn; hàng đang bị máy khác khóa thì bỏ qua. */
+    /** Đơn web và QR chưa nhân viên xác nhận, chưa trả, quá hạn; hàng đang bị máy khác khóa thì bỏ qua. */
     @Query(value = """
-            SELECT * FROM orders WHERE source = 'WEB' AND status = 'PENDING' AND payment_status IN ('UNPAID', 'FAILED')
+            SELECT * FROM orders WHERE source IN ('WEB', 'QR') AND status = 'PENDING' AND payment_status IN ('UNPAID', 'FAILED')
               AND created_at < :cutoff ORDER BY id LIMIT :batch FOR UPDATE SKIP LOCKED""", nativeQuery = true)
     List<Order> lockExpiredWebOrders(@Param("cutoff") OffsetDateTime cutoff, @Param("batch") int batch);
 }

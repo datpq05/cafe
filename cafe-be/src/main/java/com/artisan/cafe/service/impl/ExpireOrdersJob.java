@@ -1,5 +1,6 @@
 package com.artisan.cafe.service.impl;
 
+import com.artisan.cafe.common.enums.OrderSource;
 import com.artisan.cafe.common.enums.OrderStatus;
 import com.artisan.cafe.model.Order;
 import com.artisan.cafe.repository.OrderRepository;
@@ -13,7 +14,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Hủy đơn web chưa xác nhận và chưa trả sau {@code order.web_expire_minutes}; đơn QR tại bàn trả sau nên không hủy. */
+/**
+ * Hủy đơn web và đơn QR còn PENDING (chưa nhân viên xác nhận) và chưa trả quá {@code order.web_expire_minutes}, bàn được
+ * giải phóng. Đơn QR đã CONFIRMED trả sau nên không hủy.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -43,9 +47,11 @@ public class ExpireOrdersJob {
         List<Order> expired = orders.lockExpiredWebOrders(cutoff, BATCH);
         for (Order order : expired) {
             order.setStatus(OrderStatus.CANCELLED);
-            order.setCancelReason("Hết hạn: đơn web chưa thanh toán sau " + minutes + " phút");
+            order.setCancelReason((order.getSource() == OrderSource.QR ? "Hết hạn: đơn QR chưa được nhân viên xác nhận sau "
+                    : "Hết hạn: đơn web chưa thanh toán sau ") + minutes + " phút");
             orders.saveAndFlush(order);
             publisher.publish(ORDERS_TOPIC, order.getId(), OrderStatus.CANCELLED.name());
+            publisher.publishQueue(order);
         }
         if (!expired.isEmpty()) {
             log.info("Đã hủy {} đơn web quá hạn", expired.size());

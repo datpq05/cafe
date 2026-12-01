@@ -124,6 +124,7 @@ public class KitchenServiceImpl implements KitchenService {
     private void publishBoth(Order order) {
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
         publisher.publish(KITCHEN_TOPIC, order.getId(), order.getStatus().name());
+        publisher.publishQueue(order);
     }
 
     private Order lock(long id) {

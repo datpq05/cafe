@@ -1,6 +1,8 @@
 package com.artisan.cafe.service.impl;
 
+import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.dto.response.RealtimeStatusResponse;
+import com.artisan.cafe.model.Order;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
@@ -16,6 +18,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 @Slf4j
 public class AfterCommitPublisher {
+
+    public static final String QUEUE_TOPIC = "/topic/public/queue";
 
     private final SimpMessagingTemplate messaging;
 
@@ -60,5 +64,15 @@ public class AfterCommitPublisher {
                 }
             }
         });
+    }
+
+    /**
+     * Báo màn hình số gọi tải lại GET /api/public/queue. Chỉ đơn mang đi có số gọi; tin không chứa mã đơn
+     * hay thông tin khách.
+     */
+    public void publishQueue(Order order) {
+        if (order.getChannel() == OrderChannel.TAKEAWAY) {
+            publish(QUEUE_TOPIC, 0, "QUEUE_CHANGED");
+        }
     }
 }

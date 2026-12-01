@@ -1,8 +1,10 @@
 package com.artisan.cafe.controller;
 
 import com.artisan.cafe.configuration.IdempotencyRequest;
+import com.artisan.cafe.dto.request.PublicAddItemsRequest;
 import com.artisan.cafe.dto.request.PublicCreateOrderRequest;
 import com.artisan.cafe.dto.response.PublicOrderResponse;
+import com.artisan.cafe.dto.response.PublicQueueResponse;
 import com.artisan.cafe.dto.response.PublicTableResponse;
 import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.PublicOrderService;
@@ -43,5 +45,19 @@ public class PublicOrderController {
     @GetMapping("/orders/{guestToken}")
     public PublicOrderResponse track(@PathVariable UUID guestToken) {
         return service.track(guestToken);
+    }
+
+    /** Bắt buộc Idempotency-Key. Đơn đã trả hoặc READY thì tạo đơn mới, trả mã theo dõi mới. */
+    @PostMapping("/orders/{guestToken}/items")
+    public ResponseEntity<?> addItems(IdempotencyRequest key, HttpServletRequest http, @PathVariable UUID guestToken,
+                                      @Valid @RequestBody PublicAddItemsRequest request) throws Throwable {
+        return idempotency.execute(key, () -> { },
+                () -> ResponseEntity.status(HttpStatus.CREATED)
+                        .body(service.addItems(guestToken, request, http.getRemoteAddr())));
+    }
+
+    @GetMapping("/queue")
+    public PublicQueueResponse queue() {
+        return service.queue();
     }
 }

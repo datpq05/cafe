@@ -8,7 +8,9 @@ import com.artisan.cafe.configuration.CurrentUser;
 import com.artisan.cafe.configuration.PublicOrderRateLimiter;
 import com.artisan.cafe.dto.request.OrderItemRequest;
 import com.artisan.cafe.dto.request.PublicCreateOrderRequest;
+import com.artisan.cafe.dto.request.PublicAddItemsRequest;
 import com.artisan.cafe.dto.response.PublicOrderResponse;
+import com.artisan.cafe.dto.response.PublicQueueResponse;
 import com.artisan.cafe.dto.response.PublicTableResponse;
 import com.artisan.cafe.exception.AppException;
 import com.artisan.cafe.exception.NotFoundException;
@@ -46,6 +48,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     private final PublicOrderReader reader;
     private final SettingReader settings;
     private final OrderItemAssembler assembler;
+    private final OrderFollowUp followUp;
     private final OrderMapper mapper;
     private final AfterCommitPublisher publisher;
     private final PublicOrderRateLimiter limiter;
@@ -60,14 +63,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     @Override
     @Transactional
     public PublicOrderResponse create(PublicCreateOrderRequest request, String ip) {
-        if (!limiter.tryAcquire(ip)) {
-            throw new AppException(ErrorCode.TOO_MANY_REQUESTS, "Bạn đặt quá nhiều đơn, vui lòng thử lại sau ít phút");
-        }
-        for (OrderItemRequest line : request.getItems()) {
-            if (line.getQuantity() > MAX_UNITS_PER_LINE) {
-                throw new AppException(ErrorCode.INVALID_INPUT, "Mỗi dòng món tối đa " + MAX_UNITS_PER_LINE + " phần");
-            }
-        }
+        limit(ip, request.getItems());
         CafeTable table = resolveTable(request);
         OrderSource source = table == null ? OrderSource.WEB : OrderSource.QR;
         requireChannelOpen(request.getChannel());
@@ -77,13 +73,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
             throw new AppException(ErrorCode.INVALID_INPUT, "Giờ lấy hàng không hợp lệ");
         }
 
-        List<OrderItem> lines = assembler.build(request.getItems());
-        List<String> unavailable = catalog.productsOutOfStock(
-                request.getItems().stream().map(OrderItemRequest::getVariantId).distinct().toList(),
-                request.getChannel().name());
-        if (!unavailable.isEmpty()) {
-            throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, "Hết hàng: " + String.join(", ", unavailable));
-        }
+        List<OrderItem> lines = buildAvailable(request.getItems(), request.getChannel());
 
         Order order = new Order();
         order.setChannel(request.getChannel());
@@ -97,10 +87,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
         orders.saveAndFlush(order);
         em.refresh(order);
 
-        lines.forEach(line -> line.setOrder(order));
-        items.saveAllAndFlush(lines);
-        lines.forEach(em::refresh);
-        em.refresh(order);
+        followUp.attach(order, lines);
 
         if (request.getExpectedTotal() != null && request.getExpectedTotal() != order.getTotal()) {
             throw new AppException(ErrorCode.PRICE_CHANGED,
@@ -114,6 +101,46 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     public PublicOrderResponse track(UUID guestToken) {
         return view(orders.findWithTableByGuestToken(guestToken)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn")));
+    }
+
+    @Override
+    @Transactional
+    public PublicOrderResponse addItems(UUID guestToken, PublicAddItemsRequest request, String ip) {
+        limit(ip, request.getItems());
+        Order order = orders.findForUpdateByGuestToken(guestToken)
+                .filter(o -> o.getSource() == OrderSource.QR)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
+        requireChannelOpen(order.getChannel());
+        Order target = followUp.addTo(order, OrderSource.QR, () -> buildAvailable(request.getItems(), order.getChannel()));
+        return view(target);
+    }
+
+    @Override
+    public PublicQueueResponse queue() {
+        return reader.queue();
+    }
+
+    /** Đếm cả request lỗi để khách không dò được mã; chỉ đúng với một máy chủ. */
+    private void limit(String ip, List<OrderItemRequest> lines) {
+        if (!limiter.tryAcquire(ip)) {
+            throw new AppException(ErrorCode.TOO_MANY_REQUESTS, "Bạn đặt quá nhiều đơn, vui lòng thử lại sau ít phút");
+        }
+        for (OrderItemRequest line : lines) {
+            if (line.getQuantity() > MAX_UNITS_PER_LINE) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Mỗi dòng món tối đa " + MAX_UNITS_PER_LINE + " phần");
+            }
+        }
+    }
+
+    /** D05: web và QR từ chối món thiếu nguyên liệu. */
+    private List<OrderItem> buildAvailable(List<OrderItemRequest> requested, OrderChannel channel) {
+        List<OrderItem> lines = assembler.build(requested);
+        List<String> unavailable = catalog.productsOutOfStock(
+                requested.stream().map(OrderItemRequest::getVariantId).distinct().toList(), channel.name());
+        if (!unavailable.isEmpty()) {
+            throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, "Hết hàng: " + String.join(", ", unavailable));
+        }
+        return lines;
     }
 
     private CafeTable resolveTable(PublicCreateOrderRequest request) {
@@ -146,7 +173,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
 
     private PublicOrderResponse view(Order order) {
         PublicOrderResponse response = mapper.toPublic(order);
-        response.setItems(mapper.toItems(items.findByOrder(order.getId())));
+        response.setItems(mapper.toPublicItems(items.findByOrder(order.getId())));
         boolean waiting = order.getStatus() == OrderStatus.CONFIRMED || order.getStatus() == OrderStatus.PREPARING;
         response.setOrdersAhead(waiting ? reader.ordersAhead(order.getId(), order.getBusinessDate()) : 0);
         return response;
