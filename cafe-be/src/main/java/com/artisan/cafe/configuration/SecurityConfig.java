@@ -28,7 +28,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/media/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/tables/*", "/api/public/orders/*",
                                 "/api/public/queue", "/api/public/vnpay/ipn", "/api/public/vnpay/return").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/public/orders", "/api/public/orders/*/items",
@@ -49,6 +49,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders/*/invoice", "/api/pos/invoices")
                         .hasAuthority("ORDER_PAYMENT")
                         .requestMatchers(HttpMethod.GET, "/api/admin/payments/review").hasAuthority("REPORT_VIEW")
+                        .requestMatchers("/api/admin/categories", "/api/admin/categories/**",
+                                "/api/admin/products", "/api/admin/products/**",
+                                "/api/admin/option-groups", "/api/admin/option-groups/**",
+                                "/api/admin/option-values", "/api/admin/option-values/**",
+                                "/api/admin/variants/*/recipe",
+                                "/api/admin/promotions", "/api/admin/promotions/**",
+                                "/api/admin/media")
+                        .hasAuthority("PRODUCT_MANAGE")
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders", "/api/pos/orders/*")
                         .hasAnyAuthority("ORDER_CREATE", "KITCHEN_UPDATE")
                         .requestMatchers(HttpMethod.POST, "/api/pos/orders", "/api/pos/orders/*/items",

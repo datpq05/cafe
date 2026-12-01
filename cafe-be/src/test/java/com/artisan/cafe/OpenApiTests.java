@@ -30,7 +30,15 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/public/vnpay/ipn", "/api/public/vnpay/return",
             "/api/pos/payments/{id}/refunds", "/api/pos/orders/{id}/discounts/manual",
             "/api/pos/orders/{id}/invoice", "/api/pos/invoices",
-            "/api/admin/payments/review");
+            "/api/admin/payments/review",
+            "/api/admin/categories", "/api/admin/categories/{id}", "/api/admin/categories/order",
+            "/api/admin/products", "/api/admin/products/{id}", "/api/admin/products/{id}/duplicate",
+            "/api/admin/products/{id}/status",
+            "/api/admin/option-groups", "/api/admin/option-groups/{id}",
+            "/api/admin/option-values", "/api/admin/option-values/{id}",
+            "/api/admin/variants/{id}/recipe", "/api/admin/option-values/{id}/recipe",
+            "/api/admin/promotions", "/api/admin/promotions/{id}", "/api/admin/promotions/{id}/active",
+            "/api/admin/media", "/api/media/{file}");
 
     @Test
     void taiLieuApiCoDuDuongDanCuaDonHang() throws Exception {
