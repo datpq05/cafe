@@ -4,35 +4,35 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 `database/migrations/V13__customer_auth.sql` và `database/tests/10_customer_auth.sql`
+- [X] T001 `database/migrations/V13__customer_auth.sql` và `database/tests/10_customer_auth.sql`
 
 ## Phase 2: Foundational
 
-- [ ] T002 `CustomerAuthentication`, chuyển đổi token `CUSTOMER`, mở `/api/customer/**` trong `SecurityConfig`
-- [ ] T003 Kênh realtime riêng của khách trong `WebSocketConfig`
+- [X] T002 `configuration/CustomerAuthentication.java`, chuyển đổi token `CUSTOMER`, mở `/api/customer/**` trong `configuration/SecurityConfig.java`
+- [X] T003 Kênh realtime riêng của khách trong `configuration/WebSocketConfig.java`
 
 ## Phase 3: User Story 1 (P1) 🎯 MVP
 
-- [ ] T004 [US1] Kiểm thử `CustomerAuthTests.java`
-- [ ] T005 [US1] `customer/` OTP, đăng nhập, hồ sơ, đơn của tôi, nhận đơn
+- [X] T004 [US1] Kiểm thử `CustomerAuthTests.java`
+- [X] T005 [US1] Khách hàng trong `model/`, `repository/`, `mapper/`, `dto/request/`, `dto/response/`, `controller/`, interface `service/` và implementation `service/impl/`: OTP, đăng nhập, hồ sơ, đơn của tôi, nhận đơn
 
 ## Phase 4: User Story 3 (P1)
 
-- [ ] T006 [P] [US3] Kiểm thử bảng dữ liệu `DiscountCalculatorTests.java`
-- [ ] T007 [US3] `discount/DiscountCalculator.java`
-- [ ] T008 [US3] Kiểm thử tích hợp và đồng thời `PromotionTests.java`
-- [ ] T009 [US3] `discount/OrderDiscountService.java` (D06, D07) và API POS, web
+- [X] T006 [P] [US3] Kiểm thử bảng dữ liệu `DiscountCalculatorTests.java`
+- [X] T007 [US3] `utils/DiscountCalculator.java`
+- [X] T008 [US3] Kiểm thử tích hợp và đồng thời `PromotionTests.java`
+- [X] T009 [US3] Interface `service/OrderDiscountService.java`, implementation `service/impl/OrderDiscountServiceImpl.java` (D06, D07) và API POS, web trong `controller/`
 
 ## Phase 5: User Story 2 (P1)
 
-- [ ] T010 [US2] Kiểm thử `LoyaltyTests.java`
-- [ ] T011 [US2] `loyalty/` điểm, hạng, quà, phiếu, điều chỉnh
+- [X] T010 [US2] Kiểm thử `LoyaltyTests.java`
+- [X] T011 [US2] Điểm, hạng, quà, phiếu, điều chỉnh trong `model/`, `repository/`, `mapper/`, `dto/request/`, `dto/response/`, `controller/`, interface `service/` và implementation `service/impl/`
 
 ## Phase 6: User Story 4 (P3)
 
-- [ ] T012 [P] [US4] Kiểm thử và yêu thích, đánh giá
-- [ ] T013 [P] [US4] Kiểm thử và thông báo, nghe sự kiện đơn sau commit
+- [X] T012 [P] [US4] Kiểm thử và yêu thích, đánh giá
+- [X] T013 [P] [US4] Kiểm thử và thông báo, nghe sự kiện đơn sau commit
 
 ## Phase 7: Polish
 
-- [ ] T014 Quản trị khách, chạy toàn bộ kiểm thử
+- [X] T014 Quản trị khách, chạy toàn bộ kiểm thử

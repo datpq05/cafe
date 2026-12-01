@@ -23,7 +23,7 @@ và kênh bán. Giá vốn bình quân.
 |---|---|
 | D01 | Đơn chỉ được `COMPLETED` khi `payment_status = PAID`, cả hai kênh. Service kiểm tra, database không bắt buộc |
 | D02 | Mang đi phải trả trước khi `CONFIRMED` nếu `order.takeaway_prepaid = true`. Tại chỗ được xác nhận khi chưa trả |
-| D03 | Gọi thêm: đơn `PENDING`, `CONFIRMED`, `PREPARING` chưa trả thì thêm vào đơn; `READY` hoặc đã trả thì tạo đơn mới cùng bàn, `parent_order_id` là đơn cũ |
+| D03 | Gọi thêm: đơn `PENDING`, `CONFIRMED`, `PREPARING` chưa trả thì thêm vào đơn; `READY` hoặc đã trả thì tạo đơn mới cùng bàn, `parent_order_id` là đơn cũ. Đơn mang đi `READY` hoặc đã trả thì không gọi thêm (409 `ORDER_LOCKED`), nhân viên tạo đơn mới tại quầy (chủ dự án duyệt 2026-12-01) |
 | D04 | Pha chế thao tác ở mức đơn, vì database chuyển mọi món `QUEUED` khi đơn vào `PREPARING`. Món thêm sau lúc đó được bắt đầu riêng. Lọc quầy BAR, BAKERY chỉ để xem |
 | D05 | Đơn web và QR bị từ chối khi món không đủ nguyên liệu (`v_variant_availability`) và `auto_sold_out`. POS chỉ cảnh báo, vẫn bán, tồn được âm |
 | D06 | Ưu đãi hạng (`TIER`) tự thêm khi gắn khách. Áp mã không dùng chung thì service gỡ `TIER` trước; gỡ mã thì thêm lại `TIER` |
@@ -66,7 +66,18 @@ Chủ dự án đã duyệt D01 đến D18 ngày 2026-12-01. Muốn đổi phả
 - Realtime phát **sau khi commit**, chỉ gửi mã và trạng thái, máy khách gọi lại API để lấy chi tiết.
   Kênh: `/topic/public/queue`, `/topic/staff/orders`, `/topic/staff/kitchen`, `/topic/staff/tables`,
   `/topic/staff/payments`, `/user/queue/orders` cho khách đã đăng nhập.
-- Mỗi package nghiệp vụ gồm entity, repository, service, controller, mapper, `dto/`. Báo cáo dùng `JdbcClient` đọc view.
+- **Quyết định D19: package theo tầng, chủ dự án duyệt 2026-12-01.** Dưới `com.artisan.cafe`:
+  `CafeBeApplication.java`; `common/enums/` chứa enum nghiệp vụ và `ErrorCode`;
+  `configuration/` chứa cấu hình Spring, JWT, WebSocket, OpenAPI, `AppProperties`,
+  `SessionContextTransactionManager`, Jackson và bộ lọc; `controller/` chứa controller mỏng chỉ gọi service;
+  `dto/request/`, `dto/response/` chứa DTO class (không record), `PageResponse`, `ApiError` ở response;
+  `exception/` chứa `AppException`, `GlobalExceptionHandler`; `mapper/` chứa MapStruct mapper;
+  `model/` chứa JPA entity; `repository/` chứa Spring Data repository và truy vấn báo cáo bằng `JdbcClient` đọc view;
+  `service/` chứa interface `*Service`; `service/impl/` chứa `*ServiceImpl` (`@Service`, `@Transactional`),
+  job, publisher realtime và xử lý idempotency, approval; `utils/` chứa hàm thuần không phụ thuộc Spring
+  (tính tiền, chữ ký VNPAY, thời gian). Giữ `dev/` cho công cụ profile dev.
+  Không chia thư mục controller theo POS/admin: dùng `@RequestMapping` cho tiền tố URL.
+  Kiểm thử giữ package gốc `com.artisan.cafe` và `support/`.
 - Cột do database sinh hoặc trigger đổi: ánh xạ `insertable = false, updatable = false`; sau khi ghi phải `refresh`.
 
 ## 5. Quyền theo thao tác

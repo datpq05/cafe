@@ -1,9 +1,13 @@
 package com.artisan.cafe;
 
-import com.artisan.cafe.auth.EmployeeRepository;
-import com.artisan.cafe.common.config.WebSocketConfig;
-import com.artisan.cafe.common.error.DbErrorTranslator;
-import com.artisan.cafe.common.security.StaffAuthentication;
+import com.artisan.cafe.configuration.AppProperties;
+import com.artisan.cafe.configuration.CustomerAuthentication;
+import com.artisan.cafe.configuration.StaffAuthentication;
+import com.artisan.cafe.configuration.WebSocketConfig;
+import com.artisan.cafe.exception.DbErrorTranslator;
+import com.artisan.cafe.repository.EmployeeRepository;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +20,13 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -43,6 +54,12 @@ class AuthAndPermissionTests extends IntegrationTestBase {
     WebSocketConfig webSocket;
     @Autowired
     EmployeeRepository employees;
+    @Autowired
+    AppProperties props;
+    @Autowired
+    JwtEncoder jwtEncoder;
+    @Autowired
+    JwtDecoder jwtDecoder;
 
     @AfterEach
     void clear() {
@@ -59,7 +76,9 @@ class AuthAndPermissionTests extends IntegrationTestBase {
 
     @Test
     void dangNhapDungTraPhienVaQuyen() throws Exception {
-        mvc.perform(get("/api/auth/me").header("Authorization", token("quanly"))).andExpect(status().isOk())
+        String staffToken = token("quanly");
+        assertThat(jwtDecoder.decode(staffToken.substring(7)).getClaims()).containsEntry("typ", "STAFF");
+        mvc.perform(get("/api/auth/me").header("Authorization", staffToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("T2"))
                 .andExpect(jsonPath("$.permissions[?(@ == 'PRODUCT_MANAGE')]").exists())
                 .andExpect(jsonPath("$.permissions[?(@ == 'PAYROLL_VIEW')]").doesNotExist()) // cần PIN chủ quán
@@ -82,6 +101,30 @@ class AuthAndPermissionTests extends IntegrationTestBase {
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         mvc.perform(get("/api/auth/me").header("Authorization", "Bearer abc.def.ghi")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/auth/me").header("Authorization", token("quanly") + "x")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void phienKhongPhaiNhanVienBiTuChoiDuChuKyVaMaNhanVienDung() throws Exception {
+        for (Object type : Arrays.asList(null, "CUSTOMER", "staff", 1)) {
+            Instant now = Instant.now();
+            var claims = JwtClaimsSet.builder().issuer(props.getJwt().getIssuer())
+                    .subject(Long.toString(id("T2"))).issuedAt(now).expiresAt(now.plusSeconds(60));
+            if (type != null) {
+                claims.claim("typ", type);
+            }
+            String token = jwtEncoder.encode(JwtEncoderParameters.from(
+                    JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
+            String authorization = "Bearer " + token;
+            for (String path : List.of("/api/auth/me", "/api/menu/categories")) {
+                mvc.perform(get(path).header("Authorization", authorization))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+            }
+            StompHeaderAccessor connect = StompHeaderAccessor.create(StompCommand.CONNECT);
+            connect.setNativeHeader("Authorization", authorization);
+            assertThatThrownBy(() -> webSocket.authorize(connect)).isInstanceOf(InvalidBearerTokenException.class);
+            assertThat(connect.getUser()).isNull();
+        }
     }
 
     @Test
@@ -127,6 +170,25 @@ class AuthAndPermissionTests extends IntegrationTestBase {
         for (int i = 0; i < 20; i++) { // ngoài transaction, trên mọi kết nối của pool
             assertThat(jdbc.sql("SELECT count(*) FROM payslips").query(Long.class).single()).isZero();
         }
+    }
+
+    @Test
+    void giaoDichCuaKhachKhaiBaoDungNguoiVaKhongGiuLaiTrenKetNoi() throws Exception {
+        long customerId = id("T2"); // Mã trùng nhân viên vẫn chỉ là danh tính khách.
+        var transaction = new TransactionTemplate(tx);
+        SecurityContextHolder.getContext().setAuthentication(new CustomerAuthentication(customerId));
+
+        transaction.executeWithoutResult(state -> {
+            assertThat(jdbc.sql("SELECT current_customer_id()").query(Long.class).single()).isEqualTo(customerId);
+            assertThat(jdbc.sql("SELECT current_employee_id() IS NULL").query(Boolean.class).single()).isTrue();
+        });
+        assertThat(jdbc.sql("SELECT current_customer_id() IS NULL").query(Boolean.class).single()).isTrue();
+
+        actAs("T2");
+        transaction.executeWithoutResult(state -> {
+            assertThat(jdbc.sql("SELECT current_employee_id()").query(Long.class).single()).isEqualTo(customerId);
+            assertThat(jdbc.sql("SELECT current_customer_id() IS NULL").query(Boolean.class).single()).isTrue();
+        });
     }
 
     @Test

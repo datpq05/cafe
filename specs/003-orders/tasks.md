@@ -4,43 +4,43 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Cấu hình hỗ trợ kiểm thử đơn (tạo món, kho, thanh toán) trong `cafe-be/src/test/java/com/artisan/cafe/support/Fixtures.java`
+- [X] T001 Cấu hình hỗ trợ kiểm thử đơn (tạo món, kho, thanh toán) trong `cafe-be/src/test/java/com/artisan/cafe/support/Fixtures.java`
 
 ## Phase 2: Foundational
 
-- [ ] T002 Sửa bộ lọc file kiểm thử trong `database/run.ps1` (đang chỉ nhận `0[1-9]_`, sẽ bỏ sót `10_` trở đi) rồi viết kiểm thử SQL trong `database/tests/08_orders_foundation.sql`
-- [ ] T003 Migration `database/migrations/V11__orders_foundation.sql`
-- [ ] T004 Kiểm thử và thêm claim `typ` trong `common/security/` (G01)
-- [ ] T005 Khai báo `app.customer_id` trong `common/db/SessionContextTransactionManager.java` (G02)
-- [ ] T006 Khóa đăng nhập sau 5 lần sai trong `auth/AuthService.java` (G05)
-- [ ] T007 Kiểm thử và viết `common/idempotency/` (G06)
-- [ ] T008 [P] `common/realtime/AfterCommitPublisher.java`
-- [ ] T009 Kiểm thử và viết `approval/` (D12)
+- [X] T002 Sửa bộ lọc file kiểm thử trong `database/run.ps1` (đang chỉ nhận `0[1-9]_`, sẽ bỏ sót `10_` trở đi) rồi viết kiểm thử SQL trong `database/tests/08_orders_foundation.sql`
+- [X] T003 Migration `database/migrations/V11__orders_foundation.sql`
+- [X] T004 Kiểm thử và thêm claim `typ` trong `configuration/` (G01)
+- [X] T005 Khai báo `app.customer_id` trong `configuration/SessionContextTransactionManager.java` (G02)
+- [X] T006 Khóa đăng nhập sau 5 lần sai qua interface `service/AuthService.java`, implementation `service/impl/AuthServiceImpl.java` (G05)
+- [X] T007 Kiểm thử và viết `configuration/IdempotencyFilter.java`, xử lý idempotency trong `service/impl/`, entity trong `model/`, repository trong `repository/` (G06)
+- [X] T008 [P] `service/impl/AfterCommitPublisher.java`
+- [X] T009 Kiểm thử và viết interface `service/ApprovalService.java`, implementation `service/impl/ApprovalServiceImpl.java`, `controller/ApprovalController.java` cùng entity, repository, mapper, DTO theo tầng (D12)
 
 ## Phase 3: User Story 1 (P1) 🎯 MVP
 
-- [ ] T010 [US1] Kiểm thử trong `OrderCreateTests.java`
-- [ ] T011 [US1] Entity, repository, mapper, DTO trong `order/`
-- [ ] T012 [US1] `OrderService` và `OrderController`
-- [ ] T013 [US1] `OrderWorkflow` xác nhận, hoàn thành (D01, D02)
+- [X] T010 [US1] Kiểm thử trong `OrderCreateTests.java`
+- [X] T011 [US1] Entity đơn trong `model/`, repository trong `repository/`, mapper trong `mapper/`, DTO trong `dto/request/`, `dto/response/`, enum trong `common/enums/`
+- [X] T012 [US1] Interface `service/OrderService.java`, implementation `service/impl/OrderServiceImpl.java` và `controller/OrderController.java`
+- [X] T013 [US1] `service/impl/OrderWorkflow.java` xác nhận, hoàn thành (D01, D02)
 
 ## Phase 4: User Story 2 (P1)
 
-- [ ] T014 [US2] Kiểm thử trong `PublicOrderTests.java`
-- [ ] T015 [US2] `PublicOrderService`, giới hạn IP, kiểm tra `v_variant_availability`
-- [ ] T016 [US2] `ExpireOrdersJob`
+- [X] T014 [US2] Kiểm thử trong `PublicOrderTests.java`
+- [X] T015 [US2] Interface `service/PublicOrderService.java`, implementation `service/impl/PublicOrderServiceImpl.java`, giới hạn IP trong `configuration/`, kiểm tra `v_variant_availability`
+- [X] T016 [US2] `service/impl/ExpireOrdersJob.java`
 
 ## Phase 5: User Story 3 (P1)
 
-- [ ] T017 [US3] Kiểm thử, gồm hai luồng song song, trong `KitchenTests.java`
-- [ ] T018 [US3] `kitchen/` và kênh realtime
+- [X] T017 [US3] Kiểm thử, gồm hai luồng song song, trong `KitchenTests.java`
+- [X] T018 [US3] Interface `service/KitchenService.java`, implementation `service/impl/KitchenServiceImpl.java`, `controller/KitchenController.java`, truy vấn trong `repository/`, DTO theo tầng và kênh realtime
 
 ## Phase 6: User Story 4 (P2)
 
-- [ ] T019 [US4] Kiểm thử trong `TableAndSplitTests.java`
-- [ ] T020 [US4] `table/` gồm đặt bàn, dọn bàn
-- [ ] T021 [US4] `OrderSplitService`, chuyển bàn, hủy có duyệt
+- [X] T019 [US4] Kiểm thử trong `TableAndSplitTests.java`
+- [X] T020 [US4] Interface `service/TableService.java`, implementation `service/impl/TableServiceImpl.java`, `controller/TableController.java` cùng entity, repository, mapper, DTO theo tầng gồm đặt bàn, dọn bàn
+- [X] T021 [US4] Interface `service/OrderSplitService.java`, implementation `service/impl/OrderSplitServiceImpl.java`, chuyển bàn, hủy có duyệt
 
 ## Phase 7: Polish
 
-- [ ] T022 Chạy toàn bộ kiểm thử, cập nhật `database-contract.md` và Swagger
+- [X] T022 Chạy toàn bộ kiểm thử, cập nhật `database-contract.md` và Swagger

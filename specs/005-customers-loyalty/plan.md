@@ -4,7 +4,10 @@
 
 ## Summary
 
-Package `customer`, `loyalty`, `discount`, `notification`, `review`.
+Khách hàng, điểm, ưu đãi, thông báo và đánh giá dùng package theo tầng (ROADMAP §4, D19):
+`model/`, `repository/`, `mapper/`, `dto/request/`, `dto/response/`, `controller/`,
+interface `service/` và implementation `service/impl/`. `DiscountCalculator` thuần trong `utils/`;
+JWT và bảo mật trong `configuration/`, enum trong `common/enums/`.
 
 ## Constitution Check
 
@@ -37,7 +40,7 @@ khách tách theo chủ sở hữu.
 | GET `/api/admin/customers`, `/{id}`; POST `/{id}/points` | `PRODUCT_MANAGE` |
 | CRUD `/api/admin/rewards`; GET, PUT `/api/admin/tiers` | `PRODUCT_MANAGE` |
 
-## Cách tính ưu đãi (`discount/DiscountCalculator`)
+## Cách tính ưu đãi (`utils/DiscountCalculator`)
 
 | Loại | `rule` | Số tiền giảm |
 |---|---|---|

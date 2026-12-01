@@ -43,7 +43,7 @@ switch ($Task) {
     Invoke-Migrate $t
     Invoke-Psql $t @('--single-transaction', '-f', '/work/seed/seed.sql')
     Invoke-Psql $t @('-f', '/work/tests/00_helpers.sql')
-    $files = @(Get-ChildItem tests -Filter '*.sql' | Where-Object { $_.Name -match '^0[1-9]_' } | Sort-Object Name)
+    $files = @(Get-ChildItem tests -Filter '*.sql' | Where-Object { $_.Name -match '^\d{2}_' -and $_.Name -notmatch '^00_' } | Sort-Object Name)
     if ($files.Count -lt 6) { throw "Chỉ thấy $($files.Count) file kiểm thử" }
     foreach ($f in $files) {
       Invoke-Psql $t @('-f', "/work/tests/$($f.Name)")
