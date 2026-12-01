@@ -85,7 +85,18 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/admin/payrolls/{id}/calculate", "/api/admin/payrolls/{id}/finalize",
             "/api/admin/payrolls/{id}/pay", "/api/admin/payrolls/{id}/excel",
             "/api/admin/payslips/{id}", "/api/admin/employees/{id}/advances",
-            "/api/me/payslips", "/api/me/payslips/{id}/confirm");
+            "/api/me/payslips", "/api/me/payslips/{id}/confirm",
+            "/api/admin/dashboard", "/api/admin/orders",
+            "/api/admin/reports/sales", "/api/admin/reports/products",
+            "/api/admin/reports/customers", "/api/admin/reports/profit",
+            "/api/admin/reports/{name}/excel",
+            "/api/admin/cash-shifts",
+            "/api/admin/cash-transactions", "/api/admin/cash-transactions/{id}/reverse",
+            "/api/admin/funds",
+            "/api/admin/einvoices", "/api/admin/orders/{id}/einvoice",
+            "/api/pos/orders/{id}/einvoice",
+            "/api/admin/einvoices/{id}/retry", "/api/admin/einvoices/{id}/adjust",
+            "/api/admin/settings", "/api/admin/audit-logs");
 
     @Test
     void taiLieuApiCoDuDuongDanCuaDonHang() throws Exception {

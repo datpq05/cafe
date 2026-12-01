@@ -3,7 +3,9 @@ package com.artisan.cafe.utils;
 import com.artisan.cafe.dto.response.PayslipResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
+import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -88,12 +90,45 @@ public final class ExcelWriter {
         }
     }
 
+    public static byte[] writeTable(String sheetName, List<String> headers, List<List<Object>> rows) {
+        try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = wb.createSheet(sheetName == null || sheetName.isBlank() ? "BaoCao" : sheetName);
+            Row headerRow = sheet.createRow(0);
+            for (int i = 0; i < headers.size(); i++) {
+                headerRow.createCell(i).setCellValue(safeText(headers.get(i)));
+            }
+            int rowIdx = 1;
+            for (List<Object> rowValues : rows) {
+                Row row = sheet.createRow(rowIdx++);
+                for (int c = 0; c < rowValues.size(); c++) {
+                    Cell cell = row.createCell(c);
+                    Object v = rowValues.get(c);
+                    if (v == null) {
+                        cell.setCellValue("");
+                    } else if (v instanceof Long l) {
+                        cell.setCellValue(l);
+                    } else if (v instanceof Integer iVal) {
+                        cell.setCellValue(iVal);
+                    } else if (v instanceof BigDecimal bd) {
+                        cell.setCellValue(safeText(bd.toPlainString()));
+                    } else {
+                        cell.setCellValue(safeText(v.toString()));
+                    }
+                }
+            }
+            wb.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException("Không tạo được file Excel báo cáo", e);
+        }
+    }
+
     public static String safeText(String raw) {
         if (raw == null || raw.isEmpty()) {
             return "";
         }
         char first = raw.charAt(0);
-        if (first == '=' || first == '+' || first == '-' || first == '@') {
+        if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
             return "'" + raw;
         }
         return raw;

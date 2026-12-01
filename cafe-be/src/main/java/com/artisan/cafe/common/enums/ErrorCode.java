@@ -65,7 +65,10 @@ public enum ErrorCode {
     ATTENDANCE_PENDING(HttpStatus.CONFLICT),
     SETTING_MISSING(HttpStatus.CONFLICT),
     PAYROLL_LOCKED(HttpStatus.CONFLICT),
-    PAYROLL_NEGATIVE_NET(HttpStatus.CONFLICT);
+    PAYROLL_NEGATIVE_NET(HttpStatus.CONFLICT),
+    CASH_TX_ALREADY_REVERSED(HttpStatus.CONFLICT),
+    EINVOICE_INVALID_STATE(HttpStatus.CONFLICT),
+    EINVOICE_ALREADY_EXISTS(HttpStatus.CONFLICT);
 
     private final HttpStatus status;
 }
