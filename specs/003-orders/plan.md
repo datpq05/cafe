@@ -89,9 +89,10 @@ cho tiền tố URL, không chia thư mục POS/admin. Kiểm thử giữ packag
 1. V11 → token `typ` → `SessionContextTransactionManager` khai báo `app.customer_id` → idempotency → duyệt PIN → bàn → đơn → pha → tách, gộp.
 2. Không cập nhật `status` bằng cách lưu entity cũ; đọc `FOR UPDATE` rồi đổi, để hai máy không ghi đè.
 3. Khóa nhiều đơn theo thứ tự mã tăng dần để tránh khóa chéo.
-4. Không phát realtime trong transaction; dùng `TransactionSynchronization.afterCommit`.
-5. Mã duyệt: tiêu thụ bằng `UPDATE ... WHERE used_at IS NULL AND expires_at > now() RETURNING` trong cùng transaction với thao tác.
+4. Không phát realtime trong transaction; dùng `TransactionSynchronization.afterCommit` của giao dịch vật lý và bỏ các tin đăng ký sau savepoint bị rollback.
+5. Mã duyệt: khóa hàng rồi dùng `clock_timestamp()` để kiểm tra hạn, và cập nhật `used_at` bằng `UPDATE ... RETURNING` trong cùng transaction với thao tác.
 6. Giới hạn theo IP lưu trong bộ nhớ, đủ cho một máy chủ.
+7. Endpoint ghi cần khóa nhận tham số MVC `IdempotencyRequest` và gọi `IdempotencyService.execute(request, authorize, operation)`. Callback `authorize` dùng cùng bước kiểm quyền ở service cho lần đầu và phát lại; kiểm lại quyền sau khi lấy khóa. Actor là nhân viên, khách đăng nhập hoặc IP của khách ẩn danh; endpoint gồm method và đường dẫn cụ thể. Nội dung so sánh gồm JSON đã chuẩn hóa và query string; body quá 2 MiB trả `413 PAYLOAD_TOO_LARGE`. Yêu cầu trùng khóa chờ tối đa 5 giây, quá hạn trả `409 IDEMPOTENCY_IN_PROGRESS` để thử lại. Kết quả đã commit được đọc không khóa hàng; cùng nội dung thì phát lại status và body, khác nội dung trả `409 IDEMPOTENCY_MISMATCH`. Chỉ lưu `ResponseEntity` trả trực tiếp với status 2xx, 400, 404, 409 hoặc 422; trả lỗi 4xx thuộc danh sách trước khi ghi nghiệp vụ. Status khác hoặc exception rollback giao dịch để lần sau có thể thực thi lại.
 
 ## Complexity Tracking
 

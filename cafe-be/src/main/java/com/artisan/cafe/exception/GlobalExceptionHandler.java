@@ -23,6 +23,11 @@ public class GlobalExceptionHandler {
 
     private final DbErrorTranslator dbErrors;
 
+    @ExceptionHandler(AppException.class)
+    ResponseEntity<ApiError> applicationError(AppException e) {
+        return status(e.getCode().getStatus(), e.getCode().name(), e.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiError> invalid(MethodArgumentNotValidException e) {
         Map<String, String> fields = new LinkedHashMap<>();

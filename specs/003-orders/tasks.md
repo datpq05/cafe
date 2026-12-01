@@ -13,9 +13,9 @@
 - [X] T004 Kiểm thử và thêm claim `typ` trong `configuration/` (G01)
 - [X] T005 Khai báo `app.customer_id` trong `configuration/SessionContextTransactionManager.java` (G02)
 - [X] T006 Khóa đăng nhập sau 5 lần sai qua interface `service/AuthService.java`, implementation `service/impl/AuthServiceImpl.java` (G05)
-- [ ] T007 Kiểm thử và viết `configuration/IdempotencyFilter.java`, xử lý idempotency trong `service/impl/`, entity trong `model/`, repository trong `repository/` (G06)
-- [ ] T008 [P] `service/impl/AfterCommitPublisher.java`
-- [ ] T009 Kiểm thử và viết interface `service/ApprovalService.java`, implementation `service/impl/ApprovalServiceImpl.java`, `controller/ApprovalController.java` cùng entity, repository, mapper, DTO theo tầng (D12)
+- [X] T007 Kiểm thử và viết `configuration/IdempotencyFilter.java`, xử lý idempotency trong `service/impl/`, entity trong `model/`, repository trong `repository/` (G06)
+- [X] T008 [P] `service/impl/AfterCommitPublisher.java`
+- [X] T009 Kiểm thử và viết interface `service/ApprovalService.java`, implementation `service/impl/ApprovalServiceImpl.java`, `controller/ApprovalController.java` cùng entity, repository, mapper, DTO theo tầng (D12)
 
 ## Phase 3: User Story 1 (P1) 🎯 MVP
 

@@ -1,7 +1,10 @@
 package com.artisan.cafe.service.impl;
 
 import com.artisan.cafe.common.enums.LoginAttemptResult;
+import java.time.OffsetDateTime;
 import java.util.concurrent.TimeUnit;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -12,6 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 @RequiredArgsConstructor
 public class LoginAttempts {
+
+    // Byte NUL tách khóa PIN khỏi tên đăng nhập hợp lệ.
+    private static final String PIN_KEY_PREFIX = "00";
 
     private final JdbcClient jdbc;
 
@@ -53,10 +59,27 @@ public class LoginAttempts {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public LoginAttemptResult recordUnknown(String username) {
-        boolean locked = jdbc.sql("""
+        return recordFailure(username, "").getLockedUntil() == null ? LoginAttemptResult.REJECTED : LoginAttemptResult.LOCKED;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public FailedAttempt recordPinFailure(String employeeCode) {
+        return recordFailure(employeeCode, PIN_KEY_PREFIX);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void resetPinFailures(String employeeCode) {
+        jdbc.sql("""
+                DELETE FROM unknown_login_attempts
+                WHERE username_key = encode(sha256(decode(:prefix, 'hex') || convert_to(:code, 'UTF8')), 'hex')
+                """).param("code", employeeCode).param("prefix", PIN_KEY_PREFIX).update();
+    }
+
+    private FailedAttempt recordFailure(String identity, String prefix) {
+        return jdbc.sql("""
                 INSERT INTO unknown_login_attempts AS attempts
                     (username_key, failed_logins, login_locked_until, last_failed_login_at)
-                SELECT encode(sha256(convert_to(:username, 'UTF8')), 'hex'),
+                SELECT encode(sha256(decode(:prefix, 'hex') || convert_to(:identity, 'UTF8')), 'hex'),
                        failed_logins, login_locked_until, last_failed_login_at
                   FROM next_login_attempt(0, NULL, NULL, clock_timestamp(), false)
                 ON CONFLICT (username_key) DO UPDATE
@@ -65,10 +88,17 @@ public class LoginAttempts {
                          FROM next_login_attempt(attempts.failed_logins, attempts.login_locked_until,
                              attempts.last_failed_login_at, clock_timestamp(), false)
                    )
-                RETURNING login_locked_until IS NOT NULL
-                """).param("username", username)
-                .query(Boolean.class).single();
-        return locked ? LoginAttemptResult.LOCKED : LoginAttemptResult.REJECTED;
+                RETURNING failed_logins, login_locked_until
+                """).param("identity", identity).param("prefix", prefix)
+                .query((row, i) -> new FailedAttempt(row.getInt(1), row.getObject(2, OffsetDateTime.class))).single();
+    }
+
+    @Getter
+    @AllArgsConstructor
+    public static final class FailedAttempt {
+
+        private final int count;
+        private final OffsetDateTime lockedUntil;
     }
 
     @Scheduled(fixedDelay = 15, initialDelay = 15, timeUnit = TimeUnit.MINUTES)
