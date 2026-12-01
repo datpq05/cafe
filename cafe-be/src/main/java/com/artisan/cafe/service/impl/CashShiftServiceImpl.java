@@ -12,6 +12,7 @@ import com.artisan.cafe.mapper.CashShiftMapper;
 import com.artisan.cafe.model.CashShift;
 import com.artisan.cafe.repository.CashShiftReader;
 import com.artisan.cafe.repository.CashShiftRepository;
+import com.artisan.cafe.service.AttendanceService;
 import com.artisan.cafe.service.CashShiftService;
 import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
@@ -34,6 +35,7 @@ public class CashShiftServiceImpl implements CashShiftService {
     private final CashShiftReader reader;
     private final CashShiftMapper mapper;
     private final AfterCommitPublisher publisher;
+    private final AttendanceService attendances;
     private final EntityManager em;
 
     @Override
@@ -66,6 +68,9 @@ public class CashShiftServiceImpl implements CashShiftService {
         shift.setOpeningCash(request.getOpeningCash());
         shifts.saveAndFlush(shift);
         em.refresh(shift);
+        if (Boolean.TRUE.equals(request.getClockIn())) {
+            attendances.checkInForPos(employeeId);
+        }
         publisher.publish(PAYMENTS_TOPIC, shift.getId(), shift.getStatus().name());
         return enrich(shift, false);
     }

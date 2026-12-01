@@ -12,5 +12,6 @@ public class EmployeeResponse {
     private String code;
     private String fullName;
     private String position;
+    private boolean mustChangePassword;
     private List<String> permissions;
 }
