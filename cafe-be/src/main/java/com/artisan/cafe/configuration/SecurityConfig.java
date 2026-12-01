@@ -30,11 +30,25 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/tables/*", "/api/public/orders/*",
-                                "/api/public/queue").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/public/orders", "/api/public/orders/*/items")
+                                "/api/public/queue", "/api/public/vnpay/ipn", "/api/public/vnpay/return").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/public/orders", "/api/public/orders/*/items",
+                                "/api/public/orders/*/vnpay")
                         .permitAll()
                         .requestMatchers("/ws", "/swagger", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         // Chặn quyền trước khi đọc và kiểm dữ liệu gửi lên; service vẫn kiểm lại.
+                        .requestMatchers(HttpMethod.GET, "/api/pos/cash-shifts/current").hasAuthority("CASH_SHIFT")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/cash-shifts", "/api/pos/cash-shifts/*/close")
+                        .hasAuthority("CASH_SHIFT")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/cash-shifts/*/approve").hasAuthority("CASH_APPROVE")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/orders/*/payments", "/api/pos/orders/*/vnpay",
+                                "/api/pos/payments/*/cancel", "/api/pos/payments/*/refunds",
+                                "/api/pos/orders/*/discounts/manual")
+                        .hasAuthority("ORDER_PAYMENT")
+                        .requestMatchers(HttpMethod.DELETE, "/api/pos/orders/*/discounts/manual")
+                        .hasAuthority("ORDER_PAYMENT")
+                        .requestMatchers(HttpMethod.GET, "/api/pos/orders/*/invoice", "/api/pos/invoices")
+                        .hasAuthority("ORDER_PAYMENT")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/payments/review").hasAuthority("REPORT_VIEW")
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders", "/api/pos/orders/*")
                         .hasAnyAuthority("ORDER_CREATE", "KITCHEN_UPDATE")
                         .requestMatchers(HttpMethod.POST, "/api/pos/orders", "/api/pos/orders/*/items",
