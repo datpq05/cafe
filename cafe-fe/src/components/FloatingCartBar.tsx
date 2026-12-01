@@ -17,7 +17,7 @@ export const FloatingCartBar: React.FC<FloatingCartBarProps> = ({
   if (totalCount === 0) return null;
 
   return (
-    <div className="fixed bottom-20 md:bottom-6 left-4 right-4 max-w-md mx-auto z-40 animate-bounce-subtle">
+    <div className="fixed bottom-20 left-4 right-4 max-w-md mx-auto z-40 animate-bounce-subtle">
       <button
         onClick={onOpenCart}
         className="w-full bg-[#241C15] text-[#FAF5EE] rounded-full py-3.5 px-5 flex items-center justify-between floating-cart-shadow hover:bg-[#32271E] active:scale-[0.98] transition-all duration-200 border border-white/10"

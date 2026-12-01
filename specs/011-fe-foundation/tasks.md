@@ -20,8 +20,8 @@
 
 ## Phase 4: User Story 1 (P1) 🎯 MVP
 
-- [ ] T008 [US1] Router, layout, guard, trang đăng nhập nhân viên, không có quyền, không tìm thấy; gắn route /dev/ui cho DevUiPage
-- [ ] T009 [US1] `stores/session.ts` và kiểm thử guard
+- [X] T008 [US1] Router, layout, guard, trang đăng nhập nhân viên, không có quyền, không tìm thấy; gắn route /dev/ui cho DevUiPage
+- [X] T009 [US1] `stores/session.ts` và kiểm thử guard
 
 ## Phase 5: User Story 2 (P1)
 

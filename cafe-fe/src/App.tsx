@@ -4,17 +4,14 @@ import { SearchAndFilter } from './components/SearchAndFilter';
 import { CategoryTabs } from './components/CategoryTabs';
 import { ProductGrid } from './components/ProductGrid';
 import { FloatingCartBar } from './components/FloatingCartBar';
-import { BottomNav } from './components/BottomNav';
+import { useCart } from './stores/cart';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import { CartDrawer } from './components/CartDrawer';
 import { FilterModal } from './components/FilterModal';
 import { MOCK_PRODUCTS } from './data/mockData';
 import type { Product, CartItem, ActiveTab, ProductOption } from './types';
 
-export function App() {
-  // Navigation State
-  const [activeTab, setActiveTab] = useState<ActiveTab>('menu');
-
+export function App({ activeTab = 'menu' }: { activeTab?: ActiveTab }) {
   // Search & Filter States
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -27,27 +24,7 @@ export function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
 
-  // Cart State pre-populated to match screenshot ($9.75 total, 2 items)
-  const [cartItems, setCartItems] = useState<CartItem[]>([
-    {
-      cartItemId: 'artisan-latte-init',
-      product: MOCK_PRODUCTS[0], // Artisan Latte ($4.50)
-      quantity: 1,
-      options: {
-        size: MOCK_PRODUCTS[0].options?.sizes?.[0],
-      },
-      itemTotalPrice: 4.5,
-    },
-    {
-      cartItemId: 'oolong-milk-tea-init',
-      product: MOCK_PRODUCTS[1], // Oolong Milk Tea ($5.25)
-      quantity: 1,
-      options: {
-        size: MOCK_PRODUCTS[1].options?.sizes?.[0],
-      },
-      itemTotalPrice: 5.25,
-    },
-  ]);
+  const { cartItems, setCartItems } = useCart();
 
   // Toast notification on item added
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -181,8 +158,6 @@ export function App() {
       <Header
         cartCount={cartCount}
         onOpenCart={() => setIsCartOpen(true)}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
       />
 
       {/* Main Container */}
@@ -266,8 +241,6 @@ export function App() {
         onOpenCart={() => setIsCartOpen(true)}
       />
 
-      {/* Mobile Bottom Navigation Bar */}
-      <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
     </div>
   );
 
