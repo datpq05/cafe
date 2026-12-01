@@ -22,7 +22,15 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/pos/orders/{id}/move", "/api/pos/orders/{id}/split", "/api/pos/orders/{id}/merge",
             "/api/pos/kitchen",
             "/api/public/tables/{qrToken}", "/api/public/orders", "/api/public/orders/{guestToken}",
-            "/api/public/orders/{guestToken}/items", "/api/public/queue");
+            "/api/public/orders/{guestToken}/items", "/api/public/queue",
+            "/api/pos/cash-shifts/current", "/api/pos/cash-shifts",
+            "/api/pos/cash-shifts/{id}/close", "/api/pos/cash-shifts/{id}/approve",
+            "/api/pos/orders/{id}/payments", "/api/pos/orders/{id}/vnpay",
+            "/api/public/orders/{guestToken}/vnpay", "/api/pos/payments/{id}/cancel",
+            "/api/public/vnpay/ipn", "/api/public/vnpay/return",
+            "/api/pos/payments/{id}/refunds", "/api/pos/orders/{id}/discounts/manual",
+            "/api/pos/orders/{id}/invoice", "/api/pos/invoices",
+            "/api/admin/payments/review");
 
     @Test
     void taiLieuApiCoDuDuongDanCuaDonHang() throws Exception {

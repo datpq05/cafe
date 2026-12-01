@@ -21,6 +21,7 @@ public class AppProperties {
     private Jwt jwt = new Jwt();
     private Cors cors = new Cors();
     private String devPassword;
+    private Vnpay vnpay = new Vnpay();
 
     @Getter
     @Setter
@@ -38,5 +39,20 @@ public class AppProperties {
     @Setter
     public static class Cors {
         private List<String> allowedOrigins = List.of();
+    }
+
+    @Getter
+    @Setter
+    public static class Vnpay {
+        private String tmnCode = "";
+        private String hashSecret = "";
+        private String payUrl = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
+        private String apiUrl = "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction";
+        private String returnUrl = "http://localhost:8080/api/public/vnpay/return";
+        private String feReturnUrl = "http://localhost:5173/payment-result";
+
+        public boolean isConfigured() {
+            return tmnCode != null && !tmnCode.isBlank() && hashSecret != null && !hashSecret.isBlank();
+        }
     }
 }

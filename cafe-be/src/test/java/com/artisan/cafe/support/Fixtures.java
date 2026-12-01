@@ -181,6 +181,27 @@ public final class Fixtures {
         });
     }
 
+    public long cashOut(long employeeId, long shiftId, long amount, String note) {
+        return write(() -> {
+            actor(employeeId);
+            long catId = id("SELECT id FROM expense_categories WHERE code = 'OTHER'");
+            return id("""
+                    INSERT INTO cash_transactions (fund, direction, category_id, amount, cash_shift_id, note, created_by)
+                    VALUES ('CASH', 'OUT', ?, ?, ?, ?, ?) RETURNING id
+                    """, catId, amount, shiftId, note, employeeId);
+        });
+    }
+
+    public long refundCash(long employeeId, long approverId, long paymentId, long shiftId, long amount, String reason) {
+        return write(() -> {
+            actor(employeeId);
+            return id("""
+                    INSERT INTO payment_refunds (payment_id, method, amount, reason, cash_shift_id, approved_by, created_by)
+                    VALUES (?, 'CASH', ?, ?, ?, ?, ?) RETURNING id
+                    """, paymentId, amount, reason, shiftId, approverId, employeeId);
+        });
+    }
+
     private void actor(long employeeId) {
         jdbc.queryForObject("SELECT set_config('app.employee_id', ?, true)", String.class, Long.toString(employeeId));
     }

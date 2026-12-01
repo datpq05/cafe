@@ -1,0 +1,41 @@
+package com.artisan.cafe.service;
+
+import com.artisan.cafe.common.enums.GatewayEventKind;
+import com.artisan.cafe.dto.response.PageResponse;
+import com.artisan.cafe.dto.response.PaymentReviewEventResponse;
+import com.artisan.cafe.dto.response.VnpayIpnResponse;
+import com.artisan.cafe.service.PaymentGateway.GatewayQueryResult;
+import java.time.OffsetDateTime;
+import java.util.Map;
+import java.util.Optional;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+
+public interface GatewayResultService {
+
+    VnpayIpnResponse handleIpn(Map<String, String> params);
+
+    Optional<TxnMetadata> findTxnMetadata(String txnRef);
+
+    Optional<TxnMetadata> findPaymentMetadata(long paymentId);
+
+    void recordRejectedEvent(GatewayEventKind kind, String txnRef, Long paymentId,
+                             boolean signatureValid, String responseCode, Map<String, Object> payload);
+
+    String applyQueryResult(GatewayEventKind kind, String txnRef, GatewayQueryResult queryResult,
+                            Map<String, String> rawParams);
+
+    boolean applyExpiryQuery(long paymentId, GatewayQueryResult queryResult);
+
+    PageResponse<PaymentReviewEventResponse> needsReview(int page, int size);
+
+    @Getter
+    @AllArgsConstructor
+    final class TxnMetadata {
+        private final long paymentId;
+        private final long orderId;
+        private final String orderCode;
+        private final String txnRef;
+        private final OffsetDateTime createdAt;
+    }
+}
