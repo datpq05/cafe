@@ -16,11 +16,11 @@
 
 ## Phase 3: User Story 3 (P1)
 
-- [ ] T007 [US3] `components/ui/` và kiểm thử bàn phím cho Modal, ConfirmDialog, PinDialog
+- [X] T007 [US3] `components/ui/` và kiểm thử bàn phím cho Modal, ConfirmDialog, PinDialog
 
 ## Phase 4: User Story 1 (P1) 🎯 MVP
 
-- [ ] T008 [US1] Router, layout, guard, trang đăng nhập nhân viên, không có quyền, không tìm thấy
+- [ ] T008 [US1] Router, layout, guard, trang đăng nhập nhân viên, không có quyền, không tìm thấy; gắn route /dev/ui cho DevUiPage
 - [ ] T009 [US1] `stores/session.ts` và kiểm thử guard
 
 ## Phase 5: User Story 2 (P1)
