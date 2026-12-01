@@ -65,4 +65,11 @@
 24. `customers` thêm `failed_logins`, `login_locked_until`, `last_failed_login_at` dùng chung quy tắc khóa 5
     lần sai của `next_login_attempt(...)`.
 
+## V14: xác nhận phiếu lương
+
+25. `confirm_payslip(p_id bigint)` (`SECURITY DEFINER`) đặt `payslips.confirmed_at = now()` cho phiếu thuộc
+    `current_employee_id()` khi `payroll_periods.status IN ('FINALIZED', 'PAID')`, mở đúng một ngoại lệ qua
+    `app.confirming_payslip` trong `payroll_guard()` và vẫn chặn mọi sửa đổi trực tiếp khác trên phiếu đã chốt.
+
+
 
