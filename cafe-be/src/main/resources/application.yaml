@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: cafe-be
+  datasource:
+    url: ${CAFE_DB_URL:jdbc:postgresql://localhost:5433/cafe_be}
+    username: ${CAFE_APP_DB_USER:cafe_be_app}
+    password: ${CAFE_APP_DB_PASSWORD}
+  flyway: # tài khoản sở hữu lược đồ, tách khỏi tài khoản ứng dụng
+    user: ${CAFE_DB_USER:cafe}
+    password: ${CAFE_DB_PASSWORD}
+    locations: classpath:db/migration,classpath:db/callback
+    placeholders:
+      app_user: ${CAFE_APP_DB_USER:cafe_be_app}
+      app_password: ${CAFE_APP_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_batch_fetch_size: 50
+        jdbc.time_zone: UTC
+
+app:
+  jwt:
+    secret: ${CAFE_JWT_SECRET} # tối thiểu 32 byte
+    issuer: cafe-be
+    ttl: 8h
+  cors:
+    allowed-origins: ${CAFE_CORS_ORIGINS:http://localhost:5173}
+  dev-password: ${CAFE_DEV_PASSWORD:} # chỉ dùng ở profile dev
+
+springdoc:
+  swagger-ui:
+    path: /swagger

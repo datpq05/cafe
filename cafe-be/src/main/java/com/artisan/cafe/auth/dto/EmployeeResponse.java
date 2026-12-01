@@ -1,0 +1,16 @@
+package com.artisan.cafe.auth.dto;
+
+import java.util.List;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class EmployeeResponse {
+
+    private Long id;
+    private String code;
+    private String fullName;
+    private String position;
+    private List<String> permissions;
+}

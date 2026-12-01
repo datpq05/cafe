@@ -1,0 +1,16 @@
+package com.artisan.cafe.common.security;
+
+import java.util.Optional;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+public final class CurrentUser {
+
+    private CurrentUser() {
+    }
+
+    public static Optional<Long> employeeId() {
+        return SecurityContextHolder.getContext().getAuthentication() instanceof StaffAuthentication staff
+                ? Optional.of(staff.getEmployeeId())
+                : Optional.empty();
+    }
+}
