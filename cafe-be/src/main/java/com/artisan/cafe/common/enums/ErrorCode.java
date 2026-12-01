@@ -61,7 +61,11 @@ public enum ErrorCode {
     PROMO_NOT_STACKABLE(HttpStatus.CONFLICT),
     REWARD_INVALID(HttpStatus.CONFLICT),
     POINTS_INSUFFICIENT(HttpStatus.CONFLICT),
-    REVIEW_NOT_ELIGIBLE(HttpStatus.CONFLICT);
+    REVIEW_NOT_ELIGIBLE(HttpStatus.CONFLICT),
+    ATTENDANCE_PENDING(HttpStatus.CONFLICT),
+    SETTING_MISSING(HttpStatus.CONFLICT),
+    PAYROLL_LOCKED(HttpStatus.CONFLICT),
+    PAYROLL_NEGATIVE_NET(HttpStatus.CONFLICT);
 
     private final HttpStatus status;
 }

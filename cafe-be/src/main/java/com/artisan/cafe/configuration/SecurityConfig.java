@@ -61,7 +61,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders/*/invoice", "/api/pos/invoices")
                         .hasAuthority("ORDER_PAYMENT")
                         .requestMatchers(HttpMethod.GET, "/api/admin/payments/review").hasAuthority("REPORT_VIEW")
-                        .requestMatchers("/api/admin/employees/*/compensations").hasAuthority("PAYROLL_FINALIZE")
+                        .requestMatchers("/api/admin/employees/*/compensations",
+                                "/api/admin/employees/*/advances").hasAuthority("PAYROLL_FINALIZE")
+                        .requestMatchers(HttpMethod.GET, "/api/admin/payrolls", "/api/admin/payrolls/*",
+                                "/api/admin/payrolls/*/excel")
+                        .hasAuthority("PAYROLL_VIEW")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/payrolls",
+                                "/api/admin/payrolls/*/calculate",
+                                "/api/admin/payrolls/*/finalize",
+                                "/api/admin/payrolls/*/pay")
+                        .hasAuthority("PAYROLL_FINALIZE")
+                        .requestMatchers(HttpMethod.PATCH, "/api/admin/payslips/*").hasAuthority("PAYROLL_FINALIZE")
                         .requestMatchers("/api/admin/employees", "/api/admin/employees/**",
                                 "/api/admin/roles", "/api/admin/roles/**",
                                 "/api/admin/permissions")

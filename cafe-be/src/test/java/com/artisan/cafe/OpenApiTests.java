@@ -80,7 +80,12 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/public/orders/{guestToken}/promotion", "/api/public/orders/{guestToken}/points",
             "/api/public/orders/{guestToken}/voucher",
             "/api/admin/customers", "/api/admin/customers/{id}", "/api/admin/customers/{id}/points",
-            "/api/admin/rewards", "/api/admin/rewards/{id}", "/api/admin/tiers");
+            "/api/admin/rewards", "/api/admin/rewards/{id}", "/api/admin/tiers",
+            "/api/admin/payrolls", "/api/admin/payrolls/{id}",
+            "/api/admin/payrolls/{id}/calculate", "/api/admin/payrolls/{id}/finalize",
+            "/api/admin/payrolls/{id}/pay", "/api/admin/payrolls/{id}/excel",
+            "/api/admin/payslips/{id}", "/api/admin/employees/{id}/advances",
+            "/api/me/payslips", "/api/me/payslips/{id}/confirm");
 
     @Test
     void taiLieuApiCoDuDuongDanCuaDonHang() throws Exception {
