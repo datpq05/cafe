@@ -7,7 +7,6 @@ import { server } from '../test/msw';
 import { AppRoutes } from './router';
 import { useSession } from '../stores/session';
 import { useCart } from '../stores/cart';
-import { MOCK_PRODUCTS } from '../data/mockData';
 import { http as api, AUTH_TOKEN_STORAGE_KEY } from '../services/http';
 import { Providers } from './providers';
 
@@ -25,9 +24,9 @@ function open(path: string) {
 }
 afterEach(() => {
   useSession.getState().logout();
-  useCart.getState().setCartItems([]);
+  useCart.getState().clear();
 });
-const items = [{ cartItemId: 'draft', product: MOCK_PRODUCTS[0], quantity: 1, options: {}, itemTotalPrice: 25000 }];
+const items = [{ productId: 1, variantId: 2, optionIds: [], quantity: 1, notes: '' }];
 
 it('giữ đường dẫn đầy đủ rồi quay lại sau khi đăng nhập', async () => {
   server.use(http.post('*/api/auth/login', async ({ request }) => {
@@ -55,7 +54,7 @@ it('chặn đường dẫn và ẩn liên kết khi thiếu quyền', () => {
 
 it('cho phép vào trang có quyền, đăng xuất vẫn giữ giỏ', async () => {
   useSession.getState().start(session);
-  useCart.getState().setCartItems(items);
+  useCart.getState().add(items[0]);
   open('/pos');
   expect(screen.getByRole('heading', { name: 'Bán hàng' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
@@ -80,7 +79,7 @@ it.each([[401, 'Tên đăng nhập hoặc mật khẩu không đúng.'], [423, '
 it('hết phiên trong lúc gọi API: về đăng nhập, giữ đường dẫn', async () => {
   useSession.getState().start(session);
   server.use(http.get('*/api/auth/me', () => new HttpResponse(null, { status: 401 })));
-  useCart.getState().setCartItems(items);
+  useCart.getState().add(items[0]);
   open('/pos/orders');
   await act(async () => { await expect(api.get('/api/auth/me')).rejects.toMatchObject({ status: 401 }); });
   expect(screen.getByRole('status').textContent).toBe('/pos/login?returnTo=%2Fpos%2Forders');
@@ -113,7 +112,7 @@ it('mất mạng khi đăng nhập giữ cả hai ô đã nhập', async () => {
 });
 it.each([['Mở trang khách', '/checkout?step=2#address'], ['Mở đường dẫn khác', '/unknown']])(
   '401 đến sau khi chuyển trang: %s', async (link, destination) => {
-  useCart.getState().setCartItems(items);
+  useCart.getState().add(items[0]);
   useSession.getState().start(session);
   let respond!: (value: Response) => void;
   const response = new Promise<Response>(resolve => { respond = resolve; });

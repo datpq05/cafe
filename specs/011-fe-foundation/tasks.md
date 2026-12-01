@@ -25,8 +25,8 @@
 
 ## Phase 5: User Story 2 (P1)
 
-- [ ] T010 [US2] Chuyển thực đơn, chi tiết, giỏ sang cấu trúc mới, tiếng Việt, VND
-- [ ] T011 [US2] Nối `/api/menu`, trạng thái, tìm kiếm
+- [X] T010 [US2] Chuyển thực đơn, chi tiết, giỏ sang cấu trúc mới, tiếng Việt, VND
+- [X] T011 [US2] Nối `/api/menu`, trạng thái, tìm kiếm
 
 ## Phase 6: Polish
 
