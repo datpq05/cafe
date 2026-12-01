@@ -19,10 +19,10 @@
 
 ## Phase 3: User Story 1 (P1) 🎯 MVP
 
-- [ ] T010 [US1] Kiểm thử trong `OrderCreateTests.java`
-- [ ] T011 [US1] Entity đơn trong `model/`, repository trong `repository/`, mapper trong `mapper/`, DTO trong `dto/request/`, `dto/response/`, enum trong `common/enums/`
-- [ ] T012 [US1] Interface `service/OrderService.java`, implementation `service/impl/OrderServiceImpl.java` và `controller/OrderController.java`
-- [ ] T013 [US1] `service/impl/OrderWorkflow.java` xác nhận, hoàn thành (D01, D02)
+- [X] T010 [US1] Kiểm thử trong `OrderCreateTests.java`
+- [X] T011 [US1] Entity đơn trong `model/`, repository trong `repository/`, mapper trong `mapper/`, DTO trong `dto/request/`, `dto/response/`, enum trong `common/enums/`
+- [X] T012 [US1] Interface `service/OrderService.java`, implementation `service/impl/OrderServiceImpl.java` và `controller/OrderController.java`
+- [X] T013 [US1] `service/impl/OrderWorkflow.java` xác nhận, hoàn thành (D01, D02)
 
 ## Phase 4: User Story 2 (P1)
 

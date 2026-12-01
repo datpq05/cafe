@@ -30,6 +30,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
                         .requestMatchers("/ws", "/swagger", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
+                        // Chặn quyền trước khi đọc và kiểm dữ liệu gửi lên; service vẫn kiểm lại.
+                        .requestMatchers(HttpMethod.GET, "/api/pos/orders", "/api/pos/orders/*")
+                        .hasAnyAuthority("ORDER_CREATE", "KITCHEN_UPDATE")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/orders", "/api/pos/orders/*/items",
+                                "/api/pos/orders/*/confirm", "/api/pos/orders/*/complete")
+                        .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.PATCH, "/api/pos/orders/*/items/*").hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.DELETE, "/api/pos/orders/*/items/*").hasAuthority("ORDER_CREATE")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o
                         .jwt(j -> j.jwtAuthenticationConverter(converter))

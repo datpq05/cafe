@@ -1,0 +1,50 @@
+package com.artisan.cafe.mapper;
+
+import com.artisan.cafe.dto.response.OrderItemOptionResponse;
+import com.artisan.cafe.dto.response.OrderItemResponse;
+import com.artisan.cafe.dto.response.OrderPaymentResponse;
+import com.artisan.cafe.dto.response.OrderResponse;
+import com.artisan.cafe.dto.response.OrderStatusHistoryResponse;
+import com.artisan.cafe.dto.response.OrderSummaryResponse;
+import com.artisan.cafe.model.Order;
+import com.artisan.cafe.model.OrderItem;
+import com.artisan.cafe.model.OrderItemOption;
+import com.artisan.cafe.model.OrderStatusHistory;
+import com.artisan.cafe.repository.OrderPaymentReader.PaymentRow;
+import java.util.List;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+@Mapper
+public interface OrderMapper {
+
+    @Mapping(target = "tableId", source = "table.id")
+    @Mapping(target = "tableCode", source = "table.code")
+    OrderSummaryResponse toSummary(Order order);
+
+    List<OrderSummaryResponse> toSummaries(List<Order> orders);
+
+    @Mapping(target = "tableId", source = "table.id")
+    @Mapping(target = "tableCode", source = "table.code")
+    @Mapping(target = "items", ignore = true)
+    @Mapping(target = "history", ignore = true)
+    @Mapping(target = "payments", ignore = true)
+    @Mapping(target = "warnings", ignore = true)
+    OrderResponse toResponse(Order order);
+
+    OrderItemResponse toItem(OrderItem item);
+
+    List<OrderItemResponse> toItems(List<OrderItem> items);
+
+    OrderItemOptionResponse toOption(OrderItemOption option);
+
+    @Mapping(target = "changedById", source = "changedBy.id")
+    @Mapping(target = "changedByName", source = "changedBy.fullName")
+    OrderStatusHistoryResponse toHistory(OrderStatusHistory history);
+
+    List<OrderStatusHistoryResponse> toHistories(List<OrderStatusHistory> history);
+
+    OrderPaymentResponse toPayment(PaymentRow payment);
+
+    List<OrderPaymentResponse> toPayments(List<PaymentRow> payments);
+}

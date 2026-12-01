@@ -12,7 +12,11 @@ public enum ErrorCode {
     IDEMPOTENCY_MISMATCH(HttpStatus.CONFLICT),
     IDEMPOTENCY_IN_PROGRESS(HttpStatus.CONFLICT),
     APPROVAL_INVALID(HttpStatus.FORBIDDEN),
-    PIN_LOCKED(HttpStatus.LOCKED);
+    PIN_LOCKED(HttpStatus.LOCKED),
+    PAYMENT_REQUIRED(HttpStatus.CONFLICT),
+    ORDER_INVALID_TRANSITION(HttpStatus.CONFLICT),
+    ORDER_LOCKED(HttpStatus.CONFLICT),
+    TABLE_UNAVAILABLE(HttpStatus.CONFLICT);
 
     private final HttpStatus status;
 }
