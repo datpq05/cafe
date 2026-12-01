@@ -1,6 +1,7 @@
 package com.artisan.cafe.configuration;
 
 import java.util.Optional;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 public final class CurrentUser {
@@ -12,6 +13,10 @@ public final class CurrentUser {
         return SecurityContextHolder.getContext().getAuthentication() instanceof StaffAuthentication staff
                 ? Optional.of(staff.getEmployeeId())
                 : Optional.empty();
+    }
+
+    public static long staffId() {
+        return employeeId().orElseThrow(() -> new AccessDeniedException("Chỉ dành cho nhân viên"));
     }
 
     public static Optional<Long> customerId() {

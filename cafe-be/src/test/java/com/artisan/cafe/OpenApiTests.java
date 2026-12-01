@@ -46,7 +46,24 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/admin/stock-documents/{id}/cancel",
             "/api/admin/stock/waste-report",
             "/api/admin/suppliers", "/api/admin/suppliers/{id}",
-            "/api/admin/suppliers/debts", "/api/admin/suppliers/{id}/payments");
+            "/api/admin/suppliers/debts", "/api/admin/suppliers/{id}/payments",
+            "/api/admin/employees", "/api/admin/employees/{id}",
+            "/api/admin/employees/{id}/reset-password", "/api/admin/employees/{id}/terminate",
+            "/api/admin/employees/{id}/compensations",
+            "/api/me/password", "/api/me/pin",
+            "/api/admin/roles", "/api/admin/roles/{id}", "/api/admin/permissions",
+            "/api/admin/shift-templates", "/api/admin/shift-templates/{id}",
+            "/api/admin/schedule", "/api/admin/schedule/cells",
+            "/api/admin/schedule/copy-week", "/api/admin/schedule/publish",
+            "/api/me/schedule",
+            "/api/admin/swaps", "/api/me/swaps",
+            "/api/me/swaps/{id}/accept", "/api/me/swaps/{id}/decline", "/api/me/swaps/{id}/cancel",
+            "/api/admin/swaps/{id}/approve", "/api/admin/swaps/{id}/reject",
+            "/api/admin/leaves", "/api/me/leaves",
+            "/api/admin/leaves/{id}/approve", "/api/admin/leaves/{id}/reject",
+            "/api/admin/attendances", "/api/admin/attendances/{id}",
+            "/api/admin/attendances/approve-day", "/api/admin/attendances/{id}/overtime",
+            "/api/me/attendances", "/api/me/check-in", "/api/me/check-out");
 
     @Test
     void taiLieuApiCoDuDuongDanCuaDonHang() throws Exception {

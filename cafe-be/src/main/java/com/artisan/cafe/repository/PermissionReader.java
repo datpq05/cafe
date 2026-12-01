@@ -16,6 +16,11 @@ public class PermissionReader {
                 .param(employeeId).query(Boolean.class).single();
     }
 
+    public boolean mustChangePassword(long employeeId) {
+        return jdbc.sql("SELECT COALESCE((SELECT must_change_password FROM employees WHERE id = ?), false)")
+                .param(employeeId).query(Boolean.class).single();
+    }
+
     /** Quyền làm trực tiếp, không gồm quyền cần PIN của quản lý. */
     public List<String> permissions(long employeeId) {
         return jdbc.sql("""

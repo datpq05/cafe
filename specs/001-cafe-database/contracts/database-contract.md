@@ -46,3 +46,15 @@
     `payment.vnpay_expire_minutes` (`15`).
 18. `cafe_app` được `SELECT, INSERT, UPDATE` trên `approval_tokens`, `request_keys` và thêm `DELETE` trên
     `unknown_login_attempts`.
+
+## V12: nhân sự, xếp ca và chấm công
+
+19. `employees.must_change_password` đánh dấu mật khẩu tạm phải đổi khi đăng nhập; trong lúc bật chỉ cho đổi mật
+    khẩu (`403 PASSWORD_CHANGE_REQUIRED` cho các thao tác khác).
+20. `attendances` thêm `missing_minutes` (tổng phút trễ vượt `attendance.grace_minutes` và về sớm, không bù bằng làm
+    sau ca), `outside_shift` (chấm công không gắn ca) và `ip` (`inet`).
+21. Trigger `shift_assignment_guard` trên `shift_assignments` chặn xếp hoặc chuyển ca cho người có đơn nghỉ phép
+    `APPROVED` phủ `work_date` (`ON_LEAVE`), và chặn đổi nhân viên, giờ ca hoặc hủy ca đã có bản ghi chấm công
+    (`SHIFT_ATTENDED`).
+22. Cài đặt mới trong `settings`: `attendance.allowed_ips` (`[]`) và `attendance.early_minutes` (`60`).
+

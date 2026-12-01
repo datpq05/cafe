@@ -1,6 +1,7 @@
 package com.artisan.cafe.configuration;
 
 import com.artisan.cafe.exception.JsonSecurityErrors;
+import com.artisan.cafe.repository.PermissionReader;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,17 +12,20 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, StaffJwtConverter converter, JsonSecurityErrors errors) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, StaffJwtConverter converter, JsonSecurityErrors errors,
+                          PermissionReader permissions, JsonMapper json) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable()) // API không dùng cookie
                 .cors(Customizer.withDefaults())
@@ -49,6 +53,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders/*/invoice", "/api/pos/invoices")
                         .hasAuthority("ORDER_PAYMENT")
                         .requestMatchers(HttpMethod.GET, "/api/admin/payments/review").hasAuthority("REPORT_VIEW")
+                        .requestMatchers("/api/admin/employees/*/compensations").hasAuthority("PAYROLL_FINALIZE")
+                        .requestMatchers("/api/admin/employees", "/api/admin/employees/**",
+                                "/api/admin/roles", "/api/admin/roles/**",
+                                "/api/admin/permissions")
+                        .hasAuthority("USER_MANAGE")
+                        .requestMatchers("/api/admin/schedule", "/api/admin/schedule/**",
+                                "/api/admin/shift-templates", "/api/admin/shift-templates/**",
+                                "/api/admin/swaps", "/api/admin/swaps/**",
+                                "/api/admin/leaves", "/api/admin/leaves/**",
+                                "/api/admin/attendances", "/api/admin/attendances/**")
+                        .hasAuthority("SHIFT_MANAGE")
                         .requestMatchers("/api/admin/categories", "/api/admin/categories/**",
                                 "/api/admin/products", "/api/admin/products/**",
                                 "/api/admin/option-groups", "/api/admin/option-groups/**",
@@ -87,6 +102,7 @@ public class SecurityConfig {
                         .jwt(j -> j.jwtAuthenticationConverter(converter))
                         .authenticationEntryPoint(errors)
                         .accessDeniedHandler(errors))
+                .addFilterAfter(new PasswordChangeRequiredFilter(permissions, json), BearerTokenAuthenticationFilter.class)
                 .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
                 .build();
     }
