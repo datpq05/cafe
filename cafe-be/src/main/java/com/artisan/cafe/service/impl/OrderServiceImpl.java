@@ -24,6 +24,7 @@ import com.artisan.cafe.repository.OrderItemRepository;
 import com.artisan.cafe.repository.OrderPaymentReader;
 import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.OrderStatusHistoryRepository;
+import com.artisan.cafe.service.OrderDiscountService;
 import com.artisan.cafe.service.OrderService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.JoinType;
@@ -60,6 +61,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderFollowUp followUp;
     private final OrderMapper mapper;
     private final AfterCommitPublisher publisher;
+    private final OrderDiscountService discounts;
     private final EntityManager em;
 
     @Override
@@ -135,7 +137,10 @@ public class OrderServiceImpl implements OrderService {
     public OrderResponse addItems(long orderId, AddOrderItemsRequest request) {
         Order order = lock(orderId);
         Order target = followUp.addTo(order, OrderSource.POS, () -> assembler.build(request.getItems()));
-        return view(target, stockWarnings(target, request.getItems()));
+        List<String> warnings = new ArrayList<>(stockWarnings(target, request.getItems()));
+        warnings.addAll(discounts.refreshRulePromotions(target.getId()));
+        em.refresh(target);
+        return view(target, warnings);
     }
 
     @Override
@@ -154,10 +159,11 @@ public class OrderServiceImpl implements OrderService {
             item.setNote(OrderItemAssembler.blankToNull(request.getNote()));
         }
         em.flush();
+        List<String> warnings = discounts.refreshRulePromotions(orderId);
         em.refresh(item);
         em.refresh(order);
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
-        return view(order, List.of());
+        return view(order, warnings);
     }
 
     @Override
@@ -168,9 +174,10 @@ public class OrderServiceImpl implements OrderService {
         OrderItem item = findItem(order, itemId);
         items.delete(item);
         em.flush();
+        List<String> warnings = discounts.refreshRulePromotions(orderId);
         em.refresh(order);
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
-        return view(order, List.of());
+        return view(order, warnings);
     }
 
     @Override

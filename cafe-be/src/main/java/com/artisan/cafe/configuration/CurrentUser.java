@@ -24,4 +24,8 @@ public final class CurrentUser {
                 ? Optional.of(customer.getCustomerId())
                 : Optional.empty();
     }
+
+    public static long customerIdRequired() {
+        return customerId().orElseThrow(() -> new AccessDeniedException("Chỉ dành cho khách hàng"));
+    }
 }

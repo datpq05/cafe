@@ -39,6 +39,12 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     @EntityGraph(attributePaths = "table")
     Optional<Order> findWithTableByGuestToken(UUID guestToken);
 
+    @EntityGraph(attributePaths = "table")
+    List<Order> findByCustomerIdOrderByCreatedAtDescIdDesc(long customerId);
+
+    @EntityGraph(attributePaths = "table")
+    Optional<Order> findWithTableByIdAndCustomerId(long id, long customerId);
+
     /** Đơn web và QR chưa nhân viên xác nhận, chưa trả, quá hạn; hàng đang bị máy khác khóa thì bỏ qua. */
     @Query(value = """
             SELECT * FROM orders WHERE source IN ('WEB', 'QR') AND status = 'PENDING' AND payment_status IN ('UNPAID', 'FAILED')

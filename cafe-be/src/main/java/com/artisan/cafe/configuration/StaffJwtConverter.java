@@ -18,20 +18,26 @@ public class StaffJwtConverter implements Converter<Jwt, AbstractAuthenticationT
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
-        // Chỉ xác thực nhân viên ở đây; luồng OTP cho khách sẽ dùng bộ chuyển đổi riêng.
-        if (!JwtType.STAFF.name().equals(jwt.getClaims().get(JwtType.CLAIM))) {
-            throw new InvalidBearerTokenException("Phiên không hợp lệ");
-        }
+        Object typ = jwt.getClaims().get(JwtType.CLAIM);
         long id;
         try {
             id = Long.parseLong(jwt.getSubject());
         } catch (NumberFormatException e) {
             throw new InvalidBearerTokenException("Phiên không hợp lệ");
         }
-        if (!permissions.isActive(id)) {
-            throw new InvalidBearerTokenException("Tài khoản không còn hoạt động");
+        if (JwtType.STAFF.name().equals(typ)) {
+            if (!permissions.isActive(id)) {
+                throw new InvalidBearerTokenException("Tài khoản không còn hoạt động");
+            }
+            return new StaffAuthentication(id,
+                    AuthorityUtils.createAuthorityList(permissions.permissions(id).toArray(String[]::new)));
         }
-        return new StaffAuthentication(id,
-                AuthorityUtils.createAuthorityList(permissions.permissions(id).toArray(String[]::new)));
+        if (JwtType.CUSTOMER.name().equals(typ)) {
+            if (!permissions.isCustomerActive(id)) {
+                throw new InvalidBearerTokenException("Tài khoản khách không còn hoạt động");
+            }
+            return new CustomerAuthentication(id);
+        }
+        throw new InvalidBearerTokenException("Phiên không hợp lệ");
     }
 }

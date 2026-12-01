@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderWorkflow {
 
     private final SettingReader settings;
+    private final NotificationWriter notifications;
     private final EntityManager em;
 
     /** D02: mang đi phải trả trước khi xác nhận nếu cài đặt bật; tại chỗ được trả sau. */
@@ -67,5 +68,6 @@ public class OrderWorkflow {
         order.setStatus(target);
         em.flush();
         em.refresh(order);
+        notifications.onOrderStatus(order);
     }
 }

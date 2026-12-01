@@ -21,6 +21,11 @@ public class PermissionReader {
                 .param(employeeId).query(Boolean.class).single();
     }
 
+    public boolean isCustomerActive(long customerId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM customers WHERE id = ? AND is_active)")
+                .param(customerId).query(Boolean.class).single();
+    }
+
     /** Quyền làm trực tiếp, không gồm quyền cần PIN của quản lý. */
     public List<String> permissions(long employeeId) {
         return jdbc.sql("""

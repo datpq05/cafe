@@ -63,7 +63,24 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/admin/leaves/{id}/approve", "/api/admin/leaves/{id}/reject",
             "/api/admin/attendances", "/api/admin/attendances/{id}",
             "/api/admin/attendances/approve-day", "/api/admin/attendances/{id}/overtime",
-            "/api/me/attendances", "/api/me/check-in", "/api/me/check-out");
+            "/api/me/attendances", "/api/me/check-in", "/api/me/check-out",
+            "/api/customer/auth/otp", "/api/customer/auth/otp/verify",
+            "/api/customer/auth/login", "/api/customer/auth/password/reset",
+            "/api/customer/me", "/api/customer/me/password",
+            "/api/customer/orders", "/api/customer/orders/{id}",
+            "/api/customer/orders/claim", "/api/customer/orders/{id}/reorder",
+            "/api/customer/loyalty", "/api/customer/loyalty/history",
+            "/api/customer/rewards", "/api/customer/rewards/{id}/redeem", "/api/customer/vouchers",
+            "/api/customer/favorites", "/api/customer/favorites/{productId}",
+            "/api/customer/notifications", "/api/customer/notifications/read",
+            "/api/customer/reviews",
+            "/api/pos/customers", "/api/pos/orders/{id}/customer",
+            "/api/pos/orders/{id}/promotions/available",
+            "/api/pos/orders/{id}/promotion", "/api/pos/orders/{id}/points", "/api/pos/orders/{id}/voucher",
+            "/api/public/orders/{guestToken}/promotion", "/api/public/orders/{guestToken}/points",
+            "/api/public/orders/{guestToken}/voucher",
+            "/api/admin/customers", "/api/admin/customers/{id}", "/api/admin/customers/{id}/points",
+            "/api/admin/rewards", "/api/admin/rewards/{id}", "/api/admin/tiers");
 
     @Test
     void taiLieuApiCoDuDuongDanCuaDonHang() throws Exception {
