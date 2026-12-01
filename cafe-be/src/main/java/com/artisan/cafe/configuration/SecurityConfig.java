@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -31,13 +32,20 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login",
+                                "/api/customer/auth/otp", "/api/customer/auth/otp/verify",
+                                "/api/customer/auth/login", "/api/customer/auth/password/reset").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/media/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/tables/*", "/api/public/orders/*",
                                 "/api/public/queue", "/api/public/vnpay/ipn", "/api/public/vnpay/return").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/public/orders", "/api/public/orders/*/items",
-                                "/api/public/orders/*/vnpay")
+                                "/api/public/orders/*/vnpay",
+                                "/api/public/orders/*/promotion", "/api/public/orders/*/points",
+                                "/api/public/orders/*/voucher")
                         .permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/public/orders/*/promotion").permitAll()
+                        .requestMatchers("/api/customer/**").access((authentication, context) ->
+                                new AuthorizationDecision(authentication.get() instanceof CustomerAuthentication))
                         .requestMatchers("/ws", "/swagger", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
                         // Chặn quyền trước khi đọc và kiểm dữ liệu gửi lên; service vẫn kiểm lại.
                         .requestMatchers(HttpMethod.GET, "/api/pos/cash-shifts/current").hasAuthority("CASH_SHIFT")
@@ -70,8 +78,19 @@ public class SecurityConfig {
                                 "/api/admin/option-values", "/api/admin/option-values/**",
                                 "/api/admin/variants/*/recipe",
                                 "/api/admin/promotions", "/api/admin/promotions/**",
-                                "/api/admin/media")
+                                "/api/admin/media",
+                                "/api/admin/customers", "/api/admin/customers/*", "/api/admin/customers/*/points",
+                                "/api/admin/rewards", "/api/admin/rewards/**",
+                                "/api/admin/tiers", "/api/admin/tiers/**")
                         .hasAuthority("PRODUCT_MANAGE")
+                        .requestMatchers(HttpMethod.PUT, "/api/pos/orders/*/customer").hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.GET, "/api/pos/customers", "/api/pos/orders/*/promotions/available")
+                        .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/customers",
+                                "/api/pos/orders/*/promotion", "/api/pos/orders/*/points",
+                                "/api/pos/orders/*/voucher")
+                        .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.DELETE, "/api/pos/orders/*/promotion").hasAuthority("ORDER_CREATE")
                         .requestMatchers(HttpMethod.POST, "/api/admin/stock-documents")
                         .hasAnyAuthority("STOCK_MANAGE", "KITCHEN_UPDATE")
                         .requestMatchers("/api/admin/ingredients", "/api/admin/ingredients/**",

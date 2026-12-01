@@ -58,3 +58,11 @@
     (`SHIFT_ATTENDED`).
 22. Cài đặt mới trong `settings`: `attendance.allowed_ips` (`[]`) và `attendance.early_minutes` (`60`).
 
+## V13: xác thực khách hàng và OTP
+
+23. `otp_codes.request_ip` (`inet`) lưu IP khi yêu cầu mã OTP; kiểm soát giới hạn tối đa 3 mã trong 10 phút,
+    hạn 5 phút và tối đa 5 lần nhập sai ở backend (tăng `attempts` trong giao dịch riêng).
+24. `customers` thêm `failed_logins`, `login_locked_until`, `last_failed_login_at` dùng chung quy tắc khóa 5
+    lần sai của `next_login_attempt(...)`.
+
+

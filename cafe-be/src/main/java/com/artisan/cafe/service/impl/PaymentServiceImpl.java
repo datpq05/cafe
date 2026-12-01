@@ -63,6 +63,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final PaymentRefundRepository refunds;
     private final OrderDiscountRepository discounts;
     private final CashShiftRepository shifts;
+    private final NotificationWriter notifications;
     private final SettingReader settings;
     private final PaymentGateway gateway;
     private final GatewayResultService gatewayResults;
@@ -115,6 +116,7 @@ public class PaymentServiceImpl implements PaymentService {
         em.refresh(payment);
         em.refresh(order);
 
+        notifications.onPaymentPaid(order, payment.getAmount());
         publisher.publish(PAYMENTS_TOPIC, payment.getId(), payment.getStatus().name());
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
 

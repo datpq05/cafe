@@ -1,5 +1,7 @@
 package com.artisan.cafe.configuration;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
@@ -16,11 +18,13 @@ import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBr
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
-/** /topic/public/** ai cũng nghe được; /topic/staff/** cần đăng nhập. Máy khách chỉ nghe, không gửi. */
+/** /topic/public/** công khai; /topic/staff/** chỉ nhân viên; /topic/customer/{id}/** chỉ đúng khách đó. */
 @Configuration
 @EnableWebSocketMessageBroker
 @RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+    private static final Pattern CUSTOMER_TOPIC = Pattern.compile("^/topic/customer/(\\d+)(?:/[\\w-]+)?$");
 
     private final AppProperties props;
     private final JwtDecoder jwtDecoder;
@@ -59,12 +63,21 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         } else if (stomp.getCommand() == StompCommand.SUBSCRIBE) {
             String to = String.valueOf(stomp.getDestination());
             boolean allowed = to.matches("/topic/public/[\\w/-]+")
-                    || (to.matches("/topic/staff/[\\w/-]+") && stomp.getUser() != null);
+                    || (to.matches("/topic/staff/[\\w/-]+") && stomp.getUser() instanceof StaffAuthentication)
+                    || isAllowedCustomerTopic(to, stomp.getUser());
             if (!allowed) {
                 throw new AccessDeniedException("Không được nghe kênh này");
             }
         } else if (stomp.getCommand() == StompCommand.SEND) {
             throw new AccessDeniedException("Máy khách không được gửi");
         }
+    }
+
+    private static boolean isAllowedCustomerTopic(String destination, Object principal) {
+        if (!(principal instanceof CustomerAuthentication customer)) {
+            return false;
+        }
+        Matcher m = CUSTOMER_TOPIC.matcher(destination);
+        return m.matches() && Long.toString(customer.getCustomerId()).equals(m.group(1));
     }
 }

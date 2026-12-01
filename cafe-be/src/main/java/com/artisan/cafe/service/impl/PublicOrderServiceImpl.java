@@ -24,6 +24,7 @@ import com.artisan.cafe.repository.OrderItemRepository;
 import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.PublicOrderReader;
 import com.artisan.cafe.repository.SettingReader;
+import com.artisan.cafe.service.OrderDiscountService;
 import com.artisan.cafe.service.PublicOrderService;
 import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
@@ -52,6 +53,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     private final OrderMapper mapper;
     private final AfterCommitPublisher publisher;
     private final PublicOrderRateLimiter limiter;
+    private final OrderDiscountService discounts;
     private final EntityManager em;
 
     @Override
@@ -112,6 +114,8 @@ public class PublicOrderServiceImpl implements PublicOrderService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
         requireChannelOpen(order.getChannel());
         Order target = followUp.addTo(order, OrderSource.QR, () -> buildAvailable(request.getItems(), order.getChannel()));
+        discounts.refreshRulePromotions(target.getId());
+        em.refresh(target);
         return view(target);
     }
 

@@ -1,0 +1,471 @@
+package com.artisan.cafe.service.impl;
+
+import com.artisan.cafe.common.enums.ErrorCode;
+import com.artisan.cafe.common.enums.OrderChannel;
+import com.artisan.cafe.common.enums.OrderStatus;
+import com.artisan.cafe.common.enums.PaymentStatus;
+import com.artisan.cafe.common.enums.PromotionKind;
+import com.artisan.cafe.dto.request.ApplyPromotionRequest;
+import com.artisan.cafe.dto.request.ApplyVoucherRequest;
+import com.artisan.cafe.dto.request.PosCustomerCreateRequest;
+import com.artisan.cafe.dto.request.RedeemPointsRequest;
+import com.artisan.cafe.dto.response.AvailablePromotionResponse;
+import com.artisan.cafe.dto.response.CustomerProfileResponse;
+import com.artisan.cafe.dto.response.OrderResponse;
+import com.artisan.cafe.dto.response.PublicOrderResponse;
+import com.artisan.cafe.exception.AppException;
+import com.artisan.cafe.exception.NotFoundException;
+import com.artisan.cafe.mapper.CustomerMapper;
+import com.artisan.cafe.mapper.OrderMapper;
+import com.artisan.cafe.model.Customer;
+import com.artisan.cafe.model.Order;
+import com.artisan.cafe.repository.CustomerRepository;
+import com.artisan.cafe.repository.OrderDiscountReader;
+import com.artisan.cafe.repository.OrderDiscountReader.AppliedRulePromo;
+import com.artisan.cafe.repository.OrderDiscountReader.PromoRow;
+import com.artisan.cafe.repository.OrderItemRepository;
+import com.artisan.cafe.repository.OrderRepository;
+import com.artisan.cafe.repository.OtpAttempts;
+import com.artisan.cafe.repository.PublicOrderReader;
+import com.artisan.cafe.repository.SettingReader;
+import com.artisan.cafe.service.OrderDiscountService;
+import com.artisan.cafe.utils.DiscountCalculator;
+import com.artisan.cafe.utils.DiscountCalculator.OrderLineInput;
+import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class OrderDiscountServiceImpl implements OrderDiscountService {
+
+    private static final ZoneId STORE_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
+    private final OrderRepository orders;
+    private final OrderItemRepository items;
+    private final CustomerRepository customers;
+    private final OrderDiscountReader reader;
+    private final PublicOrderReader publicReader;
+    private final OtpAttempts otpAttempts;
+    private final SettingReader settings;
+    private final CustomerMapper customerMapper;
+    private final OrderMapper orderMapper;
+    private final EntityManager em;
+    private final JdbcClient jdbc;
+
+    @Override
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public List<CustomerProfileResponse> searchPosCustomers(String q) {
+        String needle = q == null ? "" : q.trim();
+        return customers.search(needle).stream()
+                .limit(30)
+                .map(c -> {
+                    CustomerProfileResponse res = customerMapper.toProfile(c);
+                    otpAttempts.enrichProfileTier(res);
+                    return res;
+                }).toList();
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public CustomerProfileResponse createPosCustomer(PosCustomerCreateRequest request) {
+        Customer c = new Customer();
+        c.setFullName(request.getFullName().trim());
+        c.setPhone(request.getPhone().trim());
+        c.setEmail(request.getEmail() == null || request.getEmail().isBlank() ? null : request.getEmail().trim());
+        c.setActive(true);
+        customers.saveAndFlush(c);
+        CustomerProfileResponse res = customerMapper.toProfile(c);
+        otpAttempts.enrichProfileTier(res);
+        return res;
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public OrderResponse attachCustomer(long orderId, Long customerId) {
+        Order order = lockOrder(orderId);
+        ensureEditable(order);
+        if (customerId == null) {
+            reader.deleteTierDiscount(orderId);
+            order.setCustomerId(null);
+            orders.saveAndFlush(order);
+        } else {
+            Customer customer = customers.findById(customerId)
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+            reader.deleteTierDiscount(orderId);
+            order.setCustomerId(customer.getId());
+            orders.saveAndFlush(order);
+            applyTierIfEligible(orderId, customer.getTotalSpent());
+        }
+        em.refresh(order);
+        return toOrderResponse(order, List.of());
+    }
+
+    @Override
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public List<AvailablePromotionResponse> availablePromotions(long orderId) {
+        Order order = orders.findById(orderId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+        List<OrderLineInput> lines = reader.orderLines(orderId);
+        Customer customer = order.getCustomerId() != null ? customers.findById(order.getCustomerId()).orElse(null) : null;
+        ZonedDateTime nowVn = ZonedDateTime.now(STORE_ZONE);
+
+        List<AvailablePromotionResponse> list = new ArrayList<>();
+        for (PromoRow promo : reader.allPromotions()) {
+            if (!isEligibleForPreview(promo, order, customer, nowVn)) {
+                continue;
+            }
+            long discount = DiscountCalculator.calculate(reader.toSpec(promo), lines);
+            if (discount <= 0L) {
+                continue;
+            }
+            AvailablePromotionResponse item = new AvailablePromotionResponse();
+            item.setId(promo.id());
+            item.setCode(promo.code());
+            item.setName(promo.name());
+            item.setKind(promo.kind().name());
+            item.setStackable(promo.stackable());
+            item.setEstimatedDiscount(discount);
+            list.add(item);
+        }
+        list.sort(Comparator.comparingLong(AvailablePromotionResponse::getEstimatedDiscount).reversed()
+                .thenComparingLong(AvailablePromotionResponse::getId));
+        if (!list.isEmpty()) {
+            list.get(0).setBest(true);
+        }
+        return list;
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public OrderResponse applyPosPromotion(long orderId, ApplyPromotionRequest request) {
+        Order order = lockOrder(orderId);
+        applyPromoInternal(order, request);
+        em.refresh(order);
+        return toOrderResponse(order, List.of());
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public OrderResponse removePosPromotion(long orderId, Long promotionId) {
+        Order order = lockOrder(orderId);
+        removePromoInternal(order, promotionId);
+        em.refresh(order);
+        return toOrderResponse(order, List.of());
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public OrderResponse redeemPosPoints(long orderId, RedeemPointsRequest request) {
+        Order order = lockOrder(orderId);
+        redeemPointsInternal(order, request.getPoints());
+        em.refresh(order);
+        return toOrderResponse(order, List.of());
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public OrderResponse applyPosVoucher(long orderId, ApplyVoucherRequest request) {
+        Order order = lockOrder(orderId);
+        applyVoucherInternal(order, request.getCode());
+        em.refresh(order);
+        return toOrderResponse(order, List.of());
+    }
+
+    @Override
+    @Transactional
+    public PublicOrderResponse applyPublicPromotion(UUID guestToken, ApplyPromotionRequest request) {
+        Order order = lockPublicOrder(guestToken);
+        applyPromoInternal(order, request);
+        em.refresh(order);
+        return toPublicOrderResponse(order);
+    }
+
+    @Override
+    @Transactional
+    public PublicOrderResponse removePublicPromotion(UUID guestToken, Long promotionId) {
+        Order order = lockPublicOrder(guestToken);
+        removePromoInternal(order, promotionId);
+        em.refresh(order);
+        return toPublicOrderResponse(order);
+    }
+
+    @Override
+    @Transactional
+    public PublicOrderResponse redeemPublicPoints(UUID guestToken, RedeemPointsRequest request) {
+        Order order = lockPublicOrder(guestToken);
+        redeemPointsInternal(order, request.getPoints());
+        em.refresh(order);
+        return toPublicOrderResponse(order);
+    }
+
+    @Override
+    @Transactional
+    public PublicOrderResponse applyPublicVoucher(UUID guestToken, ApplyVoucherRequest request) {
+        Order order = lockPublicOrder(guestToken);
+        applyVoucherInternal(order, request.getCode());
+        em.refresh(order);
+        return toPublicOrderResponse(order);
+    }
+
+    @Override
+    @Transactional
+    public List<String> refreshRulePromotions(long orderId) {
+        List<AppliedRulePromo> applied = reader.findAppliedRulePromotions(orderId);
+        if (applied.isEmpty()) {
+            return List.of();
+        }
+        Order order = orders.findById(orderId).orElseThrow();
+        Map<Long, PromoRow> promoMap = new LinkedHashMap<>();
+        reader.allPromotions().forEach(p -> promoMap.put(p.id(), p));
+        List<OrderLineInput> lines = reader.orderLines(orderId);
+        List<String> warnings = new ArrayList<>();
+
+        for (AppliedRulePromo rulePromo : applied) {
+            reader.deletePromotionDiscounts(orderId, rulePromo.promotionId());
+            PromoRow promo = promoMap.get(rulePromo.promotionId());
+            long nextAmount = promo == null ? 0L : DiscountCalculator.calculate(reader.toSpec(promo), lines);
+            if (nextAmount > 0L) {
+                reader.insertPromotionDiscount(orderId, rulePromo.promotionId(), nextAmount);
+            } else {
+                warnings.add("Đã gỡ ưu đãi " + rulePromo.name() + " do đơn không còn đủ điều kiện");
+            }
+        }
+        if (order.getCustomerId() != null) {
+            customers.findById(order.getCustomerId())
+                    .ifPresent(c -> applyTierIfEligible(orderId, c.getTotalSpent()));
+        }
+        return warnings;
+    }
+
+    private void applyPromoInternal(Order order, ApplyPromotionRequest request) {
+        ensureEditable(order);
+        List<OrderLineInput> lines = reader.orderLines(order.getId());
+        if (lines.isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Đơn chưa có món");
+        }
+        PromoRow target = resolvePromo(order, request, lines);
+        if (!target.stackable()) {
+            reader.deleteTierDiscount(order.getId());
+        }
+        long calculated = DiscountCalculator.calculate(reader.toSpec(target), lines);
+        boolean ruleBased = target.kind() == PromotionKind.BUY_X_GET_Y
+                || target.kind() == PromotionKind.FREE_TOPPING
+                || target.kind() == PromotionKind.FREE_DRINK
+                || target.kind() == PromotionKind.COMBO;
+        if (ruleBased) {
+            validatePromoPrecheckForRuleBased(target, order);
+            if (calculated <= 0L) {
+                throw new AppException(ErrorCode.PROMO_NOT_APPLICABLE, "Đơn chưa đủ điều kiện áp dụng " + target.name());
+            }
+        }
+        reader.insertPromotionDiscount(order.getId(), target.id(), calculated);
+    }
+
+    private void removePromoInternal(Order order, Long promotionId) {
+        ensureEditable(order);
+        reader.deletePromotionDiscounts(order.getId(), promotionId);
+        if (order.getCustomerId() != null) {
+            customers.findById(order.getCustomerId())
+                    .ifPresent(c -> applyTierIfEligible(order.getId(), c.getTotalSpent()));
+        }
+    }
+
+    private void redeemPointsInternal(Order order, long points) {
+        ensureEditable(order);
+        if (order.getCustomerId() == null) {
+            throw new AppException(ErrorCode.PROMO_TIER, "Cần gắn khách hàng trước khi đổi điểm");
+        }
+        long vndPerPoint = settings.integer("loyalty.vnd_per_point_redeemed", 100);
+        long remaining = Math.max(0L, order.getSubtotal() - order.getDiscountAmount());
+        if (points * vndPerPoint > remaining) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Số điểm đổi vượt quá số tiền còn lại của đơn");
+        }
+        reader.redeemOrderPoints(order.getCustomerId(), order.getId(), points);
+    }
+
+    private void applyVoucherInternal(Order order, UUID code) {
+        ensureEditable(order);
+        var voucher = reader.findVoucherByCode(code)
+                .orElseThrow(() -> new AppException(ErrorCode.REWARD_INVALID, "Mã phiếu quà không tồn tại"));
+        if (order.getCustomerId() == null || voucher.customerId() != order.getCustomerId()) {
+            throw new AppException(ErrorCode.REWARD_INVALID, "Phiếu quà không thuộc khách hàng của đơn này");
+        }
+        if (voucher.usedAt() != null || OffsetDateTime.now().isAfter(voucher.expiresAt())) {
+            throw new AppException(ErrorCode.REWARD_INVALID, "Phiếu quà đã dùng hoặc đã hết hạn");
+        }
+        long amount;
+        if ("FREE_TOPPING".equals(voucher.rewardKind())) {
+            amount = DiscountCalculator.calculate(
+                    new DiscountCalculator.PromotionSpec(PromotionKind.FREE_TOPPING, null, Map.of("max", 1),
+                            null, 0L, null, null),
+                    reader.orderLines(order.getId()));
+        } else if ("FREE_DRINK".equals(voucher.rewardKind())) {
+            amount = DiscountCalculator.calculate(
+                    new DiscountCalculator.PromotionSpec(PromotionKind.FREE_DRINK, null, Map.of("max", 1),
+                            null, 0L, null, null),
+                    reader.orderLines(order.getId()));
+        } else {
+            amount = voucher.rewardValue() == null ? 0L : voucher.rewardValue();
+        }
+        if (amount <= 0L) {
+            throw new AppException(ErrorCode.PROMO_NOT_APPLICABLE, "Đơn chưa có món hoặc topping phù hợp cho phiếu quà");
+        }
+        reader.insertRewardDiscount(order.getId(), voucher.redemptionId(), amount);
+    }
+
+    private PromoRow resolvePromo(Order order, ApplyPromotionRequest request, List<OrderLineInput> lines) {
+        List<PromoRow> all = reader.allPromotions();
+        if (request != null && request.getPromotionId() != null) {
+            return all.stream().filter(p -> p.id() == request.getPromotionId()).findFirst()
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy khuyến mãi"));
+        }
+        if (request != null && request.getCode() != null && !request.getCode().isBlank()) {
+            String code = request.getCode().trim();
+            return all.stream().filter(p -> p.code() != null && p.code().equalsIgnoreCase(code)).findFirst()
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy mã khuyến mãi " + code));
+        }
+
+        // Tự động chọn chương trình tự áp (code == null) giảm nhiều nhất
+        Customer customer = order.getCustomerId() != null ? customers.findById(order.getCustomerId()).orElse(null) : null;
+        ZonedDateTime nowVn = ZonedDateTime.now(STORE_ZONE);
+        PromoRow best = null;
+        long bestAmount = 0L;
+        for (PromoRow p : all) {
+            if (p.code() != null && !p.code().isBlank()) {
+                continue;
+            }
+            if (!isEligibleForPreview(p, order, customer, nowVn)) {
+                continue;
+            }
+            long amt = DiscountCalculator.calculate(reader.toSpec(p), lines);
+            if (amt > bestAmount) {
+                bestAmount = amt;
+                best = p;
+            }
+        }
+        if (best == null) {
+            throw new AppException(ErrorCode.PROMO_NOT_APPLICABLE, "Không có chương trình khuyến mãi tự động phù hợp");
+        }
+        return best;
+    }
+
+    private void validatePromoPrecheckForRuleBased(PromoRow p, Order order) {
+        ZonedDateTime nowVn = ZonedDateTime.now(STORE_ZONE);
+        OffsetDateTime now = OffsetDateTime.now();
+        if (!p.active() || now.isBefore(p.startsAt()) || !now.isBefore(p.endsAt())) {
+            throw new AppException(ErrorCode.PROMO_EXPIRED, "Khuyến mãi đã hết hạn hoặc chưa mở");
+        }
+        if ((order.getChannel() == OrderChannel.DINE_IN && !p.forDineIn())
+                || (order.getChannel() == OrderChannel.TAKEAWAY && !p.forTakeaway())) {
+            throw new AppException(ErrorCode.PROMO_NOT_APPLICABLE, "Khuyến mãi không áp dụng cho kênh này");
+        }
+        if (!p.weekdays().isEmpty() && !p.weekdays().contains(nowVn.getDayOfWeek().getValue())) {
+            throw new AppException(ErrorCode.PROMO_EXPIRED, "Khuyến mãi không áp dụng hôm nay");
+        }
+        if (p.timeFrom() != null) {
+            var t = nowVn.toLocalTime();
+            if (t.isBefore(p.timeFrom()) || !t.isBefore(p.timeTo())) {
+                throw new AppException(ErrorCode.PROMO_EXPIRED, "Ngoài khung giờ khuyến mãi");
+            }
+        }
+    }
+
+    private boolean isEligibleForPreview(PromoRow p, Order order, Customer customer, ZonedDateTime nowVn) {
+        OffsetDateTime now = nowVn.toOffsetDateTime();
+        if (!p.active() || now.isBefore(p.startsAt()) || !now.isBefore(p.endsAt())) {
+            return false;
+        }
+        if ((order.getChannel() == OrderChannel.DINE_IN && !p.forDineIn())
+                || (order.getChannel() == OrderChannel.TAKEAWAY && !p.forTakeaway())) {
+            return false;
+        }
+        if (!p.weekdays().isEmpty() && !p.weekdays().contains(nowVn.getDayOfWeek().getValue())) {
+            return false;
+        }
+        if (p.timeFrom() != null) {
+            var t = nowVn.toLocalTime();
+            if (t.isBefore(p.timeFrom()) || !t.isBefore(p.timeTo())) {
+                return false;
+            }
+        }
+        if (p.usageLimit() != null && p.usedCount() >= p.usageLimit()) {
+            return false;
+        }
+        if (p.minTierId() != null) {
+            if (customer == null) {
+                return false;
+            }
+            Long reqSpent = jdbc.sql("SELECT min_spent FROM membership_tiers WHERE id = :id")
+                    .param("id", p.minTierId()).query(Long.class).optional().orElse(Long.MAX_VALUE);
+            if (customer.getTotalSpent() < reqSpent) {
+                return false;
+            }
+        }
+        if (p.perCustomerLimit() != null) {
+            if (customer == null || reader.countCustomerPromoUsage(p.id(), customer.getId()) >= p.perCustomerLimit()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void applyTierIfEligible(long orderId, long totalSpent) {
+        var tier = otpAttempts.tierForSpent(totalSpent);
+        if (tier.discountPercent() > 0 && !reader.hasNonStackablePromo(orderId) && !reader.hasTierDiscount(orderId)) {
+            reader.insertTierDiscount(orderId);
+        }
+    }
+
+    private Order lockOrder(long id) {
+        return orders.findForUpdate(id).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+    }
+
+    private Order lockPublicOrder(UUID guestToken) {
+        return orders.findForUpdateByGuestToken(guestToken)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
+    }
+
+    private static void ensureEditable(Order order) {
+        if (order.getStatus() == OrderStatus.COMPLETED
+                || order.getStatus() == OrderStatus.CANCELLED
+                || order.getPaymentStatus() == PaymentStatus.PAID
+                || order.getPaymentStatus() == PaymentStatus.PENDING
+                || order.getPaymentStatus() == PaymentStatus.REFUNDED) {
+            throw new AppException(ErrorCode.ORDER_LOCKED, order.getCode() + " đã thanh toán hoặc kết thúc");
+        }
+    }
+
+    private OrderResponse toOrderResponse(Order order, List<String> warnings) {
+        OrderResponse res = orderMapper.toResponse(order);
+        res.setItems(orderMapper.toItems(items.findByOrder(order.getId())));
+        res.setWarnings(warnings);
+        return res;
+    }
+
+    private PublicOrderResponse toPublicOrderResponse(Order order) {
+        PublicOrderResponse res = orderMapper.toPublic(order);
+        res.setItems(orderMapper.toPublicItems(items.findByOrder(order.getId())));
+        res.setOrdersAhead(publicReader.ordersAhead(order.getId(), order.getBusinessDate()));
+        return res;
+    }
+}

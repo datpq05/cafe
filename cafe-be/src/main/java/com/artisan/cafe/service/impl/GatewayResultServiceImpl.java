@@ -46,6 +46,7 @@ public class GatewayResultServiceImpl implements GatewayResultService {
     private final PaymentGatewayEventRepository events;
     private final PaymentMapper mapper;
     private final AfterCommitPublisher publisher;
+    private final NotificationWriter notifications;
     private final EntityManager em;
 
     @Override
@@ -218,6 +219,7 @@ public class GatewayResultServiceImpl implements GatewayResultService {
         }
         em.refresh(payment);
         em.refresh(order);
+        notifications.onPaymentPaid(order, payment.getAmount());
         saveEvent(kind, payment.getProviderTxnRef(), payment.getId(), true,
                 responseCode, GatewayEventOutcome.APPLIED, payload);
         publisher.publish(PAYMENTS_TOPIC, payment.getId(), PaymentStatus.PAID.name());
