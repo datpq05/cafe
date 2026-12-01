@@ -46,14 +46,21 @@ PostgreSQL; ứng dụng kết nối bằng tài khoản mang vai trò `cafe_app
 cafe-be/
 ├── pom.xml, mvnw, Dockerfile, README.md
 └── src/main/java/com/artisan/cafe/
-    ├── common/ (config, db, error, dto, security)
-    ├── auth/, menu/, dev/
+    ├── CafeBeApplication.java
+    ├── common/enums/
+    ├── configuration/, controller/
+    ├── dto/request/, dto/response/
+    ├── exception/, mapper/, model/, repository/
+    ├── service/ (interface), service/impl/ (implementation)
+    └── utils/, dev/
 docker-compose.yml
 database/migrations/V10__vnpay.sql
 database/tests/07_vnpay.sql
 ```
 
-**Structure Decision**: chia package theo nghiệp vụ; migration nằm ở một chỗ duy nhất là `database/`.
+**Structure Decision**: package theo tầng theo ROADMAP §4 (D19), service tách interface và implementation;
+controller dùng `@RequestMapping` phân biệt tiền tố URL, không chia thư mục POS/admin.
+Kiểm thử giữ package gốc `com.artisan.cafe` và `support/`; migration nằm ở một chỗ duy nhất là `database/`.
 
 ## Complexity Tracking
 

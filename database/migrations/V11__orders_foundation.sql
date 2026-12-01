@@ -2,8 +2,36 @@
 ALTER TABLE employees
   ADD COLUMN failed_logins int NOT NULL DEFAULT 0 CHECK (failed_logins >= 0),
   ADD COLUMN login_locked_until timestamptz,
+  ADD COLUMN last_failed_login_at timestamptz,
   ADD COLUMN failed_pins int NOT NULL DEFAULT 0 CHECK (failed_pins >= 0),
   ADD COLUMN pin_locked_until timestamptz;
+
+CREATE TABLE unknown_login_attempts (
+  username_key text PRIMARY KEY CHECK (username_key ~ '^[0-9a-f]{64}$'),
+  failed_logins int NOT NULL DEFAULT 0 CHECK (failed_logins >= 0),
+  login_locked_until timestamptz,
+  last_failed_login_at timestamptz NOT NULL
+);
+CREATE INDEX unknown_login_attempts_last_failed_idx ON unknown_login_attempts (last_failed_login_at);
+GRANT SELECT, INSERT, UPDATE, DELETE ON unknown_login_attempts TO cafe_app;
+
+-- Cùng quy tắc khóa cho tài khoản thật và tên đăng nhập không nhận diện được.
+CREATE FUNCTION next_login_attempt(prior_count int, prior_lock timestamptz, prior_failure timestamptz,
+                                   attempted_at timestamptz, password_matches boolean)
+RETURNS TABLE (failed_logins int, login_locked_until timestamptz, last_failed_login_at timestamptz, already_locked boolean)
+LANGUAGE sql STABLE AS $$
+  WITH state AS (
+    SELECT coalesce(prior_lock > attempted_at, false) AS locked,
+           CASE WHEN prior_lock IS NOT NULL OR prior_failure IS NULL OR prior_failure < attempted_at - interval '24 hours'
+                THEN 1 ELSE least(prior_count, 4) + 1 END AS next_count
+  )
+  SELECT CASE WHEN locked THEN prior_count WHEN password_matches THEN 0 ELSE next_count END,
+         CASE WHEN locked THEN prior_lock
+              WHEN NOT password_matches AND next_count = 5 THEN attempted_at + interval '5 minutes' END,
+         CASE WHEN locked THEN prior_failure WHEN NOT password_matches THEN attempted_at END,
+         locked
+  FROM state
+$$;
 
 CREATE FUNCTION current_customer_id() RETURNS bigint
 LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('app.customer_id', true), '')::bigint $$;
@@ -19,7 +47,7 @@ ALTER TABLE order_items ADD CONSTRAINT order_item_cancel_reason
 
 CREATE OR REPLACE FUNCTION audit_row() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE o jsonb; n jsonb; oldv jsonb; newv jsonb;
-  secret text[] := ARRAY['password_hash', 'pin_hash', 'updated_at', 'failed_logins', 'login_locked_until',
+  secret text[] := ARRAY['password_hash', 'pin_hash', 'updated_at', 'failed_logins', 'login_locked_until', 'last_failed_login_at',
                          'failed_pins', 'pin_locked_until', 'guest_token'];
 BEGIN
   IF TG_OP <> 'INSERT' THEN o := to_jsonb(OLD) - secret; END IF;

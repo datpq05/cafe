@@ -14,14 +14,16 @@ BEGIN
     AND customer_id = c AND NOT (new_value ? 'guest_token')));
   PERFORM t_ok('lịch sử khách', EXISTS (SELECT 1 FROM order_status_history WHERE order_id = o AND changed_by_customer = c));
   SELECT count(*) INTO n FROM audit_log WHERE module = 'employees' AND record_id = t_emp('NV09')::text;
-  UPDATE employees SET failed_logins = 3, failed_pins = 2, login_locked_until = now(), pin_locked_until = now() WHERE id = t_emp('NV09');
+  UPDATE employees SET failed_logins = 3, failed_pins = 2, login_locked_until = now(), pin_locked_until = now(),
+    last_failed_login_at = now() WHERE id = t_emp('NV09');
   PERFORM t_eq('không audit trạng thái khóa', (SELECT count(*) FROM audit_log WHERE module = 'employees' AND record_id = t_emp('NV09')::text), n);
   SELECT full_name INTO oldname FROM employees WHERE id = t_emp('NV09');
-  UPDATE employees SET full_name = oldname || ' test', failed_logins = 4 WHERE id = t_emp('NV09');
+  UPDATE employees SET full_name = oldname || ' test', failed_logins = 4,
+    last_failed_login_at = now() + interval '1 second' WHERE id = t_emp('NV09');
   PERFORM t_ok('audit không chứa thông tin khóa', EXISTS (SELECT 1 FROM audit_log WHERE module = 'employees' AND record_id = t_emp('NV09')::text
     AND action = 'UPDATE' AND old_value ->> 'full_name' = oldname AND new_value ->> 'full_name' = oldname || ' test'
-    AND NOT (old_value ?| ARRAY['guest_token','failed_logins','failed_pins','login_locked_until','pin_locked_until'])
-    AND NOT (new_value ?| ARRAY['guest_token','failed_logins','failed_pins','login_locked_until','pin_locked_until'])));
+    AND NOT (old_value ?| ARRAY['guest_token','failed_logins','failed_pins','login_locked_until','pin_locked_until','last_failed_login_at'])
+    AND NOT (new_value ?| ARRAY['guest_token','failed_logins','failed_pins','login_locked_until','pin_locked_until','last_failed_login_at'])));
   i := t_item(o, 'CF03', 'M');
   PERFORM t_rejects('không ghi sẵn người duyệt', format($q$UPDATE order_items SET cancel_approved_by = t_emp('NV02') WHERE id = %s$q$, i), 'ITEM_LOCKED');
   PERFORM t_rejects('không ghi sẵn lý do', format($q$UPDATE order_items SET cancel_reason = 'x' WHERE id = %s$q$, i), 'ITEM_LOCKED');
@@ -58,7 +60,7 @@ BEGIN
 END $$;
 SET LOCAL ROLE cafe_app;
 DO $$
-DECLARE o bigint; c bigint;
+DECLARE o bigint; c bigint; k text := encode(sha256(convert_to('khong-ton-tai', 'UTF8')), 'hex');
 BEGIN
   SELECT min(id) INTO c FROM customers;
   PERFORM set_config('app.employee_id', '', true);
@@ -69,5 +71,18 @@ BEGIN
       AND customer_id = c AND employee_id IS NULL));
   PERFORM t_ok('lịch sử khách không có nhân viên', EXISTS (SELECT 1 FROM order_status_history
     WHERE order_id = o AND changed_by_customer = c AND changed_by IS NULL));
+  INSERT INTO unknown_login_attempts (username_key, last_failed_login_at) VALUES (k, clock_timestamp());
+  PERFORM t_eq('bộ đếm tên không tồn tại mặc định bằng 0',
+    (SELECT failed_logins FROM unknown_login_attempts WHERE username_key = k), 0);
+  UPDATE unknown_login_attempts SET failed_logins = 5,
+    login_locked_until = clock_timestamp() + interval '5 minutes' WHERE username_key = k;
+  PERFORM t_ok('cafe_app cập nhật trạng thái khóa tên không tồn tại',
+    (SELECT failed_logins = 5 AND login_locked_until > clock_timestamp() FROM unknown_login_attempts WHERE username_key = k));
+  PERFORM t_rejects('không lưu tên đăng nhập gốc',
+    $q$INSERT INTO unknown_login_attempts (username_key, last_failed_login_at) VALUES ('khong-ton-tai', clock_timestamp())$q$,
+    'unknown_login_attempts_username_key_check');
+  DELETE FROM unknown_login_attempts WHERE username_key = k;
+  PERFORM t_ok('cafe_app có thể dọn bộ đếm tên không tồn tại',
+    NOT EXISTS (SELECT 1 FROM unknown_login_attempts WHERE username_key = k));
 END $$;
 ROLLBACK;

@@ -66,7 +66,18 @@ Chủ dự án đã duyệt D01 đến D18 ngày 2026-12-01. Muốn đổi phả
 - Realtime phát **sau khi commit**, chỉ gửi mã và trạng thái, máy khách gọi lại API để lấy chi tiết.
   Kênh: `/topic/public/queue`, `/topic/staff/orders`, `/topic/staff/kitchen`, `/topic/staff/tables`,
   `/topic/staff/payments`, `/user/queue/orders` cho khách đã đăng nhập.
-- Mỗi package nghiệp vụ gồm entity, repository, service, controller, mapper, `dto/`. Báo cáo dùng `JdbcClient` đọc view.
+- **Quyết định D19: package theo tầng, chủ dự án duyệt 2026-12-01.** Dưới `com.artisan.cafe`:
+  `CafeBeApplication.java`; `common/enums/` chứa enum nghiệp vụ và `ErrorCode`;
+  `configuration/` chứa cấu hình Spring, JWT, WebSocket, OpenAPI, `AppProperties`,
+  `SessionContextTransactionManager`, Jackson và bộ lọc; `controller/` chứa controller mỏng chỉ gọi service;
+  `dto/request/`, `dto/response/` chứa DTO class (không record), `PageResponse`, `ApiError` ở response;
+  `exception/` chứa `AppException`, `GlobalExceptionHandler`; `mapper/` chứa MapStruct mapper;
+  `model/` chứa JPA entity; `repository/` chứa Spring Data repository và truy vấn báo cáo bằng `JdbcClient` đọc view;
+  `service/` chứa interface `*Service`; `service/impl/` chứa `*ServiceImpl` (`@Service`, `@Transactional`),
+  job, publisher realtime và xử lý idempotency, approval; `utils/` chứa hàm thuần không phụ thuộc Spring
+  (tính tiền, chữ ký VNPAY, thời gian). Giữ `dev/` cho công cụ profile dev.
+  Không chia thư mục controller theo POS/admin: dùng `@RequestMapping` cho tiền tố URL.
+  Kiểm thử giữ package gốc `com.artisan.cafe` và `support/`.
 - Cột do database sinh hoặc trigger đổi: ánh xạ `insertable = false, updatable = false`; sau khi ghi phải `refresh`.
 
 ## 5. Quyền theo thao tác

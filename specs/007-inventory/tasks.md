@@ -4,18 +4,18 @@
 
 ## Phase 1: Foundational
 
-- [ ] T001 `finance/CashTransactionWriter.java` và kiểm thử
+- [ ] T001 Interface `service/CashTransactionWriter.java`, implementation `service/impl/CashTransactionWriterImpl.java` và kiểm thử
 
 ## Phase 2: User Story 1 (P1) 🎯 MVP
 
 - [ ] T002 [US1] Kiểm thử `IngredientTests.java`
-- [ ] T003 [US1] `inventory/` nguyên liệu, đơn vị nhập, biến động
+- [ ] T003 [US1] Nguyên liệu, đơn vị nhập, biến động trong `model/`, `repository/`, `mapper/`, `dto/request/`, `dto/response/`, `controller/`, interface `service/` và implementation `service/impl/`
 
 ## Phase 3: User Story 2 (P1)
 
 - [ ] T004 [US2] Kiểm thử `ReceiptTests.java` với số trên canvas
-- [ ] T005 [US2] `inventory/StockDocumentService.java` nhập, trả
-- [ ] T006 [US2] `supplier/`, công nợ, gợi ý nhập
+- [ ] T005 [US2] Interface `service/StockDocumentService.java`, implementation `service/impl/StockDocumentServiceImpl.java` nhập, trả
+- [ ] T006 [US2] Interface `service/SupplierService.java`, implementation `service/impl/SupplierServiceImpl.java`, controller và dữ liệu nhà cung cấp theo tầng, công nợ, gợi ý nhập
 
 ## Phase 4: User Story 3 (P2)
 

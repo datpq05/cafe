@@ -16,6 +16,10 @@ public class StaffJwtConverter implements Converter<Jwt, AbstractAuthenticationT
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
+        // Chỉ xác thực nhân viên ở đây; luồng OTP cho khách sẽ dùng bộ chuyển đổi riêng.
+        if (!JwtType.STAFF.name().equals(jwt.getClaims().get(JwtType.CLAIM))) {
+            throw new InvalidBearerTokenException("Phiên không hợp lệ");
+        }
         long id;
         try {
             id = Long.parseLong(jwt.getSubject());

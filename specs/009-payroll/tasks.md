@@ -9,8 +9,8 @@
 ## Phase 2: User Story 1 (P1) 🎯 MVP
 
 - [ ] T002 [P] [US1] Kiểm thử bảng mẫu 8 người `PayrollCalculatorTests.java`
-- [ ] T003 [US1] `payroll/PayrollCalculator.java`
-- [ ] T004 [US1] Kiểm thử `PayrollTests.java` và `PayrollService.java`
+- [ ] T003 [US1] `utils/PayrollCalculator.java`
+- [ ] T004 [US1] Kiểm thử `PayrollTests.java` và interface `service/PayrollService.java`, implementation `service/impl/PayrollServiceImpl.java`
 
 ## Phase 3: User Story 2 (P1)
 

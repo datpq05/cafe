@@ -10,6 +10,8 @@ Dự án Artisan Cafe là bài tập lớn của nhóm: quản lý bán hàng ca
 5. `docs/canvas/<Màn>.dc.html`: giao diện mẫu, chỉ lấy bố cục và nội dung, số liệu là hư cấu.
 
 ## Cách làm một tính năng
+- Backend tổ chức package theo tầng dưới `com.artisan.cafe`, theo ROADMAP §4 (D19).
+  Service tách interface trong `service/` và implementation trong `service/impl/`; controller không chia thư mục theo tiền tố URL.
 - Làm đúng một tính năng mỗi lần, theo thứ tự trong ROADMAP, trên nhánh cùng tên thư mục spec.
 - Đặt `.specify/feature.json` trỏ tới thư mục tính năng rồi chạy `/speckit-analyze`, `/speckit-implement`, `/speckit-converge`.
 - Viết kiểm thử trước cho tiền, kho, điểm, két, lương. Đánh dấu `[X]` trong `tasks.md` khi xong việc và kiểm thử đạt.

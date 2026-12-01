@@ -13,4 +13,10 @@ public final class CurrentUser {
                 ? Optional.of(staff.getEmployeeId())
                 : Optional.empty();
     }
+
+    public static Optional<Long> customerId() {
+        return SecurityContextHolder.getContext().getAuthentication() instanceof CustomerAuthentication customer
+                ? Optional.of(customer.getCustomerId())
+                : Optional.empty();
+    }
 }

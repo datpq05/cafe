@@ -4,8 +4,11 @@
 
 ## Summary
 
-Package `inventory`, `supplier`. Dùng phiếu chi của 010 nếu đã có; nếu chưa, ghi thẳng `cash_transactions` qua
-`finance/CashTransactionWriter` do tính năng này tạo và 010 dùng lại. Không cần migration.
+Kho và nhà cung cấp dùng package theo tầng (ROADMAP §4, D19): `model/`, `repository/`, `mapper/`,
+`dto/request/`, `dto/response/`, `controller/`, interface `service/` và implementation `service/impl/`;
+enum trong `common/enums/`. Dùng phiếu chi của 010 nếu đã có; nếu chưa, ghi thẳng `cash_transactions` qua
+interface `service/CashTransactionWriter` và implementation `service/impl/CashTransactionWriterImpl`
+do tính năng này tạo và 010 dùng lại. Không cần migration.
 
 ## Constitution Check
 

@@ -4,7 +4,7 @@
 
 ## Summary
 
-V11 vá nền; thêm package `approval`, `table`, `order`, `kitchen`, `realtime`.
+V11 vá nền; thêm nghiệp vụ duyệt PIN, bàn, đơn, pha chế và realtime vào các package theo tầng (ROADMAP §4, D19).
 
 ## Technical Context
 
@@ -68,13 +68,21 @@ Java 21, Spring Boot 4.1.3, PostgreSQL 16, Testcontainers. Không thêm thư vi�
 
 ```text
 com/artisan/cafe/
-├── approval/   ApprovalService, ApprovalController
-├── table/      CafeTable, TableReservation, TableService
-├── order/      Order, OrderItem, OrderItemOption, OrderStatus, OrderService (tạo, sửa),
-│               OrderWorkflow (chuyển trạng thái), OrderSplitService, PublicOrderService, ExpireOrdersJob
-├── kitchen/    KitchenService
-└── common/     idempotency/IdempotencyFilter, realtime/AfterCommitPublisher, security (typ, khách), ratelimit
+├── common/enums/  OrderStatus và các enum nghiệp vụ, ErrorCode
+├── configuration/ JWT (typ, khách), SessionContextTransactionManager, IdempotencyFilter, giới hạn IP
+├── controller/    ApprovalController, OrderController, PublicOrderController, TableController, KitchenController
+├── dto/request/, dto/response/
+├── exception/, mapper/
+├── model/         CafeTable, TableReservation, Order, OrderItem, OrderItemOption
+├── repository/    repository cho duyệt PIN, bàn, đơn và pha chế
+├── service/       ApprovalService, TableService, OrderService, OrderSplitService, PublicOrderService, KitchenService
+├── service/impl/  *ServiceImpl, OrderWorkflow (chuyển trạng thái), ExpireOrdersJob, AfterCommitPublisher,
+│                  xử lý idempotency và duyệt PIN
+└── utils/         hàm thuần
 ```
+
+Service tách interface và implementation `@Service`, `@Transactional`; controller mỏng dùng `@RequestMapping`
+cho tiền tố URL, không chia thư mục POS/admin. Kiểm thử giữ package gốc `com.artisan.cafe` và `support/`.
 
 ## Thứ tự và chỗ dễ sai
 

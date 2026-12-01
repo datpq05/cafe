@@ -24,9 +24,14 @@ public class SessionContextTransactionManager extends JpaTransactionManager {
         super.doBegin(transaction, definition);
         boolean declared = false;
         try (PreparedStatement st = DataSourceUtils.getConnection(getDataSource()).prepareStatement(
-                "SELECT set_config('app.employee_id', ?, true), set_config('app.ip', ?, true)")) {
+                """
+                SELECT set_config('app.employee_id', ?, true),
+                       set_config('app.customer_id', ?, true),
+                       set_config('app.ip', ?, true)
+                """)) {
             st.setString(1, CurrentUser.employeeId().map(String::valueOf).orElse(""));
-            st.setString(2, RequestIp.current());
+            st.setString(2, CurrentUser.customerId().map(String::valueOf).orElse(""));
+            st.setString(3, RequestIp.current());
             st.execute();
             declared = true;
         } catch (SQLException e) {
