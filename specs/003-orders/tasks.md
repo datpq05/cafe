@@ -43,4 +43,4 @@
 
 ## Phase 7: Polish
 
-- [ ] T022 Chạy toàn bộ kiểm thử, cập nhật `database-contract.md` và Swagger
+- [X] T022 Chạy toàn bộ kiểm thử, cập nhật `database-contract.md` và Swagger
