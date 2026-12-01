@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cafe-db
+    environment:
+      POSTGRES_DB: ${CAFE_DB_NAME:-cafe}
+      POSTGRES_USER: ${CAFE_DB_USER:-cafe}
+      POSTGRES_PASSWORD: ${CAFE_DB_PASSWORD:?Hãy chép .env.example thành .env}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:${CAFE_DB_PORT:-5433}:5432"
+    volumes:
+      - cafe-db-data:/var/lib/postgresql/data
+      - ./:/work:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  cafe-db-data:

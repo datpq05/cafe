@@ -1,0 +1,57 @@
+﻿# Cách dùng: .\run.ps1 up | migrate | seed | test | psql | down
+param([ValidateSet('up', 'migrate', 'seed', 'test', 'psql', 'down')][string]$Task = 'up')
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Set-Location $PSScriptRoot
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+$cfg = @{}
+Get-Content .env -Encoding UTF8 | Where-Object { $_ -match '^\s*[A-Z_]+=' } | ForEach-Object { $k, $v = $_ -split '=', 2; $cfg[$k.Trim()] = $v.Trim() }
+$user = $cfg['CAFE_DB_USER']; $name = $cfg['CAFE_DB_NAME']
+
+function Invoke-Psql([string]$Db, [string[]]$PsqlArgs) {
+  docker exec -i cafe-db psql -v ON_ERROR_STOP=1 -q -U $user -d $Db @PsqlArgs
+  if ($LASTEXITCODE -ne 0) { throw "psql lỗi ($LASTEXITCODE): $PsqlArgs" }
+}
+function Get-Migrations { Get-ChildItem migrations -Filter 'V*.sql' | Sort-Object { [int]($_.Name -replace '^V(\d+)__.*', '$1') } }
+# Bảng schema_migrations chỉ phục vụ môi trường phát triển; khi có Spring Boot thì dùng Flyway trên database trống.
+function Invoke-Migrate([string]$Db) {
+  Invoke-Psql $Db @('-c', 'CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())')
+  foreach ($m in Get-Migrations) {
+    $done = docker exec -i cafe-db psql -tA -U $user -d $Db -c "SELECT 1 FROM schema_migrations WHERE name = '$($m.Name)'"
+    if ($LASTEXITCODE -ne 0) { throw 'Không đọc được schema_migrations' }
+    if ($done -eq '1') { continue }
+    Write-Host "  $($m.Name)"
+    Invoke-Psql $Db @('--single-transaction', '-f', "/work/migrations/$($m.Name)", '-c', "INSERT INTO schema_migrations (name) VALUES ('$($m.Name)')")
+  }
+}
+function Start-Db {
+  docker compose up -d --wait
+  if ($LASTEXITCODE -ne 0) { throw 'Không khởi động được PostgreSQL. Kiểm tra Docker Desktop.' }
+}
+
+switch ($Task) {
+  'up' { Start-Db; Invoke-Migrate $name }
+  'migrate' { Start-Db; Invoke-Migrate $name }
+  'seed' { Start-Db; Invoke-Migrate $name; Invoke-Psql $name @('--single-transaction', '-f', '/work/seed/seed.sql') }
+  'psql' { docker compose exec db psql -U $user -d $name }
+  'down' { docker compose down }
+  'test' {
+    Start-Db
+    $t = 'cafe_test' # database riêng, không chạm dữ liệu phát triển
+    Invoke-Psql 'postgres' @('-c', "DROP DATABASE IF EXISTS $t WITH (FORCE)")
+    Invoke-Psql 'postgres' @('-c', "CREATE DATABASE $t")
+    Invoke-Migrate $t
+    Invoke-Psql $t @('--single-transaction', '-f', '/work/seed/seed.sql')
+    Invoke-Psql $t @('-f', '/work/tests/00_helpers.sql')
+    $files = @(Get-ChildItem tests -Filter '*.sql' | Where-Object { $_.Name -match '^0[1-9]_' } | Sort-Object Name)
+    if ($files.Count -lt 6) { throw "Chỉ thấy $($files.Count) file kiểm thử" }
+    foreach ($f in $files) {
+      Invoke-Psql $t @('-f', "/work/tests/$($f.Name)")
+      Write-Host "  đạt $($f.Name)"
+    }
+    docker exec -i cafe-db sh /work/tests/concurrency.sh $t
+    if ($LASTEXITCODE -ne 0) { throw 'Kiểm thử đồng thời không đạt' }
+    Write-Host '  đạt concurrency.sh'
+    Write-Host 'Tất cả kiểm thử đạt.'
+  }
+}
