@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quản lý món</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Products" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><div><h1>Món</h1><p class="mut">12 món, 1 món tạm hết</p></div><div class="row"><button class="btn">Nhập Excel</button><a class="btn p" href="ProductForm.dc.html">Thêm món</a></div></div><div class="row"><input class="in grow" style="min-width: 220px" aria-label="Tìm món" placeholder="Tên hoặc mã món"><div class="seg"><button class="on">Tất cả</button><button>Cà phê</button><button>Trà</button><button>Bánh</button></div></div>
+<section class="card tw"><div class="t" style="min-width: 860px"><div class="tr th" style="grid-template-columns: 70px 1.6fr 1fr 100px 110px 90px 120px 120px"><span>Mã</span><span>Tên món</span><span>Danh mục</span><span class="r">Giá bán</span><span class="r">Giá vốn</span><span class="r">% vốn</span><span>Trạng thái</span><span></span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="9"><div class="tr" style="grid-template-columns: 70px 1.6fr 1fr 100px 110px 90px 120px 120px"><span class="mut">{{ r.a }}</span><b>{{ r.b }}</b><span>{{ r.c }}</span><span class="r">{{ r.d }}</span><span class="r">{{ r.e }}</span><span class="r">{{ r.f }}</span><span class="b {{ r.h }}">{{ r.g }}</span><a class="btn s" href="ProductForm.dc.html">Sửa món</a></div></sc-for></div></section><p class="note">Món đã có đơn thì chỉ ngừng bán, không xóa, để báo cáo cũ giữ đúng số liệu.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('CF01|Cà phê sữa đá|Cà phê|35.000đ|9.800đ|28,0%|Đang bán|g', 'CF03|Artisan Latte|Cà phê|55.000đ|16.050đ|29,2%|Đang bán|g', 'CF05|Espresso Tonic|Cà phê|59.000đ|17.000đ|28,8%|Đang bán|g', 'TR01|Trà sữa oolong|Trà|52.000đ|16.000đ|30,8%|Đang bán|g', 'TR03|Matcha latte đá|Trà|60.000đ|21.000đ|35,0%|Sắp hết|y', 'BA01|Bánh su matcha|Bánh|42.000đ|19.000đ|45,2%|Đang bán|g', 'BA02|Croissant hạnh nhân|Bánh|48.000đ|24.000đ|50,0%|Đang bán|g', 'BA03|Tiramisu|Bánh|55.000đ|25.000đ|45,5%|Tạm hết|r') };
+}
+}
+</script>
+</body>
+</html>

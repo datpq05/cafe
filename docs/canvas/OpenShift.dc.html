@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đăng nhập và mở ca</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui" style="min-height: 768px; display: flex; flex-wrap: wrap">
+<section style="flex: 1 1 420px; background: #241C15; color: #FAF5EE; padding: 56px; display: flex; flex-direction: column; justify-content: space-between; gap: 32px"><span class="serif" style="font-size: 28px; letter-spacing: 4px; font-weight: 700">ARTISAN</span><div class="col"><h1 style="font-size: 44px">Mở ca chiều</h1><p>Thứ Ba, 01/12/2026. Ca 14:30 đến 22:30</p></div><p>Thu ngân trước đã bàn giao 1.000.000đ tiền đầu ca.</p></section>
+<section style="flex: 1 1 420px; padding: 56px; display: flex; flex-direction: column; gap: 20px; justify-content: center"><div class="opt on"><span class="row"><span class="av">KL</span><span><b>Bùi Khánh Linh</b><br><span class="sm mut">Thu ngân</span></span></span><button class="btn s">Đổi người</button></div><label class="f">Mã PIN<input class="in" type="password" inputmode="numeric" placeholder="Nhập 4 số"></label><label class="f">Tiền mặt đầu ca đã đếm<input class="in num" value="1.000.000đ"></label><p class="note">Khớp với số tiền ca trước bàn giao.</p><label class="f">Ghi chú nếu lệch<textarea class="in" rows="2"></textarea></label><a class="btn p" href="Main.dc.html">Chấm công và mở ca</a><button class="btn">Quên mã PIN</button></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

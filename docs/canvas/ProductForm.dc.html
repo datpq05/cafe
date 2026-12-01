@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thêm và sửa món</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Products" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><h1>Artisan Latte</h1><div class="row"><a class="btn" href="Products.dc.html">Hủy</a><button class="btn">Nhân bản</button><button class="btn p">Lưu món</button></div></div><div class="side"><div class="l col"><section class="card col"><h2>Thông tin</h2><div class="fg"><label class="f">Tên món<input class="in" value="Artisan Latte"></label><label class="f">Mã món<input class="in" value="CF03"></label><label class="f">Danh mục<select class="in"><option>Cà phê</option></select></label><label class="f">Quầy pha<select class="in"><option>Quầy bar</option><option>Quầy bánh</option></select></label></div><label class="f">Mô tả<textarea class="in" rows="2">Espresso và sữa tươi đánh mịn.</textarea></label></section><section class="card col"><h2>Size và giá</h2><div class="tr th" style="grid-template-columns: 1fr 1fr 1fr 1fr"><span>Size</span><span>Giá bán</span><span>Giá vốn</span><span>Lãi gộp</span></div><div class="tr" style="grid-template-columns: 1fr 1fr 1fr 1fr"><b>S</b><span>49.000đ</span><span>13.200đ</span><span>35.800đ</span></div><div class="tr" style="grid-template-columns: 1fr 1fr 1fr 1fr"><b>M</b><span>55.000đ</span><span>16.050đ</span><span>38.950đ</span></div><div class="tr" style="grid-template-columns: 1fr 1fr 1fr 1fr"><b>L</b><span>62.000đ</span><span>19.400đ</span><span>42.600đ</span></div></section><section class="card col"><h2>Nhóm tùy chọn</h2><div class="row"><span class="b">Mức đường</span><span class="b">Mức đá</span><span class="b">Nhiệt độ</span><span class="b">Topping cà phê</span><button class="btn s">Thêm nhóm</button></div></section></div><aside class="s col"><section class="card col"><img src="/_blob/2e8d8155a5e324b3286ea1953951204f" alt="Artisan Latte" style="width: 100%; height: 210px; object-fit: cover; border-radius: 14px"><button class="btn">Đổi ảnh</button></section><section class="card col"><h2>Bán hàng</h2><label class="sb">Đang bán<input type="checkbox" checked></label><label class="sb">Bán tại chỗ<input type="checkbox" checked></label><label class="sb">Bán mang đi<input type="checkbox" checked></label><label class="sb">Tự báo hết khi thiếu nguyên liệu<input type="checkbox" checked></label><label class="f">Khung giờ bán<input class="in" value="07:00 – 22:00"></label><a class="btn" href="Recipes.dc.html">Mở công thức</a></section></aside></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

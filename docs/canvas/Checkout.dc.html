@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Xác nhận đơn</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr"><div class="row"><a class="back" href="CustHome.dc.html" aria-label="Quay lại">←</a><h1>Xác nhận đơn</h1></div><div class="seg" style="align-self: flex-start"><button class="{{ a }}" onClick="{{ setA }}">Tại chỗ</button><button class="{{ b }}" onClick="{{ setB }}">Mang đi</button></div><sc-if value="{{ dine }}" hint-placeholder-val="{{ true }}"><label class="f">Bàn<select class="in"><option>Bàn 05, tầng 1</option></select></label></sc-if><sc-if value="{{ away }}" hint-placeholder-val="{{ false }}"><label class="f">Giờ lấy món<select class="in"><option>Sớm nhất, khoảng 18:20</option><option>18:45</option><option>19:00</option></select></label><label class="f">Tên ghi trên ly<input class="in" value="Thảo My"></label></sc-if><label class="f">Số điện thoại<input class="in" placeholder="Để nhận báo món xong"></label><section class="card col"><div class="sb"><span>1 Trà sữa oolong<br><span class="sm mut">Size M, 50% đường, ít đá</span></span><span class="num">52.000đ</span></div><div class="sb"><span>1 Caramel Macchiato<br><span class="sm mut">Size M, đá vừa</span></span><span class="num">62.000đ</span></div></section><label class="f">Mã ưu đãi<input class="in" value="CHAOBAN"></label><label class="opt"><span>Dùng 40 điểm, giảm 4.000đ</span><input type="checkbox" checked></label></div><div class="ft"><div class="sb"><span class="mut">Mã CHAOBAN -10.000đ, điểm -4.000đ</span><b class="num" style="font-size: 20px">100.000đ</b></div><a class="btn a" href="CustPay.dc.html">Chọn cách thanh toán</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+state = { t: 'a' };
+renderVals() {
+const d = this.state.t === 'a';
+return { dine: d, away: !d, a: d ? 'on' : '', b: d ? '' : 'on', setA: () => this.setState({ t: 'a' }), setB: () => this.setState({ t: 'b' }) };
+}
+}
+</script>
+</body>
+</html>

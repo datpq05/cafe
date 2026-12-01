@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Màn hình pha chế</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui pos">
+<dc-import name="PosBar" active="Kds" hint-size="100%,64px"></dc-import>
+<main class="body">
+<div class="head"><div><h1>Quầy pha chế</h1><p class="mut">Đơn quá 10 phút được đẩy lên đầu</p></div><div class="seg"><button class="on">Tất cả</button><button>Cà phê</button><button>Trà</button><button>Bánh</button></div></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px"><sc-for list="{{ ts }}" as="t" hint-placeholder-count="6"><article class="card col" style="border-width: 2px; border-color: {{ t.bc }}"><div class="sb"><div><b style="font-size: 22px">{{ t.a }}</b><br><span class="mut">{{ t.b }}</span></div><span class="b {{ t.e }}" style="font-size: 14px">{{ t.d }}</span></div><p style="white-space: pre-line; font-size: 17px; line-height: 1.6; font-weight: 600">{{ t.items }}</p><p class="note">{{ t.f }}</p><button class="btn {{ t.bk }} full" onClick="{{ t.go }}">{{ t.bt }}</button></article></sc-for></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+state = { s: { A1109: 1, A1106: 2 } };
+renderVals() {
+return { ts: this.t('A1109|Bàn 05|2 Artisan Latte M;1 Trà sữa oolong L;1 Bánh su matcha|Quá giờ, 12 phút|r|Latte ít đá, 50% đường', 'A1108|Mang đi, số 18|2 Trà sữa oolong M|8 phút|y|Dán tem tên lên ly', 'A1110|Bàn 03|1 Espresso Tonic;1 Cà phê sữa đá|4 phút|g|Không ghi chú', 'A1111|Bàn 13|1 Artisan Latte M|2 phút|g|Dùng sữa yến mạch', 'A1112|Mang đi, số 19|1 Bạc xỉu;1 Croissant hạnh nhân|1 phút|g|Hâm nóng bánh, khách lấy 18:20', 'A1106|Mang đi, số 17|1 Matcha latte đá|Xong 2 phút|u|Chờ khách lấy').map((t) => { const s = this.state.s[t.a] || 0; return { ...t, items: t.c.split(';').join('\n'), bc: t.e === 'r' ? '#A32A1E' : '#E6D9C9', bt: ['Bắt đầu pha', 'Pha xong', 'Đã sẵn sàng'][s], bk: ['p', 'a', ''][s], go: () => this.setState((x) => ({ s: { ...x.s, [t.a]: Math.min(2, s + 1) } })) }; }) };
+}
+}
+</script>
+</body>
+</html>

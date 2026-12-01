@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tài khoản khách</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr"><div class="row"><span class="av" style="width: 56px; height: 56px; font-size: 18px">TM</span><div><h1>Lê Thảo My</h1><span class="mut">09xx xxx 128</span></div></div><a class="opt" href="Profile.dc.html"><b>Thông tin cá nhân</b><span class="mut">Sinh nhật 14/05</span></a><a class="opt" href="History.dc.html"><b>Đơn hàng</b><span class="mut">23 đơn</span></a><a class="opt" href="Favorites.dc.html"><b>Món yêu thích</b><span class="mut">3 món</span></a><a class="opt" href="Loyalty.dc.html"><b>Ưu đãi của tôi</b><span class="mut">2 phiếu</span></a><a class="opt" href="Notices.dc.html"><b>Thông báo</b><span class="mut">2 chưa đọc</span></a><button class="opt"><b>Thông tin xuất hóa đơn</b><span class="mut">Chưa thêm</span></button><button class="opt"><b>Đổi mật khẩu</b></button><a class="btn d" href="CustLogin.dc.html">Đăng xuất</a></div>
+<dc-import name="CustNav" active="Profile" hint-size="390px,68px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

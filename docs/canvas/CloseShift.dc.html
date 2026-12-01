@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chốt ca và bàn giao két</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui pos">
+<dc-import name="PosBar" active="CloseShift" hint-size="100%,64px"></dc-import>
+<main class="body">
+<div class="head"><div><h1>Chốt ca chiều</h1><p class="mut">Bùi Khánh Linh, mở ca 14:30 ngày 01/12/2026</p></div><span class="b y">Còn 2 đơn chưa thanh toán</span></div>
+<div class="two"><section class="card col"><h2>Đếm tiền mặt</h2><sc-for list="{{ den }}" as="d" hint-placeholder-count="6"><div class="sb"><span class="num" style="width: 90px">{{ d.n }}</span><div class="row g6"><button class="back" aria-label="Bớt tờ" style="border: 0" onClick="{{ d.dec }}">−</button><b class="num" style="min-width: 24px; text-align: center">{{ d.q }}</b><button class="back" aria-label="Thêm tờ" style="border: 0" onClick="{{ d.inc }}">+</button></div><span class="num r" style="width: 100px">{{ d.t }}</span></div></sc-for></section>
+<section class="card col"><h2>Đối chiếu</h2><div class="sb"><span>Tiền đầu ca</span><span class="num">1.000.000đ</span></div><div class="sb"><span>Bán hàng tiền mặt</span><span class="num">1.480.000đ</span></div><div class="sb"><span>Hoàn tiền khách</span><span class="num">-55.000đ</span></div><div class="sb"><span>Chi mua đá</span><span class="num">-120.000đ</span></div><hr class="hr"><div class="sb"><b>Phải có trong két</b><b class="num">2.305.000đ</b></div><div class="sb"><b>Đếm được</b><b class="num">{{ sum }}</b></div><div class="sb"><b>Chênh lệch</b><b class="num {{ dk }}" style="font-size: 24px">{{ diff }}</b></div><label class="f">Lý do chênh lệch<input class="in" placeholder="Bắt buộc khi lệch từ 10.000đ"></label><div class="fg"><label class="f">Để lại đầu ca sau<input class="in num" value="1.000.000đ"></label><label class="f">Người nhận két<select class="in"><option>Trần Minh Anh</option></select></label></div><a class="btn" href="Orders.dc.html">Xem 2 đơn còn treo</a><button class="btn a">Chốt ca và in biên bản</button></section></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+state = { q: [1, 4, 6, 5, 5, 4] };
+renderVals() {
+const f = (n) => (n < 0 ? '-' : '') + String(Math.abs(n)).replace(/\B(?=(\d{3})+$)/g, '.') + 'đ';
+const V = [500000, 200000, 100000, 50000, 20000, 10000]; const q = this.state.q;
+const sum = V.reduce((a, v, i) => a + v * q[i], 0); const mv = (i, d) => () => this.setState((s) => ({ q: s.q.map((x, k) => (k === i ? Math.max(0, x + d) : x)) }));
+return { sum: f(sum), diff: f(sum - 2305000), dk: sum === 2305000 ? 'ok' : 'bad', den: V.map((v, i) => ({ n: f(v), q: q[i], t: f(v * q[i]), inc: mv(i, 1), dec: mv(i, -1) })) };
+}
+}
+</script>
+</body>
+</html>

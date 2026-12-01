@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lịch sử đơn</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr"><h1>Đơn hàng</h1><div class="seg" style="align-self: flex-start"><button class="on">Tất cả</button><button>Hoàn thành</button><button>Đã hủy</button></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="4"><article class="card col g6"><div class="sb"><b>{{ r.a }}</b><span class="b {{ r.e }}">{{ r.d }}</span></div><span class="sm mut">{{ r.b }}</span><span>{{ r.c }}</span><div class="sb"><b class="num">{{ r.f }}</b><a class="btn s" href="{{ r.h }}">{{ r.g }}</a></div></article></sc-for></div>
+<dc-import name="CustNav" active="History" hint-size="390px,68px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('A1113|Hôm nay 18:14, tại chỗ|Trà sữa oolong, Caramel Macchiato|Đang pha|y|100.000đ|Theo dõi|Tracking.dc.html', 'A1042|28/11, mang đi|2 Artisan Latte|Hoàn thành|g|110.000đ|Đặt lại|Checkout.dc.html', 'A0987|24/11, tại chỗ|Bạc xỉu, Croissant|Hoàn thành|g|87.000đ|Đặt lại|Checkout.dc.html', 'A0913|19/11, mang đi|Trà đào cam sả|Đã hủy|r|49.000đ|Đặt lại|Checkout.dc.html') };
+}
+}
+</script>
+</body>
+</html>

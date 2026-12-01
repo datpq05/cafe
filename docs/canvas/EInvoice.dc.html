@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hóa đơn điện tử</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="EInvoice" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><div><h1>Hóa đơn điện tử từ máy tính tiền</h1><p class="mut">[NHÀ CUNG CẤP HÓA ĐƠN] đã kết nối</p></div><button class="btn p">Gửi lại hóa đơn lỗi</button></div><div class="kpis"><div class="kpi"><span class="mut">Đã cấp mã hôm nay</span><b>102</b></div><div class="kpi"><span class="mut">Chờ gửi</span><b>5</b></div><div class="kpi"><span class="mut">Lỗi</span><b class="bad">1</b></div></div><div class="side"><section class="l card tw"><div class="t"><div class="tr th" style="grid-template-columns: 110px 80px 1.4fr 120px 120px"><span>Hóa đơn</span><span>Đơn</span><span>Người mua</span><span class="r">Số tiền</span><span>Trạng thái</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="5"><div class="tr" style="grid-template-columns: 110px 80px 1.4fr 120px 120px"><b>{{ r.a }}</b><span>{{ r.b }}</span><span>{{ r.c }}</span><span class="r">{{ r.d }}</span><span class="b {{ r.f }}">{{ r.e }}</span></div></sc-for></div></section><aside class="s card col"><h2>Sửa hóa đơn lỗi</h2><p class="note y">Mã số thuế người mua không hợp lệ.</p><label class="f">Mã số thuế<input class="in" placeholder="Nhập lại mã số thuế"></label><label class="f">Tên đơn vị<input class="in"></label><label class="f">Email nhận hóa đơn<input class="in" type="email"></label><button class="btn p">Gửi lại</button><button class="btn">Lập hóa đơn điều chỉnh</button></aside></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Chưa có số|A1104|[TÊN CÔNG TY]|270.000đ|Lỗi|r', '00003461|A1109|Khách lẻ|189.800đ|Đã cấp mã|g', '00003460|A1108|Khách lẻ|104.000đ|Đã cấp mã|g', '00003459|A1106|Khách lẻ|60.000đ|Đã cấp mã|g', 'Chưa có số|A1113|Khách lẻ|100.000đ|Chờ gửi|y') };
+}
+}
+</script>
+</body>
+</html>

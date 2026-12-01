@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Món yêu thích</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr"><div class="row"><a class="back" href="Profile.dc.html" aria-label="Quay lại">←</a><h1>Món yêu thích</h1></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="3"><article class="card row" style="padding: 12px"><img src="{{ r.d }}" alt="" style="width: 84px; height: 84px; object-fit: cover; border-radius: 14px"><div class="grow"><b>{{ r.a }}</b><br><span class="sm mut">{{ r.b }}</span><div class="sb"><b class="num">{{ r.c }}</b><a class="btn s p" href="Checkout.dc.html">Thêm</a></div></div></article></sc-for></div>
+<dc-import name="CustNav" active="Profile" hint-size="390px,68px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Artisan Latte|Size M, 50% đường|55.000đ|/_blob/2e8d8155a5e324b3286ea1953951204f', 'Trà sữa oolong|Size M, ít đá|52.000đ|/_blob/a7ab8d383ce230f7b772b31d12fed4f7', 'Bánh su matcha|Mặc định|42.000đ|/_blob/b5f19b84eb4c1f439085ca1be77a2434') };
+}
+}
+</script>
+</body>
+</html>

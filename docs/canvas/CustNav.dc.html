@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh dưới của khách</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav class="ui" aria-label="Điều hướng" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid #E6D9C9; height: 68px; width: 390px"><sc-for list="{{ l }}" as="i" hint-placeholder-count="5"><a href="{{ i.h }}" style="{{ i.st }}">{{ i.n }}</a></sc-for></nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":68}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { l: this.t('CustHome|Trang chủ', 'CustMenu|Thực đơn', 'History|Đơn hàng', 'Loyalty|Tích điểm', 'Profile|Tài khoản').map((x) => ({ n: x.b, h: (x.a === 'CustMenu' ? 'CustHome' : x.a) + '.dc.html', st: { display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 700, color: (this.props.active ?? 'CustHome') === x.a ? '#A9540F' : '#6B5F54', borderTop: '3px solid ' + ((this.props.active ?? 'CustHome') === x.a ? '#A9540F' : 'transparent') } })) };
+}
+}
+</script>
+</body>
+</html>

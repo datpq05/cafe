@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Menu quản trị</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav class="ui" aria-label="Quản trị" style="background: #241C15; color: #FAF5EE; padding: 20px 14px; display: flex; flex-direction: column; gap: 9px; min-height: 100%"><a class="serif" href="Dashboard.dc.html" style="font-size: 21px; letter-spacing: 3px; font-weight: 700; padding: 0 10px">ARTISAN</a><sc-for list="{{ gs }}" as="g" hint-placeholder-count="6"><div><div style="font-size: 12px; color: #C9B8A5; padding: 3px 10px">{{ g.n }}</div><sc-for list="{{ g.l }}" as="l" hint-placeholder-count="4"><a href="{{ l.h }}" style="{{ l.st }}">{{ l.n }}</a></sc-for></div></sc-for></nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":224,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { gs: [['Điều hành', 'Dashboard:Tổng quan', 'Main:Màn bán hàng', 'AdminOrders:Đơn hàng', 'Customers:Khách hàng'], ['Thực đơn', 'Products:Món', 'Options:Danh mục, topping', 'Recipes:Công thức', 'Promotions:Khuyến mãi'], ['Kho', 'Stock:Tồn kho', 'Receipt:Nhập kho', 'Stocktake:Kiểm kho', 'Waste:Xuất hủy', 'Suppliers:Nhà cung cấp'], ['Nhân sự', 'Staff:Nhân viên', 'Schedule:Xếp ca', 'Attendance:Chấm công', 'Payroll:Bảng lương', 'Roles:Phân quyền'], ['Tài chính', 'Revenue:Doanh thu', 'Profit:Lãi lỗ', 'MenuReport:Hiệu quả món', 'Cashbook:Thu chi', 'ShiftReport:Ca két', 'EInvoice:Hóa đơn điện tử'], ['Hệ thống', 'AuditLog:Nhật ký', 'Settings:Cài đặt']].map(([n, ...l]) => ({ n, l: l.map((x) => { const [k, t] = x.split(':'); return { n: t, h: k + '.dc.html', st: { display: 'block', padding: '4px 10px', borderRadius: '9px', fontSize: '13.5px', fontWeight: 500, background: (this.props.active ?? 'Dashboard') === k ? '#A9540F' : 'transparent' } }; }) })) };
+}
+}
+</script>
+</body>
+</html>

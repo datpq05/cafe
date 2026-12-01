@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đơn hàng</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="AdminOrders" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><h1>Đơn hàng</h1><button class="btn">Xuất Excel</button></div><div class="row"><input class="in grow" style="min-width: 200px" aria-label="Tìm đơn" placeholder="Mã đơn, bàn, số điện thoại"><select class="in" style="width: 160px" aria-label="Loại đơn"><option>Mọi loại đơn</option><option>Tại chỗ</option><option>Mang đi</option></select><select class="in" style="width: 170px" aria-label="Trạng thái"><option>Mọi trạng thái</option></select><input class="in" style="width: 220px" aria-label="Khoảng ngày" value="01/12 – 01/12/2026"></div>
+<div class="side"><section class="l card tw"><div class="t"><div class="tr th" style="grid-template-columns: 70px 60px 1.2fr 1fr 1fr 1fr 110px"><span>Đơn</span><span>Giờ</span><span>Nơi phục vụ</span><span>Nhân viên</span><span>Đơn</span><span>Thanh toán</span><span class="r">Tổng</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="8"><div class="tr" style="grid-template-columns: 70px 60px 1.2fr 1fr 1fr 1fr 110px"><b>{{ r.a }}</b><span>{{ r.b }}</span><span>{{ r.c }}</span><span>{{ r.d }}</span><span class="b {{ r.f }}">{{ r.e }}</span><span>{{ r.g }}</span><span class="r">{{ r.h }}</span></div></sc-for></div></section>
+<aside class="s card col"><h2>A1104, bàn 07</h2><div class="sb"><span>3 Caramel Macchiato</span><span class="num">186.000đ</span></div><div class="sb"><span>2 Bánh su matcha</span><span class="num">84.000đ</span></div><div class="sb"><span>1 Bánh su matcha</span><span class="num">42.000đ</span></div><hr class="hr"><div class="sb"><b>Đã thu</b><b class="num">312.000đ</b></div><div class="sb bad"><span>Đã hoàn</span><span class="num">-42.000đ</span></div><h3>Dòng thời gian</h3><p class="sm">17:02 Khánh Linh tạo đơn<br>17:04 Bảo Ngọc nhận pha<br>17:13 Sẵn sàng<br>17:35 Thu tiền<br>17:40 Minh Anh duyệt hoàn: món lỗi</p></aside></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('A1113|18:14|Bàn 05, web|Khách tự đặt|Đang pha|y|QR|100.000đ', 'A1112|18:11|Mang đi, web|Khách tự đặt|Mới|u|Ví|87.000đ', 'A1111|18:10|Bàn 13, QR|Khách tự đặt|Mới|u|Chưa trả|55.000đ', 'A1109|18:00|Bàn 05|Khánh Linh|Hoàn thành|g|Tiền mặt|189.800đ', 'A1108|17:59|Mang đi|Khánh Linh|Đang pha|y|QR|104.000đ', 'A1106|17:50|Mang đi|Khánh Linh|Sẵn sàng|g|Thẻ|60.000đ', 'A1104|17:02|Bàn 07|Khánh Linh|Hoàn một phần|y|QR|312.000đ', 'A1103|17:00|Mang đi|Khánh Linh|Đã hủy|r|Chưa trả|49.000đ') };
+}
+}
+</script>
+</body>
+</html>

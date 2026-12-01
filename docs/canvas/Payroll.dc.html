@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bảng lương</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Payroll" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><div><h1>Bảng lương tháng 11/2026</h1><p class="mut">Công đã chốt 30/11. Trả lương 05/12</p></div><div class="row"><button class="btn">Xuất Excel</button><button class="btn">Gửi phiếu lương</button><button class="btn p">Chốt bảng lương</button></div></div><div class="kpis"><div class="kpi"><span class="mut">Tổng thu nhập</span><b>49.420.000đ</b></div><div class="kpi"><span class="mut">Trừ và tạm ứng</span><b>6.981.600đ</b></div><div class="kpi"><span class="mut">Thực trả</span><b>42.438.400đ</b></div><div class="kpi"><span class="mut">Lương và BH trên doanh thu</span><b>20,8%</b><span class="sm mut">55.768.800đ gồm BH quán đóng</span></div></div><section class="card tw"><div class="t" style="min-width: 1060px"><div class="tr th" style="grid-template-columns: 1.5fr 100px 1fr .9fr 1fr .9fr 1fr 1fr 1.1fr"><span>Nhân viên</span><span>Công</span><span class="r">Lương công</span><span class="r">Tăng ca</span><span class="r">Phụ cấp, thưởng</span><span class="r">Giờ thiếu</span><span class="r">Bảo hiểm</span><span class="r">Tạm ứng</span><span class="r">Thực nhận</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="8"><a class="tr" href="Payslip.dc.html" style="grid-template-columns: 1.5fr 100px 1fr .9fr 1fr .9fr 1fr 1fr 1.1fr"><b>{{ r.a }}</b><span>{{ r.b }}</span><span class="r">{{ r.c }}</span><span class="r">{{ r.d }}</span><span class="r">{{ r.e }}</span><span class="r">{{ r.f }}</span><span class="r">{{ r.g }}</span><span class="r">{{ r.h }}</span><b class="r">{{ r.i }}</b></a></sc-for><div class="tr tf" style="grid-template-columns: 1.5fr 100px 1fr .9fr 1fr .9fr 1fr 1fr 1.1fr"><span>Tổng, đồng</span><span></span><span class="r">44.780.000</span><span class="r">840.000</span><span class="r">3.800.000</span><span class="r">-256.000</span><span class="r">-3.225.600</span><span class="r">-3.500.000</span><span class="r">42.438.400</span></div></div></section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Trần Minh Anh|26 công|12.000.000|0|1.800.000|0|-1.260.000|0|12.540.000', 'Lê Quốc Huy|26 công|10.400.000|600.000|500.000|-50.000|-1.092.000|-2.000.000|8.358.000', 'Phạm Thu Hà|25 công|8.000.000|240.000|500.000|-100.000|-873.600|0|7.766.400', 'Nguyễn Bảo Ngọc|112 giờ|3.024.000|0|200.000|0|0|-500.000|2.724.000', 'Võ Gia Khánh|104 giờ|2.704.000|0|200.000|-52.000|0|0|2.852.000', 'Đỗ Thanh Trúc|96 giờ|2.496.000|0|200.000|0|0|0|2.696.000', 'Hoàng Đức Long|120 giờ|3.240.000|0|200.000|-54.000|0|-1.000.000|2.386.000', 'Bùi Khánh Linh|108 giờ|2.916.000|0|200.000|0|0|0|3.116.000') };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh toán</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui pos">
+<dc-import name="PosBar" active="Main" hint-size="100%,64px"></dc-import>
+<main class="body">
+<div class="head"><div><h1>Thanh toán đơn A1109</h1><p class="mut">Bàn 05, Bùi Khánh Linh thu ngân</p></div><a class="btn" href="Main.dc.html">Quay lại đơn</a></div>
+<div class="two"><section class="card col"><div class="sb"><span>Tạm tính, 4 món</span><span class="num">204.000đ</span></div><div class="sb"><span>Ưu đãi hạng Vàng 5%</span><span class="num ok">-10.200đ</span></div><div class="sb"><span>Đổi 40 điểm</span><span class="num ok">-4.000đ</span></div><hr class="hr"><div class="sb"><h2>Cần thu</h2><b class="num" style="font-size: 34px">189.800đ</b></div><h3>Hình thức</h3><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><sc-for list="{{ ways }}" as="w" hint-placeholder-count="4"><button class="opt {{ w.on }}" onClick="{{ w.pick }}"><b>{{ w.n }}</b></button></sc-for></div><button class="btn">Chia nhiều hình thức</button><label class="row" style="min-height: 44px"><input type="checkbox">Khách lấy hóa đơn điện tử</label></section>
+<section class="card col"><sc-if value="{{ cash }}" hint-placeholder-val="{{ true }}"><h2>Khách đưa</h2><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><sc-for list="{{ bills }}" as="b" hint-placeholder-count="4"><button class="opt {{ b.on }}" onClick="{{ b.pick }}"><b class="num">{{ b.n }}</b></button></sc-for></div><div class="sb"><h2>Tiền thối</h2><b class="num ok" style="font-size: 34px">{{ change }}</b></div></sc-if><sc-if value="{{ qr }}" hint-placeholder-val="{{ false }}"><h2>Khách quét mã chuyển khoản</h2><div style="width: 210px; height: 210px; border: 2px dashed #A9540F; border-radius: 16px; display: grid; place-items: center; align-self: center">[MÃ VIETQR]</div><p class="note">Nội dung: A1109. Còn 04:38. Đơn tự xác nhận khi ngân hàng báo tiền về.</p></sc-if><sc-if value="{{ other }}" hint-placeholder-val="{{ false }}"><h2>Chờ máy thanh toán</h2><p class="note">Đã gửi 189.800đ sang máy POS. Mời khách quẹt thẻ hoặc quét ví.</p></sc-if><a class="btn a full" href="Invoice.dc.html">Xác nhận đã thu 189.800đ</a><p class="sm mut">Đơn hoàn thành sẽ cộng 18 điểm cho Lê Thảo My.</p></section></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+state = { w: 'Tiền mặt', c: 200000 };
+f(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, '.') + 'đ'; }
+renderVals() {
+const w = this.state.w;
+return { cash: w === 'Tiền mặt', qr: w === 'Chuyển khoản QR', other: w === 'Thẻ' || w === 'Ví điện tử', change: this.f(this.state.c - 189800),
+ways: ['Tiền mặt', 'Chuyển khoản QR', 'Thẻ', 'Ví điện tử'].map((n) => ({ n, on: n === w ? 'on' : '', pick: () => this.setState({ w: n }) })),
+bills: [189800, 190000, 200000, 500000].map((v) => ({ n: this.f(v), on: v === this.state.c ? 'on' : '', pick: () => this.setState({ c: v }) })) };
+}
+}
+</script>
+</body>
+</html>

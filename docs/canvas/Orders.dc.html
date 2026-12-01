@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quản lý đơn tại quầy</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui pos">
+<dc-import name="PosBar" active="Orders" hint-size="100%,64px"></dc-import>
+<main class="body">
+<div class="head"><h1>Đơn đang xử lý</h1><div class="row"><div class="seg"><button class="on">Tất cả 7</button><button>Tại chỗ 4</button><button>Mang đi 3</button></div><a class="btn" href="QueueBoard.dc.html">Màn hình gọi số</a></div></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; align-items: start"><sc-for list="{{ cols }}" as="c" hint-placeholder-count="5"><section class="col" style="background: #F2E8DC; border-radius: 18px; padding: 12px"><div class="sb"><h2>{{ c.n }}</h2><span class="b k">{{ c.k }}</span></div><sc-for list="{{ c.o }}" as="o" hint-placeholder-count="2"><article class="card col g6" style="padding: 13px"><div class="sb"><b>{{ o.a }}</b><span class="b {{ o.f }}">{{ o.e }}</span></div><span class="sm mut">{{ o.b }}</span><span>{{ o.c }}</span><div class="sb"><span class="b7 num">{{ o.d }}</span><button class="btn s" onClick="{{ o.go }}">{{ o.next }}</button></div></article></sc-for></section></sc-for></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+state = { at: {} };
+renderVals() {
+const S = ['Mới', 'Đã xác nhận', 'Đang pha', 'Sẵn sàng', 'Hoàn thành'];
+const N = ['Xác nhận', 'Bắt đầu pha', 'Pha xong', 'Giao khách', 'Xem đơn'];
+const L = this.t('A1112|Mang đi, đặt qua web|1 Bạc xỉu, 1 Croissant|87.000đ|Đã trả|g|0', 'A1111|Bàn 13, khách quét QR|1 Artisan Latte|55.000đ|Chưa trả|y|0', 'A1110|Bàn 03|1 Espresso Tonic, 1 Cà phê sữa|94.000đ|Chưa trả|y|1', 'A1109|Bàn 05|4 món|204.000đ|Chưa trả|y|2', 'A1108|Mang đi, số 18|2 Trà sữa oolong|104.000đ|Đã trả|g|2', 'A1106|Mang đi, số 17|1 Matcha latte đá|60.000đ|Đã trả|g|3', 'A1105|Bàn 10|2 Bạc xỉu, 1 Tiramisu|133.000đ|Đã trả|g|4').map((o) => { const i = this.state.at[o.a] ?? +o.g; return { ...o, i, next: N[i], go: () => this.setState((s) => ({ at: { ...s.at, [o.a]: Math.min(4, i + 1) } })) }; });
+return { cols: S.map((n, i) => { const o = L.filter((x) => x.i === i); return { n, o, k: String(o.length) }; }) };
+}
+}
+</script>
+</body>
+</html>

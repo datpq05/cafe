@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Sơ đồ bàn</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui pos">
+<dc-import name="PosBar" active="Tables" hint-size="100%,64px"></dc-import>
+<main class="body">
+<div class="head"><div><h1>Sơ đồ bàn</h1><p class="mut">16 bàn: 7 đang dùng, 2 đặt trước, 1 chờ dọn, 6 trống</p></div><div class="seg"><button class="on">Tầng 1</button><button>Tầng 2</button><button>Sân vườn</button></div></div>
+<div class="side" style="flex: 1"><div class="l" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px"><sc-for list="{{ rows }}" as="r" hint-placeholder-count="16"><button class="tbl {{ r.b }}"><span class="sb" style="width: 100%"><b style="font-size: 18px">{{ r.a }}</b><span class="sm">{{ r.c }}</span></span><span><b>{{ r.d }}</b><br><span class="sm">{{ r.e }}</span></span></button></sc-for></div>
+<aside class="s card col"><div class="sb"><h2>Bàn 05</h2><span class="b k">Đang dùng 42 phút</span></div><div class="sb"><span>2 Artisan Latte</span><span class="num">110.000đ</span></div><div class="sb"><span>1 Trà sữa oolong</span><span class="num">52.000đ</span></div><div class="sb"><span>1 Bánh su matcha</span><span class="num">42.000đ</span></div><hr class="hr"><div class="sb"><b>Tạm tính</b><b class="num">204.000đ</b></div><a class="btn a" href="Pay.dc.html">Thanh toán</a><a class="btn" href="Main.dc.html">Gọi thêm món</a><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><button class="btn s">Chuyển bàn</button><button class="btn s">Gộp bàn</button><a class="btn s" href="SplitBill.dc.html">Tách đơn</a><button class="btn s">In tạm tính</button></div><p class="note">Khách quét mã QR trên bàn để gọi thêm. Món mới vào thẳng đơn này.</p></aside></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('01|o|4 chỗ|186.000đ|28 phút', '02||2 chỗ|Trống|', '03|o|2 chỗ|94.000đ|12 phút', '04||4 chỗ|Trống|', '05|o|2 chỗ|204.000đ|42 phút', '06|h|6 chỗ|Đặt trước 19:00|Chị Vân, 5 khách', '07|o|4 chỗ|312.000đ|1 giờ 05', '08|c|2 chỗ|Chờ dọn|3 phút', '09||2 chỗ|Trống|', '10|o|4 chỗ|158.000đ|20 phút', '11|h|4 chỗ|Đặt trước 19:30|Anh Phúc, 4 khách', '12||2 chỗ|Trống|', '13|o|2 chỗ|55.000đ|6 phút', '14||4 chỗ|Trống|', '15|o|8 chỗ|540.000đ|55 phút', '16||2 chỗ|Trống|') };
+}
+}
+</script>
+</body>
+</html>

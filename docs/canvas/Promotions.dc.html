@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Khuyến mãi</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Promotions" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><h1>Khuyến mãi</h1><button class="btn p">Tạo chương trình</button></div><div class="side"><section class="l card tw"><div class="t"><div class="tr th" style="grid-template-columns: 1.5fr 1.2fr 1.1fr 110px 110px"><span>Chương trình</span><span>Điều kiện</span><span>Thời gian</span><span class="r">Đã dùng</span><span>Trạng thái</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="5"><div class="tr" style="grid-template-columns: 1.5fr 1.2fr 1.1fr 110px 110px"><span><b>{{ r.a }}</b><br><span class="sm mut">{{ r.b }}</span></span><span>{{ r.c }}</span><span>{{ r.d }}</span><span class="r">{{ r.e }}</span><span class="b {{ r.g }}">{{ r.f }}</span></div></sc-for></div></section><aside class="s card col"><h2>Giờ vàng cà phê</h2><label class="f">Kiểu ưu đãi<select class="in"><option>Giảm phần trăm</option><option>Giảm số tiền</option><option>Mua X tặng Y</option><option>Tặng topping</option><option>Combo</option></select></label><div class="fg"><label class="f">Mức giảm<input class="in" value="20%"></label><label class="f">Giảm tối đa<input class="in" value="30.000đ"></label></div><label class="f">Áp dụng cho<select class="in"><option>Danh mục Cà phê</option></select></label><div class="fg"><label class="f">Từ<input class="in" value="14:00"></label><label class="f">Đến<input class="in" value="16:00"></label></div><label class="sb">Tại chỗ<input type="checkbox" checked></label><label class="sb">Mang đi<input type="checkbox"></label><label class="sb">Dùng chung với ưu đãi hạng<input type="checkbox"></label><button class="btn p">Lưu chương trình</button></aside></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Giờ vàng cà phê|Giảm 20%|Cà phê, tại chỗ|T2–T6, 14:00–16:00|214|Đang chạy|g', 'CHAOBAN|Giảm 10.000đ|Đơn đầu từ 80.000đ|Đến 31/12|36 / 100|Đang chạy|g', 'Sinh nhật|Tặng 1 Latte|Hạng Vàng trở lên|Trong tháng sinh|8|Đang chạy|g', 'Combo sáng|Latte và bánh 89.000đ|Mang đi|07:00–10:00|0|Sắp chạy|u', 'Ngày 20/11|Giảm 15%|Đơn từ 100.000đ|20/11|41|Đã hết hạn|') };
+}
+}
+</script>
+</body>
+</html>

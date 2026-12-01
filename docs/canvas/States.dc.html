@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Trạng thái chung</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui" style="padding: 32px; width: 900px; height: 560px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+<section class="card col"><h2>Đang tải</h2><div style="height: 18px; background: #F2E8DC; border-radius: 8px; width: 70%"></div><div style="height: 18px; background: #F2E8DC; border-radius: 8px"></div><div style="height: 18px; background: #F2E8DC; border-radius: 8px; width: 45%"></div></section>
+<section class="card col"><h2>Chưa có dữ liệu</h2><p class="mut">Chưa có phiếu nhập trong tháng này.</p><button class="btn p" style="align-self: flex-start">Tạo phiếu nhập</button></section>
+<section class="card col"><h2>Mất kết nối</h2><p class="mut">Đơn vẫn lưu trên máy và tự đồng bộ khi có mạng. Đang chờ 3 đơn.</p><button class="btn" style="align-self: flex-start">Thử lại</button></section>
+<section class="card col"><h2>Hủy đơn A1103?</h2><p class="mut">Món đã pha sẽ ghi vào hao hụt. Cần PIN quản lý.</p><div class="row"><button class="btn">Giữ đơn</button><button class="btn d">Hủy đơn</button></div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":560}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

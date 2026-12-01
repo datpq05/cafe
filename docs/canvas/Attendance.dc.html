@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chấm công</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Attendance" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><div><h1>Chấm công</h1><p class="mut">Thứ Ba 01/12/2026</p></div><div class="row"><div class="seg"><button class="on">Theo ngày</button><button>Tổng hợp tháng</button></div><button class="btn p">Duyệt công ngày</button></div></div><section class="card tw"><div class="t" style="min-width: 880px"><div class="tr th" style="grid-template-columns: 1.5fr 1.1fr 80px 80px 1fr 80px 1.1fr 130px"><span>Nhân viên</span><span>Ca</span><span>Vào</span><span>Ra</span><span>Trễ, sớm</span><span class="r">Giờ</span><span>Cách chấm</span><span>Trạng thái</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><div class="tr" style="grid-template-columns: 1.5fr 1.1fr 80px 80px 1fr 80px 1.1fr 130px"><b>{{ r.a }}</b><span>{{ r.b }}</span><span>{{ r.c }}</span><span>{{ r.d }}</span><span>{{ r.e }}</span><span class="r">{{ r.f }}</span><span>{{ r.g }}</span><span class="b {{ r.i }}">{{ r.h }}</span></div></sc-for></div></section><div class="two"><section class="card col"><h2>Sửa công Hoàng Đức Long</h2><div class="fg"><label class="f">Giờ ra<input class="in" value="22:30"></label><label class="f">Lý do<input class="in" value="Quên chấm ra, có camera"></label></div><button class="btn p" style="align-self: flex-start">Lưu và ghi nhật ký</button></section><section class="card col"><h2>Quy tắc chấm công</h2><div class="sb"><span>Cho phép trễ</span><b>5 phút</b></div><div class="sb"><span>Phạm vi chấm bằng điện thoại</span><b>Wi-Fi quán</b></div><div class="sb"><span>Tăng ca</span><b>Phải duyệt trước</b></div><p class="note">Đi trễ chỉ trừ phần giờ không làm, không trừ tiền phạt.</p></section></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Trần Minh Anh|Sáng|06:25|14:35|Đúng giờ|8,0|Máy POS|Hợp lệ|g', 'Phạm Thu Hà|Sáng|06:42|14:30|Trễ 12 phút|7,8|Máy POS|Trễ|y', 'Lê Quốc Huy|Chiều|14:28|22:34|Đúng giờ|8,0|Điện thoại|Hợp lệ|g', 'Hoàng Đức Long|Chiều|14:30|Chưa có|Thiếu giờ ra|0,0|Điện thoại|Cần sửa|r', 'Bùi Khánh Linh|Chiều|14:27|22:31|Đúng giờ|8,0|Máy POS|Hợp lệ|g', 'Võ Gia Khánh|Tối|17:30|22:30|Đúng giờ|5,0|Điện thoại|Hợp lệ|g') };
+}
+}
+</script>
+</body>
+</html>

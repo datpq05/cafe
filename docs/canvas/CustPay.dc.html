@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Thanh toán của khách</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr"><div class="row"><a class="back" href="Checkout.dc.html" aria-label="Quay lại">←</a><h1>Thanh toán</h1></div><div style="text-align: center"><span class="mut">Đơn A1113</span><br><b class="num" style="font-size: 36px">100.000đ</b></div><div class="card col" style="align-items: center"><div style="width: 190px; height: 190px; border: 2px dashed #A9540F; border-radius: 16px; display: grid; place-items: center">[MÃ VIETQR]</div><b>Mã còn hiệu lực 04:38</b><span class="mut sm">Đang chờ ngân hàng xác nhận</span></div><button class="opt on"><b>Chuyển khoản QR</b><span class="b g">Đang chọn</span></button><button class="opt"><b>Ví điện tử</b></button><button class="opt"><b>Thẻ</b></button><button class="opt"><b>Trả tiền mặt tại quầy</b></button></div><div class="ft"><a class="btn a" href="Tracking.dc.html">Tôi đã chuyển khoản</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

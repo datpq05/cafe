@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đăng nhập bằng OTP</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr" style="justify-content: center; gap: 20px"><span class="serif b7" style="font-size: 26px; letter-spacing: 3px">ARTISAN</span><h1>Nhập mã xác nhận</h1><p class="mut">Mã 6 số đã gửi tới 09xx xxx 128.</p><label class="f">Mã OTP<input class="in num" inputmode="numeric" placeholder="6 chữ số" style="font-size: 22px; letter-spacing: 8px"></label><a class="btn p" href="CustHome.dc.html">Xác nhận</a><button class="btn">Gửi lại mã sau 00:42</button><hr class="hr"><button class="btn">Đăng nhập bằng Google</button><a class="btn" href="CustHome.dc.html">Đặt món không cần tài khoản</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hóa đơn và hoàn tiền</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui pos">
+<dc-import name="PosBar" active="Invoices" hint-size="100%,64px"></dc-import>
+<main class="body">
+<div class="head"><h1>Hóa đơn</h1><input class="in" style="max-width: 320px" aria-label="Tìm hóa đơn" placeholder="Mã đơn hoặc số điện thoại"></div>
+<div class="side"><section class="l card col"><div class="tw"><div class="t" style="min-width: 560px"><div class="tr th" style="grid-template-columns: 80px 60px 1fr 1fr 120px"><span>Đơn</span><span>Giờ</span><span>Loại</span><span>Trạng thái</span><span class="r">Tổng</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><div class="tr" style="grid-template-columns: 80px 60px 1fr 1fr 120px"><b>{{ r.a }}</b><span>{{ r.b }}</span><span>{{ r.c }}</span><span class="b {{ r.e }}">{{ r.d }}</span><span class="r">{{ r.f }}</span></div></sc-for></div></div><h2>Hoàn tiền đơn A1105</h2><div class="fg"><label class="f">Món hoàn<select class="in"><option>1 Tiramisu, 55.000đ</option></select></label><label class="f">Lý do<select class="in"><option>Món lỗi</option><option>Pha sai</option><option>Khách đổi ý</option></select></label><label class="f">PIN quản lý<input class="in" type="password"></label></div><button class="btn d" style="align-self: flex-start">Hoàn 55.000đ tiền mặt</button></section>
+<aside class="s col"><div class="paper num"><b class="serif" style="font-size: 20px; text-align: center">ARTISAN</b><span style="text-align: center">[ĐỊA CHỈ QUÁN]</span><hr class="hr"><span class="sb"><span>Đơn A1109, bàn 05</span><span>18:12</span></span><span>Thu ngân: Bùi Khánh Linh</span><hr class="hr"><span class="sb"><span>2 x Artisan Latte</span><span>110.000</span></span><span class="sb"><span>1 x Trà sữa oolong</span><span>52.000</span></span><span class="sb"><span>1 x Bánh su matcha</span><span>42.000</span></span><hr class="hr"><span class="sb"><span>Ưu đãi và điểm</span><span>-14.200</span></span><span class="sb"><b>Tổng cộng</b><b>189.800đ</b></span><span class="sb"><span>Tiền mặt</span><span>200.000</span></span><span class="sb"><span>Tiền thối</span><span>10.200</span></span></div><div class="row"><button class="btn p">In lại</button><button class="btn">Tải PDF</button><button class="btn">Gửi khách</button></div></aside></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('A1109|18:12|Bàn 05|Đã thanh toán|g|189.800đ', 'A1108|18:04|Mang đi|Đã thanh toán|g|104.000đ', 'A1106|17:58|Mang đi|Đã thanh toán|g|60.000đ', 'A1105|17:41|Bàn 10|Đã thanh toán|g|133.000đ', 'A1104|17:35|Bàn 07|Hoàn một phần|y|312.000đ', 'A1103|17:20|Mang đi|Đã hủy|r|49.000đ') };
+}
+}
+</script>
+</body>
+</html>

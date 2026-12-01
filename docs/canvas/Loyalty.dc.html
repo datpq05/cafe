@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tích điểm và đổi quà</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr"><h1>Tích điểm</h1><section style="background: #241C15; color: #FAF5EE; border-radius: 22px; padding: 22px" class="col"><div class="sb"><b style="font-size: 36px">240 điểm</b><span class="b">Hạng Vàng</span></div><div class="bar"><i style="width: 64%"></i></div><span class="sm">Chi thêm 1.800.000đ để lên Bạch kim</span></section><h2>Quà có thể đổi</h2><div class="opt"><span><b>Thêm topping</b><br><span class="sm mut">50 điểm</span></span><button class="btn s p">Đổi</button></div><div class="opt"><span><b>Phiếu giảm 20.000đ</b><br><span class="sm mut">200 điểm, dùng trong 30 ngày</span></span><button class="btn s p">Đổi</button></div><div class="opt"><span><b>Một ly Artisan Latte</b><br><span class="sm mut">300 điểm</span></span><span class="b">Thiếu 60</span></div><h2>Lịch sử điểm</h2><div class="sb"><span>Đơn A1042</span><b class="ok">+11</b></div><div class="sb"><span>Đổi topping</span><b class="bad">-50</b></div></div>
+<dc-import name="CustNav" active="Loyalty" hint-size="390px,68px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

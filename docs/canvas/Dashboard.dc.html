@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tổng quan quản trị</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Dashboard" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><div><h1>Hôm nay ở quán</h1><p class="mut">Thứ Ba 01/12/2026, cập nhật 22:00. Dữ liệu mẫu</p></div><div class="seg"><button class="on">Hôm nay</button><button>Tuần</button><button>Tháng</button></div></div>
+<div class="kpis"><div class="kpi"><span class="mut">Doanh thu</span><b>8.640.000đ</b><span class="sm ok">Tăng 5,4% so với hôm qua</span></div><div class="kpi"><span class="mut">Số đơn</span><b>108</b><span class="sm mut">62 tại chỗ, 46 mang đi</span></div><div class="kpi"><span class="mut">Trung bình mỗi đơn</span><b>80.000đ</b><span class="sm mut">Tại chỗ 85.000đ, mang đi 73.261đ</span></div><div class="kpi"><span class="mut">Đơn hủy</span><b>3</b><span class="sm bad">147.000đ, đều có lý do</span></div></div>
+<div class="side"><section class="l card col"><h2>Số đơn theo giờ</h2><div class="chart" style="height: 210px"><sc-for list="{{ h }}" as="x" hint-placeholder-count="15"><div><span>{{ x.v }}</span><i style="height: {{ x.p }}"></i><span class="mut">{{ x.n }}</span></div></sc-for></div></section>
+<section class="s card col"><h2>Cần xử lý</h2><a class="opt" href="Stock.dc.html"><span><b>3 nguyên liệu dưới mức tối thiểu</b><br><span class="sm mut">Sữa yến mạch, ly 500ml, kem béo</span></span><span class="b r">Kho</span></a><a class="opt" href="ShiftReport.dc.html"><span><b>Ca chiều lệch -15.000đ</b><br><span class="sm mut">Chờ duyệt</span></span><span class="b y">Két</span></a><a class="opt" href="Schedule.dc.html"><span><b>Tối thứ Bảy thiếu 1 pha chế</b><br><span class="sm mut">05/12</span></span><span class="b y">Ca</span></a><a class="opt" href="EInvoice.dc.html"><span><b>1 hóa đơn gửi lỗi</b></span><span class="b r">Thuế</span></a></section></div>
+<div class="two"><section class="card col"><h2>Doanh thu theo kênh thanh toán</h2><sc-for list="{{ pay }}" as="p" hint-placeholder-count="4"><div class="col g4"><div class="sb"><span>{{ p.a }}</span><b class="num">{{ p.b }}</b></div><div class="bar"><i style="width: {{ p.c }}"></i></div></div></sc-for></section><section class="card col"><h2>Món bán chạy hôm nay</h2><sc-for list="{{ top }}" as="p" hint-placeholder-count="5"><div class="sb"><span>{{ p.a }}</span><span class="num"><b>{{ p.b }}</b> ly</span></div></sc-for><a class="acc b7" href="MenuReport.dc.html">Xem hiệu quả món</a></section></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { h: [4, 9, 12, 8, 6, 7, 9, 6, 5, 8, 10, 9, 7, 5, 3].map((v, i) => ({ v: String(v), p: v * 12 + 'px', n: String(i + 7) })), pay: this.t('Chuyển khoản QR|4.320.000đ|50%', 'Tiền mặt|2.590.000đ|30%', 'Ví điện tử|866.000đ|10%', 'Thẻ|864.000đ|10%'), top: this.t('Cà phê sữa đá|41', 'Artisan Latte|32', 'Trà sữa oolong|22', 'Trà đào cam sả|17', 'Bạc xỉu|14') };
+}
+}
+</script>
+</body>
+</html>

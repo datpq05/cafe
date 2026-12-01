@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bán hàng</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui pos">
+<dc-import name="PosBar" active="Main" hint-size="100%,64px"></dc-import>
+<main class="body">
+<div style="display: flex; flex-wrap: wrap; gap: 18px; flex: 1">
+<section class="col" style="flex: 999 1 560px; min-width: 0">
+<div class="row"><input class="in grow" style="min-width: 220px" aria-label="Tìm món" placeholder="Tìm tên món hoặc mã món"><a class="btn" href="Tables.dc.html">Sơ đồ bàn</a></div>
+<div class="seg" style="align-self: flex-start"><sc-for list="{{ cats }}" as="c" hint-placeholder-count="5"><button class="{{ c.on }}" onClick="{{ c.pick }}">{{ c.n }}</button></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px">
+<sc-for list="{{ items }}" as="i" hint-placeholder-count="12"><button class="tbl" onClick="{{ i.add }}" disabled="{{ i.off }}" style="opacity: {{ i.op }}"><span class="b7">{{ i.n }}</span><span class="sb" style="width: 100%"><span class="num">{{ i.p }}</span><span class="b {{ i.k }}">{{ i.s }}</span></span></button></sc-for>
+</div>
+</section>
+<aside class="card col" style="flex: 1 1 360px; min-width: 0" aria-label="Đơn đang tạo">
+<div class="sb"><div><h2>Đơn A1109</h2><span class="sm mut">{{ where }}</span></div><div class="seg"><button class="{{ dine }}" onClick="{{ setDine }}">Tại chỗ</button><button class="{{ take }}" onClick="{{ setTake }}">Mang đi</button></div></div>
+<button class="opt" style="min-height: 44px"><span>Khách: Lê Thảo My, hạng Vàng</span><span class="b">240 điểm</span></button>
+<div class="col g6 grow">
+<sc-for list="{{ cart }}" as="c" hint-placeholder-count="3"><div class="sb" style="padding: 9px 0; border-bottom: 1px solid #EFE5D8"><div class="grow"><div class="b7">{{ c.n }}</div><div class="sm mut">{{ c.o }}</div></div><div class="row g4"><button class="back" aria-label="Bớt món" onClick="{{ c.dec }}" style="min-width: 36px; min-height: 36px; border: 0">−</button><span class="b7 num" style="min-width: 18px; text-align: center">{{ c.q }}</span><button class="back" aria-label="Thêm món" onClick="{{ c.inc }}" style="min-width: 36px; min-height: 36px; border: 0">+</button></div><span class="b7 num r" style="min-width: 78px">{{ c.t }}</span></div></sc-for>
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><p class="note">Chưa có món. Chạm vào món bên trái để thêm.</p></sc-if>
+</div>
+<div class="row g6"><button class="btn s">Ghi chú</button><button class="btn s">Giảm giá</button><button class="btn s">Mã ưu đãi</button><a class="btn s" href="SplitBill.dc.html">Tách đơn</a></div>
+<div class="col g4"><div class="sb"><span class="mut">Tạm tính</span><span class="num">{{ sub }}</span></div><div class="sb"><span class="mut">Ưu đãi hạng Vàng 5%</span><span class="num ok">{{ disc }}</span></div><div class="sb"><b>Cần thu</b><b class="num" style="font-size: 24px">{{ total }}</b></div></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><a class="btn" href="Kds.dc.html">Gửi pha chế</a><a class="btn a" href="Pay.dc.html">Thanh toán</a></div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1366,"height":768}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+state = { cat: 'Tất cả', type: 'in', cart: { 'Artisan Latte': 2, 'Trà sữa oolong': 1, 'Bánh su matcha': 1 } };
+f(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.') + 'đ'; }
+renderVals() {
+const M = this.t('Cà phê sữa đá|35000|Cà phê', 'Bạc xỉu|39000|Cà phê', 'Artisan Latte|55000|Cà phê', 'Caramel Macchiato|62000|Cà phê', 'Espresso Tonic|59000|Cà phê', 'Trà sữa oolong|52000|Trà', 'Trà sữa đường đen|58000|Trà', 'Matcha latte đá|60000|Trà', 'Trà đào cam sả|49000|Trà', 'Bánh su matcha|42000|Bánh', 'Croissant hạnh nhân|48000|Bánh', 'Tiramisu|55000|Bánh|off');
+const opt = { 'Artisan Latte': 'Size M, 50% đường, ít đá', 'Trà sữa oolong': 'Size L, 30% đường, trân châu' };
+const set = (n, d) => this.setState((s) => { const c = { ...s.cart }; c[n] = (c[n] || 0) + d; if (c[n] <= 0) delete c[n]; return { cart: c }; });
+const cart = Object.keys(this.state.cart).map((n) => { const m = M.find((x) => x.a === n); const q = this.state.cart[n]; return { n, q, o: opt[n] || (m.c === 'Bánh' ? 'Mặc định' : 'Size M, 50% đường'), v: q * +m.b, t: this.f(q * +m.b), inc: () => set(n, 1), dec: () => set(n, -1) }; });
+const sub = cart.reduce((a, c) => a + c.v, 0);
+const dine = this.state.type === 'in';
+return { cart, empty: !cart.length, sub: this.f(sub), disc: '-' + this.f(sub * 0.05), total: this.f(sub * 0.95), dine: dine ? 'on' : '', take: dine ? '' : 'on', where: dine ? 'Bàn 05, 2 khách' : 'Mang đi, lấy số sau khi trả tiền', setDine: () => this.setState({ type: 'in' }), setTake: () => this.setState({ type: 'out' }),
+cats: ['Tất cả', 'Cà phê', 'Trà', 'Bánh'].map((n) => ({ n, on: this.state.cat === n ? 'on' : '', pick: () => this.setState({ cat: n }) })),
+items: M.filter((m) => this.state.cat === 'Tất cả' || m.c === this.state.cat).map((m) => ({ n: m.a, p: this.f(+m.b), off: m.d === 'off', op: m.d === 'off' ? 0.6 : 1, s: m.d === 'off' ? 'Hết' : m.c, k: m.d === 'off' ? 'r' : '', add: () => set(m.a, 1) })) };
+}
+}
+</script>
+</body>
+</html>

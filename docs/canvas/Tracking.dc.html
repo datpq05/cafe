@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Theo dõi đơn và hàng chờ</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr"><div class="row"><a class="back" href="History.dc.html" aria-label="Quay lại">←</a><h1>Đơn A1113</h1></div><section style="background: #241C15; color: #FAF5EE; border-radius: 22px; padding: 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px"><div><span class="sm">Số của bạn</span><br><b style="font-size: 52px; line-height: 1.1">20</b></div><div><span class="sm">Đang phục vụ</span><br><b style="font-size: 52px; line-height: 1.1">17</b></div><span>Còn 2 đơn trước bạn</span><b>Khoảng 10 phút</b></section><section class="card col"><sc-for list="{{ s }}" as="x" hint-placeholder-count="5"><div class="sb" style="min-height: 40px"><span class="row"><span class="av" style="width: 28px; height: 28px; background: {{ x.bg }}; color: {{ x.fg }}">{{ x.i }}</span><b>{{ x.a }}</b></span><span class="sm mut">{{ x.b }}</span></div></sc-for></section><section class="card col"><div class="sb"><span>2 món, đã chuyển khoản</span><b class="num">100.000đ</b></div><span class="sm mut">Nhận 10 điểm khi đơn hoàn thành</span></section><button class="btn">Báo tôi khi món xong</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { s: this.t('Đã nhận đơn|18:14', 'Đã xác nhận|18:15', 'Đang pha|Từ 18:17', 'Sẵn sàng|', 'Hoàn thành|').map((x, i) => ({ ...x, i: i < 2 ? '✓' : String(i + 1), bg: i < 3 ? '#A9540F' : '#F2E8DC', fg: i < 3 ? '#FFFFFF' : '#6B5F54' })) };
+}
+}
+</script>
+</body>
+</html>

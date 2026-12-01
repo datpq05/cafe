@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nhân viên</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Staff" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><div><h1>Nhân viên</h1><p class="mut">8 người: 3 toàn thời gian, 5 bán thời gian</p></div><button class="btn p">Thêm nhân viên</button></div><div class="side"><section class="l card tw"><div class="t"><div class="tr th" style="grid-template-columns: 1.6fr 1.1fr 1.1fr 1.2fr 120px"><span>Nhân viên</span><span>Vị trí</span><span>Hợp đồng</span><span class="r">Mức lương</span><span>Trạng thái</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="8"><div class="tr" style="grid-template-columns: 1.6fr 1.1fr 1.1fr 1.2fr 120px"><span class="row"><span class="av">{{ r.g }}</span><b>{{ r.a }}</b></span><span>{{ r.b }}</span><span>{{ r.c }}</span><span class="r">{{ r.d }}</span><span class="b {{ r.f }}">{{ r.e }}</span></div></sc-for></div></section><aside class="s card col"><h2>Lê Quốc Huy</h2><div class="seg"><button class="on">Hồ sơ</button><button>Lương</button><button>Giấy tờ</button></div><label class="f">Vị trí<select class="in"><option>Pha chế trưởng</option></select></label><label class="f">Loại lương<select class="in"><option>Theo tháng, 26 công</option><option>Theo giờ</option><option>Theo ca</option></select></label><div class="fg"><label class="f">Lương cơ bản<input class="in" value="10.400.000đ"></label><label class="f">Phụ cấp<input class="in" value="500.000đ"></label></div><label class="f">Ngày vào làm<input class="in" value="01/03/2025"></label><label class="sb">Đóng bảo hiểm<input type="checkbox" checked></label><button class="btn p">Lưu hồ sơ</button><button class="btn d">Cho nghỉ việc</button></aside></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Trần Minh Anh|Quản lý|Toàn thời gian|12.000.000đ/tháng|Đang làm|g|MA', 'Lê Quốc Huy|Pha chế trưởng|Toàn thời gian|10.400.000đ/tháng|Đang làm|g|QH', 'Phạm Thu Hà|Thu ngân|Toàn thời gian|8.320.000đ/tháng|Đang làm|g|TH', 'Nguyễn Bảo Ngọc|Pha chế|Bán thời gian|27.000đ/giờ|Đang làm|g|BN', 'Võ Gia Khánh|Phục vụ|Bán thời gian|26.000đ/giờ|Đang làm|g|GK', 'Đỗ Thanh Trúc|Phục vụ|Bán thời gian|26.000đ/giờ|Nghỉ phép|y|TT', 'Hoàng Đức Long|Pha chế|Bán thời gian|27.000đ/giờ|Đang làm|g|DL', 'Bùi Khánh Linh|Thu ngân|Bán thời gian|27.000đ/giờ|Đang làm|g|KL') };
+}
+}
+</script>
+</body>
+</html>

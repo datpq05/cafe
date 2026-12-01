@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nhà cung cấp và công nợ</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Suppliers" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><div><h1>Nhà cung cấp</h1><p class="mut">Tổng nợ phải trả 2.800.000đ</p></div><button class="btn p">Thêm nhà cung cấp</button></div><div class="side"><section class="l card tw"><div class="t"><div class="tr th" style="grid-template-columns: 1.6fr 1fr 1fr 1fr 120px"><span>Nhà cung cấp</span><span>Cung cấp</span><span class="r">Đang nợ</span><span>Hạn trả</span><span>Tình trạng</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="4"><div class="tr" style="grid-template-columns: 1.6fr 1fr 1fr 1fr 120px"><b>{{ r.a }}</b><span>{{ r.b }}</span><span class="r">{{ r.c }}</span><span>{{ r.d }}</span><span class="b {{ r.f }}">{{ r.e }}</span></div></sc-for></div></section><aside class="s card col"><h2>Trả nợ Tiệm bánh An</h2><div class="sb"><span>Đang nợ</span><b class="num">2.800.000đ</b></div><label class="f">Số tiền trả<input class="in" value="2.800.000đ"></label><label class="f">Từ quỹ<select class="in"><option>Tài khoản ngân hàng</option><option>Tiền mặt</option></select></label><button class="btn p">Ghi nhận đã trả</button><p class="sm mut">Phiếu chi được ghi vào sổ thu chi.</p></aside></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Kho nguyên liệu Minh Phát|Cà phê, sữa, ly|0đ|Không có|Đã trả đủ|', 'Tiệm bánh An|Bánh tươi|2.800.000đ|28/11/2026|Quá hạn 3 ngày|r', 'Trà Bảo Lâm|Trà|0đ|Không có|Đã trả đủ|', 'Đá sạch Hòa|Đá viên|0đ|Trả ngay|Đã trả đủ|') };
+}
+}
+</script>
+</body>
+</html>

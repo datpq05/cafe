@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nhân viên: ca và chấm công</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui ph">
+<div class="scr"><div class="sb"><h1>Chào Gia Khánh</h1><span class="av">GK</span></div><section style="background: #241C15; color: #FAF5EE; border-radius: 22px; padding: 22px" class="col"><span>Ca tối hôm nay</span><b style="font-size: 30px">17:30 – 22:30</b><span class="sm">Đang ở Wi-Fi quán</span><button class="btn" style="color: #241C15" onClick="{{ go }}">{{ txt }}</button></section><h2>Lịch tuần này</h2><div class="opt"><span><b>Thứ Tư 02/12</b><br><span class="sm mut">Tối, 17:30–22:30</span></span><button class="btn s">Xin đổi</button></div><div class="opt"><span><b>Thứ Năm 03/12</b><br><span class="sm mut">Tối, 17:30–22:30</span></span><button class="btn s">Xin đổi</button></div><div class="opt"><span><b>Thứ Sáu 04/12</b><br><span class="sm mut">Tối, đang chờ duyệt đổi</span></span><span class="b y">Chờ duyệt</span></div><section class="card col"><h2>Lương tháng 11</h2><div class="sb"><span>104 giờ</span><b class="num">2.852.000đ</b></div><div class="row"><button class="btn s">Xem phiếu</button><button class="btn s">Xin tạm ứng</button><button class="btn s">Xin nghỉ</button></div></section></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+state = { on: false };
+renderVals() {
+return { txt: this.state.on ? 'Chấm ra ca' : 'Chấm vào ca', go: () => this.setState((s) => ({ on: !s.on })) };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Tồn kho nguyên liệu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Stock" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><h1>Tồn kho</h1><div class="row"><a class="btn" href="Stocktake.dc.html">Kiểm kho</a><a class="btn p" href="Receipt.dc.html">Nhập kho</a></div></div><div class="kpis"><div class="kpi"><span class="mut">Dưới mức tối thiểu</span><b class="bad">3</b></div><div class="kpi"><span class="mut">Sắp hết hạn, 7 ngày</span><b>2</b></div><div class="kpi"><span class="mut">Hao hụt tháng 11</span><b>2.150.000đ</b></div></div><div class="row"><input class="in grow" style="min-width: 220px" aria-label="Tìm nguyên liệu" placeholder="Tên nguyên liệu"><div class="seg"><button class="on">Tất cả</button><button>Nguyên liệu</button><button>Bao bì</button><button>Bán thành phẩm</button></div></div><section class="card tw"><div class="t" style="min-width: 860px"><div class="tr th" style="grid-template-columns: 1.5fr 110px 110px 120px 130px 1fr 130px"><span>Nguyên liệu</span><span class="r">Tồn</span><span class="r">Tối thiểu</span><span class="r">Giá vốn</span><span class="r">Giá trị tồn</span><span>Hạn gần nhất</span><span>Tình trạng</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="9"><div class="tr" style="grid-template-columns: 1.5fr 110px 110px 120px 130px 1fr 130px"><b>{{ r.a }}</b><span class="r">{{ r.b }}</span><span class="r">{{ r.c }}</span><span class="r">{{ r.d }}</span><span class="r">{{ r.e }}</span><span>{{ r.f }}</span><span class="b {{ r.h }}">{{ r.g }}</span></div></sc-for></div></section><div class="sb note y"><span>3 nguyên liệu cần nhập. Hệ thống gợi ý số lượng theo mức bán 7 ngày qua.</span><a class="btn s" href="Receipt.dc.html">Tạo đơn nhập</a></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Cà phê hạt blend|7,1 kg|5 kg|420.000đ/kg|2.982.000đ|20/02/2027|Đủ|g', 'Sữa tươi|25,5 lít|20 lít|34.000đ/lít|867.000đ|06/12/2026|Gần hết hạn|y', 'Sữa yến mạch|2 lít|6 lít|68.000đ/lít|136.000đ|15/01/2027|Cần nhập|r', 'Trà oolong|3,4 kg|2 kg|260.000đ/kg|884.000đ|10/05/2027|Đủ|g', 'Bột matcha|1,2 kg|1 kg|1.150.000đ/kg|1.380.000đ|30/03/2027|Đủ|g', 'Trân châu|4 kg|3 kg|60.000đ/kg|240.000đ|07/12/2026|Gần hết hạn|y', 'Kem béo|0,5 lít|2 lít|110.000đ/lít|55.000đ|09/12/2026|Cần nhập|r', 'Ly 500ml kèm nắp|332 cái|500 cái|1.900đ/cái|630.800đ|Không có|Cần nhập|r') };
+}
+}
+</script>
+</body>
+</html>

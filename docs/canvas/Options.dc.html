@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Danh mục và topping</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Options" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><h1>Danh mục và tùy chọn</h1><button class="btn p">Thêm nhóm</button></div><div class="two"><section class="card col"><div class="sb"><h2>Danh mục</h2><button class="btn s">Thêm danh mục</button></div><sc-for list="{{ cats }}" as="c" hint-placeholder-count="5"><div class="opt"><span><b>{{ c.a }}</b><br><span class="sm mut">{{ c.b }}</span></span><span class="row g6"><button class="btn s">Lên</button><button class="btn s">Xuống</button><span class="b {{ c.d }}">{{ c.c }}</span></span></div></sc-for></section><section class="card col"><div class="sb"><h2>Topping</h2><button class="btn s">Thêm topping</button></div><div class="tr th" style="grid-template-columns: 1.4fr 1fr 1fr 90px"><span>Tên</span><span class="r">Giá cộng</span><span class="r">Giá vốn</span><span>Bán</span></div><sc-for list="{{ tops }}" as="c" hint-placeholder-count="4"><div class="tr" style="grid-template-columns: 1.4fr 1fr 1fr 90px"><b>{{ c.a }}</b><span class="r">{{ c.b }}</span><span class="r">{{ c.c }}</span><span class="b {{ c.e }}">{{ c.d }}</span></div></sc-for></section><section class="card col"><h2>Mức đường</h2><p class="mut">Bắt buộc, chọn 1. Mặc định 50%</p><div class="row"><span class="b">0%</span><span class="b">30%</span><span class="b k">50%</span><span class="b">70%</span><span class="b">100%</span></div><p class="note">Lượng đường trừ kho theo mức khách chọn.</p></section><section class="card col"><h2>Mức đá và nhiệt độ</h2><p class="mut">Bắt buộc, chọn 1</p><div class="row"><span class="b">Nóng</span><span class="b">Không đá</span><span class="b">Ít đá</span><span class="b k">Đá vừa</span><span class="b">Nhiều đá</span></div></section></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { cats: this.t('Cà phê|5 món|Đang bật|g', 'Trà và trà sữa|4 món|Đang bật|g', 'Bánh|3 món|Đang bật|g', 'Đá xay|Chưa có món|Đang tắt|', 'Combo|Chưa có món|Đang tắt|'), tops: this.t('Trân châu|7.000đ|1.800đ|Còn|g', 'Kem phô mai|12.000đ|4.100đ|Còn|g', 'Kem tươi|8.000đ|2.600đ|Hết|r', 'Sương sáo|6.000đ|1.200đ|Còn|g') };
+}
+}
+</script>
+</body>
+</html>

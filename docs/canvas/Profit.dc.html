@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lãi lỗ</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="ui app">
+<div class="nav"><dc-import name="AdminNav" active="Profit" hint-size="100%,1000px"></dc-import></div>
+<main class="main">
+<div class="head"><h1>Lãi lỗ tháng 11/2026</h1><button class="btn">Xuất PDF</button></div><div class="kpis"><div class="kpi"><span class="mut">Lãi gộp</span><b>182.512.000đ</b><span class="sm mut">68,0% doanh thu</span></div><div class="kpi"><span class="mut">Chi phí vận hành</span><b>110.418.800đ</b><span class="sm mut">41,1% doanh thu</span></div><div class="kpi"><span class="mut">Lợi nhuận trước thuế</span><b class="ok">72.093.200đ</b><span class="sm mut">26,9% doanh thu</span></div></div><section class="card col"><sc-for list="{{ rows }}" as="r" hint-placeholder-count="13"><div class="tr" style="grid-template-columns: 2fr 1fr 100px; font-weight: {{ r.w }}"><span>{{ r.a }}</span><span class="r">{{ r.b }}</span><span class="r mut">{{ r.c }}</span></div></sc-for></section><p class="note">Giá vốn lấy từ công thức món, lương từ bảng lương, hao hụt từ kiểm kho và xuất hủy, chi phí khác từ sổ thu chi.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+t(...s) {
+return s.map((x) => { const o = {}; x.split('|').forEach((v, i) => { o['abcdefghijkl'[i]] = v; }); return o; });
+}
+renderVals() {
+return { rows: this.t('Doanh thu bán hàng|276.900.000đ|103,2%|', 'Giảm giá|-7.600.000đ|2,8%|', 'Hoàn tiền|-900.000đ|0,3%|', 'Doanh thu thuần|268.400.000đ|100%|1', 'Giá vốn nguyên liệu và bao bì|-85.888.000đ|32,0%|', 'Lãi gộp|182.512.000đ|68,0%|1', 'Lương và bảo hiểm|-55.768.800đ|20,8%|', 'Mặt bằng|-35.000.000đ|13,0%|', 'Điện, nước, mạng|-9.200.000đ|3,4%|', 'Quảng cáo|-4.500.000đ|1,7%|', 'Chi khác|-3.800.000đ|1,4%|', 'Hao hụt|-2.150.000đ|0,8%|', 'Lợi nhuận trước thuế|72.093.200đ|26,9%|1').map((x) => ({ ...x, w: x.d ? 700 : 400 })) };
+}
+}
+</script>
+</body>
+</html>
