@@ -1,0 +1,80 @@
+package com.artisan.cafe.configuration;
+
+import com.artisan.cafe.exception.JsonSecurityErrors;
+import java.util.List;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain api(HttpSecurity http, StaffJwtConverter converter, JsonSecurityErrors errors) throws Exception {
+        return http
+                .csrf(csrf -> csrf.disable()) // API không dùng cookie
+                .cors(Customizer.withDefaults())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/tables/*", "/api/public/orders/*",
+                                "/api/public/queue").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/public/orders", "/api/public/orders/*/items")
+                        .permitAll()
+                        .requestMatchers("/ws", "/swagger", "/swagger-ui/**", "/v3/api-docs/**", "/error").permitAll()
+                        // Chặn quyền trước khi đọc và kiểm dữ liệu gửi lên; service vẫn kiểm lại.
+                        .requestMatchers(HttpMethod.GET, "/api/pos/orders", "/api/pos/orders/*")
+                        .hasAnyAuthority("ORDER_CREATE", "KITCHEN_UPDATE")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/orders", "/api/pos/orders/*/items",
+                                "/api/pos/orders/*/confirm", "/api/pos/orders/*/complete")
+                        .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/orders/*/start", "/api/pos/orders/*/ready",
+                                "/api/pos/orders/*/items/*/start")
+                        .hasAuthority("KITCHEN_UPDATE")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/orders/*/items/*/cancel",
+                                "/api/pos/orders/*/cancel", "/api/pos/orders/*/move", "/api/pos/orders/*/split",
+                                "/api/pos/orders/*/merge", "/api/pos/tables/*/clean", "/api/pos/reservations")
+                        .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.GET, "/api/pos/tables", "/api/pos/reservations")
+                        .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.PATCH, "/api/pos/reservations/*").hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.GET, "/api/pos/kitchen").hasAuthority("KITCHEN_UPDATE")
+                        .requestMatchers(HttpMethod.PATCH, "/api/pos/orders/*/items/*").hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.DELETE, "/api/pos/orders/*/items/*").hasAuthority("ORDER_CREATE")
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(o -> o
+                        .jwt(j -> j.jwtAuthenticationConverter(converter))
+                        .authenticationEntryPoint(errors)
+                        .accessDeniedHandler(errors))
+                .exceptionHandling(e -> e.authenticationEntryPoint(errors).accessDeniedHandler(errors))
+                .build();
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(AppProperties props) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(props.getCors().getAllowedOrigins());
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", IdempotencyRequest.HEADER));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", cors);
+        return source;
+    }
+}

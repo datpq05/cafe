@@ -4,7 +4,11 @@
 
 ## Summary
 
-Package `payroll`; `PayrollCalculator` thuần; xuất Excel bằng POI. Phụ thuộc 008 và `CashTransactionWriter` của 007.
+Lương dùng package theo tầng (ROADMAP §4, D19): `model/`, `repository/`, `mapper/`,
+`dto/request/`, `dto/response/`, `controller/`, interface `service/PayrollService` và
+implementation `service/impl/PayrollServiceImpl`; enum trong `common/enums/`.
+`utils/PayrollCalculator` thuần; xuất Excel bằng POI qua `utils/ExcelWriter`.
+Phụ thuộc 008 và interface `service/CashTransactionWriter`, implementation `service/impl/CashTransactionWriterImpl` của 007.
 
 ## Constitution Check
 

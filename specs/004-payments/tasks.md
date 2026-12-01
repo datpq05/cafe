@@ -4,25 +4,25 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Cấu hình `app.vnpay` trong `application.yaml`, `AppProperties.java`, `docker-compose.yml`, `database/.env.example`
+- [ ] T001 Cấu hình `app.vnpay` trong `application.yaml`, `configuration/AppProperties.java`, `docker-compose.yml`, `database/.env.example`
 
 ## Phase 2: Foundational
 
-- [ ] T002 Giao diện `payment/PaymentGateway.java`, entity `Payment`, `PaymentRefund`, `PaymentGatewayEvent`
+- [ ] T002 Giao diện `service/PaymentGateway.java`, entity `model/Payment.java`, `model/PaymentRefund.java`, `model/PaymentGatewayEvent.java`
 
 ## Phase 3: User Story 1 (P1) 🎯 MVP
 
 - [ ] T003 [US1] Kiểm thử `CashShiftTests.java` gồm số trên canvas
-- [ ] T004 [US1] `cashshift/`
-- [ ] T005 [US1] Thu CASH, CARD, EWALLET trong `payment/PaymentService.java`
+- [ ] T004 [US1] Interface `service/CashShiftService.java`, implementation `service/impl/CashShiftServiceImpl.java`, `controller/CashShiftController.java` cùng entity, repository, mapper, DTO theo tầng
+- [ ] T005 [US1] Thu CASH, CARD, EWALLET qua interface `service/PaymentService.java`, implementation `service/impl/PaymentServiceImpl.java`
 
 ## Phase 4: User Story 2 (P1)
 
 - [ ] T006 [P] [US2] Kiểm thử chữ ký với vector tự tính và ký tự tiếng Việt, `VnpaySignerTests.java`
-- [ ] T007 [US2] `payment/vnpay/VnpaySigner.java`, `VnpayClient.java`, `VnpayGateway.java`
+- [ ] T007 [US2] `utils/VnpaySigner.java`, `service/impl/VnpayClient.java`, `service/impl/VnpayGateway.java`
 - [ ] T008 [US2] Kiểm thử IPN `VnpayIpnTests.java`, gồm 10 lần song song và đến muộn
-- [ ] T009 [US2] `GatewayResultService.java` và `VnpayController.java`
-- [ ] T010 [US2] `ExpirePaymentsJob.java`
+- [ ] T009 [US2] Interface `service/GatewayResultService.java`, implementation `service/impl/GatewayResultServiceImpl.java` và `controller/VnpayController.java`
+- [ ] T010 [US2] `service/impl/ExpirePaymentsJob.java`
 
 ## Phase 5: User Story 3 (P2)
 
@@ -32,8 +32,8 @@
 ## Phase 6: User Story 4 (P2)
 
 - [ ] T013 [US4] Kiểm thử hoàn tiền song song và hoàn VNPAY với máy chủ giả
-- [ ] T014 [US4] `payment/RefundService.java`
-- [ ] T015 [US4] `invoice/`
+- [ ] T014 [US4] Interface `service/RefundService.java`, implementation `service/impl/RefundServiceImpl.java`
+- [ ] T015 [US4] Interface `service/InvoiceService.java`, implementation `service/impl/InvoiceServiceImpl.java`, `controller/InvoiceController.java`, truy vấn trong `repository/`, mapper và DTO theo tầng
 
 ## Phase 7: Polish
 

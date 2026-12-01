@@ -1,6 +1,6 @@
 package com.artisan.cafe;
 
-import com.artisan.cafe.auth.dto.LoginRequest;
+import com.artisan.cafe.dto.request.LoginRequest;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;

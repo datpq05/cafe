@@ -21,6 +21,14 @@ spring:
         default_batch_fetch_size: 50
         jdbc.time_zone: UTC
 
+server:
+  # IP khách lấy từ X-Forwarded-For chỉ khi kết nối đến từ proxy tin cậy (giới hạn đơn theo IP, khóa idempotency).
+  # Mặc định chỉ loopback; sau reverse proxy/docker hãy đặt CAFE_TRUSTED_PROXIES đúng dải của proxy, KHÔNG dùng .*.
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: ${CAFE_TRUSTED_PROXIES:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|0:0:0:0:0:0:0:1}
+
 app:
   jwt:
     secret: ${CAFE_JWT_SECRET} # tối thiểu 32 byte

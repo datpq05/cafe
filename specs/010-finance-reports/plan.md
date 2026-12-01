@@ -4,7 +4,11 @@
 
 ## Summary
 
-Package `report`, `finance`, `einvoice`, `settings`, `audit`. Đọc bằng `JdbcClient`. Không cần migration.
+Báo cáo, thu chi, hóa đơn điện tử, cài đặt và nhật ký dùng package theo tầng (ROADMAP §4, D19):
+`model/`, `mapper/`, `dto/request/`, `dto/response/`, `controller/`, interface `service/` và
+implementation `service/impl/`; enum trong `common/enums/`, cấu hình trong `configuration/`.
+`repository/` đọc bằng `JdbcClient`; tác vụ mô phỏng trong `service/impl/`, xuất Excel thuần qua `utils/ExcelWriter`.
+Không cần migration.
 
 ## Constitution Check
 

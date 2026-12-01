@@ -4,7 +4,12 @@
 
 ## Summary
 
-Package `payment`, `payment/vnpay`, `cashshift`, `invoice`. Dùng `RestClient` đã duyệt. Không cần migration.
+Thanh toán, VNPAY, ca két và hóa đơn dùng package theo tầng (ROADMAP §4, D19):
+entity trong `model/`, repository trong `repository/`, mapper trong `mapper/`, DTO trong `dto/request/`, `dto/response/`,
+controller trong `controller/`; interface service trong `service/`, implementation trong `service/impl/`.
+`service/PaymentGateway` là interface; `VnpayClient`, `VnpayGateway`, `ExpirePaymentsJob` trong `service/impl/`;
+`VnpaySigner` thuần trong `utils/`, cấu hình trong `configuration/`, enum trong `common/enums/`.
+Dùng `RestClient` đã duyệt. Không cần migration.
 
 ## Constitution Check
 

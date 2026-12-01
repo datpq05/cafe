@@ -1,0 +1,26 @@
+package com.artisan.cafe.dto.response;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class OrderResponse extends OrderSummaryResponse {
+
+    private LocalDate businessDate;
+    private Long parentOrderId;
+    private String guestPhone;
+    private OffsetDateTime pickupAt;
+    private String note;
+    private String cancelReason;
+    private OffsetDateTime completedAt;
+    private List<OrderItemResponse> items = new ArrayList<>();
+    private List<OrderStatusHistoryResponse> history = new ArrayList<>();
+    private List<OrderPaymentResponse> payments = new ArrayList<>();
+    /** Món có thể thiếu nguyên liệu: POS vẫn bán, chỉ cảnh báo (D05). */
+    private List<String> warnings = new ArrayList<>();
+}

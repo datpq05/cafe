@@ -4,7 +4,10 @@
 
 ## Summary
 
-Package `employee`, `role`, `shift`, `attendance`.
+Nhân viên, vai trò, ca và chấm công dùng package theo tầng (ROADMAP §4, D19):
+`model/`, `repository/`, `mapper/`, `dto/request/`, `dto/response/`, `controller/`,
+interface `service/` và implementation `service/impl/`; `AttendanceCalculator` thuần trong `utils/`,
+bảo mật trong `configuration/`, enum trong `common/enums/`.
 
 ## V12__hr.sql
 

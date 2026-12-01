@@ -4,8 +4,11 @@
 
 ## Summary
 
-Mở rộng package `menu`; thêm `recipe`, `promotion`, `media`. Không cần migration: dùng `products.updated_at` làm phiên
-bản cho `STALE_DATA`.
+Mở rộng thực đơn, công thức, khuyến mãi và media theo tầng (ROADMAP §4, D19):
+`model/`, `repository/`, `mapper/`, `dto/request/`, `dto/response/`, `controller/`,
+interface `service/` và implementation `service/impl/`; enum trong `common/enums/`,
+cấu hình trong `configuration/`, kiểm tra `rule` thuần trong `utils/`.
+Không cần migration: dùng `products.updated_at` làm phiên bản cho `STALE_DATA`.
 
 ## Constitution Check
 

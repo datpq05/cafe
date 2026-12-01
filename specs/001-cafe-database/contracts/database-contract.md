@@ -17,3 +17,32 @@
    áp dụng và `max_discount`. `PERCENT` và `FIXED` do database tính.
 8. Gộp đơn: chuyển `order_items.order_id` sang đơn nhận rồi hủy đơn rỗng. Chưa hỗ trợ khi đơn đã thu tiền.
 9. Công thức tính lương, thuế và bảo hiểm thuộc backend, dùng tỷ lệ trong `settings`.
+
+## V11: nền tảng đơn hàng
+
+10. Khóa đăng nhập và PIN nằm ở `employees`: `failed_logins`, `login_locked_until`, `last_failed_login_at`,
+    `failed_pins`, `pin_locked_until`. Tên đăng nhập không tồn tại đếm ở `unknown_login_attempts` theo
+    `username_key` (SHA-256 dạng hex, 64 ký tự) để phản hồi giống tài khoản thật. Hàm `next_login_attempt(...)`
+    cho cả hai loại cùng một quy tắc: sai lần thứ 5 khóa 5 phút; không sai trong 24 giờ hoặc đã hết khóa thì đếm
+    lại từ 1; đang khóa thì giữ nguyên bộ đếm. Các cột này không vào `audit_log`, cùng với `guest_token`.
+11. Khách đã đăng nhập khai báo như nhân viên: `set_config('app.customer_id', '<id>', true)`.
+    `current_customer_id()` đọc giá trị đó. `audit_log.customer_id` và `order_status_history.changed_by_customer`
+    ghi người khách thực hiện.
+12. `orders.guest_token` (uuid, duy nhất, tự sinh) là mã theo dõi của khách; không ghi nhật ký, không trả cho
+    người khác. Mã sai và mã của đơn không hợp lệ phải trả cùng một lỗi 404.
+13. Hủy món ghi `order_items.cancel_reason` (bắt buộc khi `kitchen_status = 'CANCELLED'`) và
+    `cancel_approved_by`. Chỉ ghi hai cột này trong lệnh đổi sang `CANCELLED`, nếu không thì `ITEM_LOCKED`.
+    Món đã trừ kho (`deducted_at`) cần `cancel_approved_by` có quyền `ORDER_CANCEL`. `order_items` có trigger
+    `t_audit`, nên hủy món lưu người làm, người duyệt, giá trị trước và sau.
+14. `approval_tokens`: mã duyệt dùng một lần (`used_at`), có hạn (`expires_at`), gắn `approver_id`,
+    `requester_id`, `permission_code` và `target`. Backend kiểm PIN rồi cấp mã; dùng mã phải đánh dấu `used_at`
+    trong cùng transaction với thao tác.
+15. `request_keys` lưu `Idempotency-Key` theo `(key, actor, endpoint)` kèm `body_hash`, `status`, `response`.
+    Cùng khóa khác nội dung bị từ chối; backend phát lại `status` và `response` đã lưu.
+16. `orders_after` đổi trạng thái món theo trạng thái đơn: `PREPARING` và `READY` kéo theo món, `COMPLETED` đánh
+    dấu `SERVED` và bàn chờ dọn (`is_dirty`) nếu hết đơn mở, `CANCELLED` hoàn lại `used_count` ưu đãi, phiếu đổi
+    điểm và điểm đã dùng. Trừ kho xảy ra khi món rời `QUEUED` lần đầu và chỉ một lần.
+17. Cài đặt mới trong `settings`: `order.takeaway_prepaid` (mặc định `true`), `order.web_expire_minutes` (`30`),
+    `payment.vnpay_expire_minutes` (`15`).
+18. `cafe_app` được `SELECT, INSERT, UPDATE` trên `approval_tokens`, `request_keys` và thêm `DELETE` trên
+    `unknown_login_attempts`.
