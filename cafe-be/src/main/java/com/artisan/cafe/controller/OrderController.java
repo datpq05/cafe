@@ -4,13 +4,20 @@ import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.common.enums.OrderStatus;
 import com.artisan.cafe.configuration.IdempotencyRequest;
 import com.artisan.cafe.dto.request.AddOrderItemsRequest;
+import com.artisan.cafe.dto.request.CancelRequest;
 import com.artisan.cafe.dto.request.CreateOrderRequest;
+import com.artisan.cafe.dto.request.MergeOrdersRequest;
+import com.artisan.cafe.dto.request.MoveOrderRequest;
+import com.artisan.cafe.dto.request.SplitOrderRequest;
 import com.artisan.cafe.dto.request.UpdateOrderItemRequest;
 import com.artisan.cafe.dto.response.OrderResponse;
 import com.artisan.cafe.dto.response.OrderSummaryResponse;
 import com.artisan.cafe.dto.response.PageResponse;
+import com.artisan.cafe.dto.response.SplitOrderResponse;
 import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.OrderService;
+import com.artisan.cafe.service.OrderSplitService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService service;
+    private final OrderSplitService splitService;
     private final IdempotencyService idempotency;
 
     /** Bắt buộc header Idempotency-Key. */
@@ -85,5 +93,34 @@ public class OrderController {
     @PostMapping("/{id}/complete")
     public OrderResponse complete(@PathVariable long id) {
         return service.complete(id);
+    }
+
+    @PostMapping("/{id}/items/{itemId}/cancel")
+    public OrderResponse cancelItem(@PathVariable long id, @PathVariable long itemId,
+                                    @Valid @RequestBody CancelRequest request) {
+        return splitService.cancelItem(id, itemId, request);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public OrderResponse cancel(@PathVariable long id, @Valid @RequestBody CancelRequest request) {
+        return splitService.cancelOrder(id, request);
+    }
+
+    @PostMapping("/{id}/move")
+    public OrderResponse move(@PathVariable long id, @Valid @RequestBody MoveOrderRequest request) {
+        return splitService.move(id, request);
+    }
+
+    @PostMapping("/{id}/split")
+    @Operation(summary = "Tách đơn theo món",
+            description = "itemIds tách nguyên dòng; parts[{itemId, quantity}] tách một phần số lượng. Cần ít nhất một trong hai. "
+                    + "Chỉ đơn PENDING hoặc CONFIRMED chưa thu, món còn QUEUED.")
+    public SplitOrderResponse split(@PathVariable long id, @Valid @RequestBody SplitOrderRequest request) {
+        return splitService.split(id, request);
+    }
+
+    @PostMapping("/{id}/merge")
+    public OrderResponse merge(@PathVariable long id, @Valid @RequestBody MergeOrdersRequest request) {
+        return splitService.merge(id, request);
     }
 }

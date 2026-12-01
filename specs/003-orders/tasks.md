@@ -37,9 +37,9 @@
 
 ## Phase 6: User Story 4 (P2)
 
-- [ ] T019 [US4] Kiểm thử trong `TableAndSplitTests.java`
-- [ ] T020 [US4] Interface `service/TableService.java`, implementation `service/impl/TableServiceImpl.java`, `controller/TableController.java` cùng entity, repository, mapper, DTO theo tầng gồm đặt bàn, dọn bàn
-- [ ] T021 [US4] Interface `service/OrderSplitService.java`, implementation `service/impl/OrderSplitServiceImpl.java`, chuyển bàn, hủy có duyệt
+- [X] T019 [US4] Kiểm thử trong `TableAndSplitTests.java`
+- [X] T020 [US4] Interface `service/TableService.java`, implementation `service/impl/TableServiceImpl.java`, `controller/TableController.java` cùng entity, repository, mapper, DTO theo tầng gồm đặt bàn, dọn bàn
+- [X] T021 [US4] Interface `service/OrderSplitService.java`, implementation `service/impl/OrderSplitServiceImpl.java`, chuyển bàn, hủy có duyệt
 
 ## Phase 7: Polish
 

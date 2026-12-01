@@ -59,6 +59,8 @@ public class OrderItem {
     @Column(insertable = false, updatable = false)
     private OffsetDateTime deductedAt;
     private String note;
+    private String cancelReason;
+    private Long cancelApprovedBy;
     @Column(insertable = false, updatable = false)
     private OffsetDateTime createdAt;
     @OneToMany(mappedBy = "item", cascade = CascadeType.ALL, orphanRemoval = true)

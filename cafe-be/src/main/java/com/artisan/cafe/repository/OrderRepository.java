@@ -3,6 +3,7 @@ package com.artisan.cafe.repository;
 import com.artisan.cafe.model.Order;
 import jakarta.persistence.LockModeType;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +14,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -42,4 +44,11 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             SELECT * FROM orders WHERE source IN ('WEB', 'QR') AND status = 'PENDING' AND payment_status IN ('UNPAID', 'FAILED')
               AND created_at < :cutoff ORDER BY id LIMIT :batch FOR UPDATE SKIP LOCKED""", nativeQuery = true)
     List<Order> lockExpiredWebOrders(@Param("cutoff") OffsetDateTime cutoff, @Param("batch") int batch);
+
+    long countByTableIdAndStatusNotIn(Long tableId, Collection<com.artisan.cafe.common.enums.OrderStatus> statuses);
+
+    /** Đổi bàn không qua entity vì {@code table_id} chỉ đổi theo luồng chuyển bàn; trigger ghi {@code order_table_moves}. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE orders SET table_id = :tableId WHERE id = :id", nativeQuery = true)
+    int moveTable(@Param("id") long id, @Param("tableId") long tableId);
 }

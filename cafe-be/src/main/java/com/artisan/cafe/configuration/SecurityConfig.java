@@ -43,6 +43,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/pos/orders/*/start", "/api/pos/orders/*/ready",
                                 "/api/pos/orders/*/items/*/start")
                         .hasAuthority("KITCHEN_UPDATE")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/orders/*/items/*/cancel",
+                                "/api/pos/orders/*/cancel", "/api/pos/orders/*/move", "/api/pos/orders/*/split",
+                                "/api/pos/orders/*/merge", "/api/pos/tables/*/clean", "/api/pos/reservations")
+                        .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.GET, "/api/pos/tables", "/api/pos/reservations")
+                        .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.PATCH, "/api/pos/reservations/*").hasAuthority("ORDER_CREATE")
                         .requestMatchers(HttpMethod.GET, "/api/pos/kitchen").hasAuthority("KITCHEN_UPDATE")
                         .requestMatchers(HttpMethod.PATCH, "/api/pos/orders/*/items/*").hasAuthority("ORDER_CREATE")
                         .requestMatchers(HttpMethod.DELETE, "/api/pos/orders/*/items/*").hasAuthority("ORDER_CREATE")

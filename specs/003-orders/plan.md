@@ -52,9 +52,9 @@ Java 21, Spring Boot 4.1.3, PostgreSQL 16, Testcontainers. Không thêm thư vi�
 | POST `/api/pos/orders/{id}/{confirm,complete}` | `ORDER_CREATE` | D01, D02 |
 | POST `/api/pos/orders/{id}/{start,ready}` | `KITCHEN_UPDATE` | |
 | POST `/api/pos/orders/{id}/cancel` | `ORDER_CREATE` | `{reason, approvalToken?}` |
-| POST `/api/pos/orders/{id}/move` | `ORDER_CREATE` | `{tableId}` |
-| POST `/api/pos/orders/{id}/split` | `ORDER_CREATE` | `{itemIds[]}`; tách một phần số lượng: giảm dòng cũ, thêm dòng mới cùng tùy chọn |
-| POST `/api/pos/orders/{id}/merge` | `ORDER_CREATE` | `{fromOrderId}` |
+| POST `/api/pos/orders/{id}/move` | `ORDER_CREATE` | `{tableId}`; 409 `TABLE_UNAVAILABLE` nếu bàn đích có đơn mở, chờ dọn, đặt chỗ `SEATED` chưa hết giờ, hoặc `BOOKED` bắt đầu trong 60 phút tới (hằng số `RESERVATION_GUARD`). Bàn cũ hết đơn mở thì chuyển sang chờ dọn |
+| POST `/api/pos/orders/{id}/split` | `ORDER_CREATE` | `{itemIds[], parts[{itemId, quantity}]}`, cần ít nhất một; `itemIds` tách nguyên dòng, `parts` tách một phần số lượng: giảm dòng cũ, thêm dòng mới cùng tùy chọn. Chỉ đơn `PENDING`, `CONFIRMED` chưa thu, món còn `QUEUED` |
+| POST `/api/pos/orders/{id}/merge` | `ORDER_CREATE` | `{fromOrderId}`; món gộp vào đơn `PREPARING` vẫn ở `QUEUED`, bếp bắt đầu riêng |
 | GET `/api/pos/kitchen?station` | `KITCHEN_UPDATE` | `v_kitchen_queue`, nhóm theo đơn |
 | GET `/api/public/tables/{qrToken}` | không | tên bàn, khu vực |
 | POST `/api/public/orders` | không hoặc khách | `{channel, qrToken?, pickupAt?, guestName?, guestPhone?, items[], expectedTotal?}` |

@@ -23,6 +23,12 @@ public class OrderPaymentReader {
                 .list();
     }
 
+    /** Đã có tiền thu, đang chờ hoặc đã hoàn: đơn không còn tách hoặc gộp được (D10). */
+    public boolean hasMoney(long orderId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM payments WHERE order_id = :id AND status IN ('PAID', 'PENDING', 'REFUNDED'))")
+                .param("id", orderId).query(Boolean.class).single();
+    }
+
     @Getter
     @AllArgsConstructor
     public static final class PaymentRow {
