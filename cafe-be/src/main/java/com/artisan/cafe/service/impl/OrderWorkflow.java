@@ -45,6 +45,18 @@ public class OrderWorkflow {
         move(order, OrderStatus.COMPLETED);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void start(Order order) {
+        requireStatus(order, OrderStatus.CONFIRMED, OrderStatus.PREPARING);
+        move(order, OrderStatus.PREPARING);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void ready(Order order) {
+        requireStatus(order, OrderStatus.PREPARING, OrderStatus.READY);
+        move(order, OrderStatus.READY);
+    }
+
     private static void requireStatus(Order order, OrderStatus expected, OrderStatus target) {
         if (order.getStatus() != expected) {
             throw new AppException(ErrorCode.ORDER_INVALID_TRANSITION, order.getStatus() + " -> " + target);

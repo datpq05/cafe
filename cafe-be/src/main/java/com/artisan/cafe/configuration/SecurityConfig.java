@@ -37,6 +37,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/pos/orders", "/api/pos/orders/*/items",
                                 "/api/pos/orders/*/confirm", "/api/pos/orders/*/complete")
                         .hasAuthority("ORDER_CREATE")
+                        .requestMatchers(HttpMethod.POST, "/api/pos/orders/*/start", "/api/pos/orders/*/ready",
+                                "/api/pos/orders/*/items/*/start")
+                        .hasAuthority("KITCHEN_UPDATE")
+                        .requestMatchers(HttpMethod.GET, "/api/pos/kitchen").hasAuthority("KITCHEN_UPDATE")
                         .requestMatchers(HttpMethod.PATCH, "/api/pos/orders/*/items/*").hasAuthority("ORDER_CREATE")
                         .requestMatchers(HttpMethod.DELETE, "/api/pos/orders/*/items/*").hasAuthority("ORDER_CREATE")
                         .anyRequest().authenticated())

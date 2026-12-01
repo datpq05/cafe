@@ -32,8 +32,8 @@
 
 ## Phase 5: User Story 3 (P1)
 
-- [ ] T017 [US3] Kiểm thử, gồm hai luồng song song, trong `KitchenTests.java`
-- [ ] T018 [US3] Interface `service/KitchenService.java`, implementation `service/impl/KitchenServiceImpl.java`, `controller/KitchenController.java`, truy vấn trong `repository/`, DTO theo tầng và kênh realtime
+- [X] T017 [US3] Kiểm thử, gồm hai luồng song song, trong `KitchenTests.java`
+- [X] T018 [US3] Interface `service/KitchenService.java`, implementation `service/impl/KitchenServiceImpl.java`, `controller/KitchenController.java`, truy vấn trong `repository/`, DTO theo tầng và kênh realtime
 
 ## Phase 6: User Story 4 (P2)
 
