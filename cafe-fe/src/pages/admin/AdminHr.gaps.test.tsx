@@ -117,12 +117,13 @@ it('thêm mức lương và xác nhận phiếu tạm ứng', async () => {
   expect(advance).toMatchObject({ amount: 100000, fund: 'BANK', note: 'Tạm ứng tháng này' });
 });
 
-it('không cho gửi lại tạm ứng sau lỗi khi chưa kiểm tra sổ quỹ', async () => {
+it('thử lại tạm ứng sau lỗi dùng lại cùng Idempotency-Key', async () => {
   payrollPermission();
   let calls = 0;
+  const keys: (string | null)[] = [];
   server.use(
     http.get('*/api/admin/employees', () => HttpResponse.json([employee])),
-    http.post('*/api/admin/employees/3/advances', () => { calls++; return HttpResponse.json({ code: 'CONFLICT', message: 'Không thể lập phiếu' }, { status: 409 }); }),
+    http.post('*/api/admin/employees/3/advances', ({ request }) => { calls++; keys.push(request.headers.get('Idempotency-Key')); return calls === 1 ? HttpResponse.json({ code: 'NETWORK', message: 'Không thể lập phiếu' }, { status: 503 }) : HttpResponse.json({ id: 1, code: 'PC1' }); }),
   );
   render(<Providers><AdminEmployeesPage /></Providers>);
   const user = userEvent.setup();
@@ -132,9 +133,13 @@ it('không cho gửi lại tạm ứng sau lỗi khi chưa kiểm tra sổ quỹ
   await user.type(within(dialog).getByLabelText('Nội dung'), 'Tạm ứng');
   await user.click(within(dialog).getByRole('button', { name: 'Lập phiếu tạm ứng' }));
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
-  expect((await within(dialog).findByRole('alert')).textContent).toContain('kiểm tra sổ quỹ');
-  expect(within(dialog).getByRole('button', { name: 'Lập phiếu tạm ứng' })).toHaveProperty('disabled', true);
-  expect(calls).toBe(1);
+  expect((await within(dialog).findByRole('alert')).textContent).toContain('không chi trùng');
+  await user.click(within(dialog).getByRole('button', { name: 'Lập phiếu tạm ứng' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
+  expect(await within(dialog).findByText('Đã lập phiếu PC1.')).toBeTruthy();
+  expect(calls).toBe(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
 });
 
 it('sửa công bắt buộc lý do và duyệt số phút tăng ca', async () => {

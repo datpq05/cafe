@@ -190,17 +190,19 @@ function AdvanceEditor({ employee, onClose }: { employee: EmployeeDetail; onClos
   const qc = useQueryClient();
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState<AdvanceInput | null>(null);
-  const [uncertain, setUncertain] = useState(false);
   const [success, setSuccess] = useState('');
+  // Giữ key qua các lần thử lại để server không chi trùng; chỉ đổi key sau khi thành công.
+  const keyRef = useRef(createIdempotencyKey());
   const form = useForm<AdvanceForm>({ defaultValues: { amount: '', fund: 'BANK', cashShiftId: '', register: '', note: '' } });
   const fund = useWatch({ control: form.control, name: 'fund' });
   const mutation = useMutation({
-    mutationFn: (payload: AdvanceInput) => hrService.createAdvance(employee.id, payload),
+    mutationFn: (payload: AdvanceInput) => hrService.createAdvance(employee.id, payload, keyRef.current),
     onSuccess: async (result) => {
+      keyRef.current = createIdempotencyKey();
       setConfirm(null); setSuccess(`Đã lập phiếu ${result.code}.`);
       await Promise.all(['admin-payroll-detail', 'admin-cash-tx', 'admin-funds'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
     },
-    onError: (err) => { setConfirm(null); setError(err.message); setUncertain(true); },
+    onError: (err) => { setConfirm(null); setError(err.message); },
   });
   const submit = form.handleSubmit((value) => {
     const parsed = z.object({ fund: z.enum(['CASH', 'BANK']), amount: z.number().int().positive().safe(), cashShiftId: z.number().int().positive().nullable(), register: z.string().nullable(), note: z.string().trim().min(1) }).safeParse({
@@ -210,14 +212,13 @@ function AdvanceEditor({ employee, onClose }: { employee: EmployeeDetail; onClos
     setError(''); setConfirm(parsed.data);
   });
   return <Modal open title={`Tạm ứng · ${employee.fullName}`} onClose={onClose} loading={mutation.isPending}>
-    <p className="note">Phiếu chi không hỗ trợ chống gửi trùng. Nếu gặp lỗi, kiểm tra sổ quỹ trước khi thử lại.</p>
     {success ? <p role="status">{success}</p> : <form className="fg" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label className="f">Số tiền (đ)<input className="in" type="number" min="1" step="1" {...form.register('amount')} /></label>
       <label className="f">Quỹ<select className="in" {...form.register('fund')}><option value="BANK">Ngân hàng</option><option value="CASH">Tiền mặt</option></select></label>
       {fund === 'CASH' && <><label className="f">Mã ca két (nếu có)<input className="in" type="number" min="1" {...form.register('cashShiftId')} /></label><label className="f">Quầy (nếu có)<input className="in" {...form.register('register')} /></label></>}
       <label className="f">Nội dung<input className="in" {...form.register('note')} /></label>
-      {error && <p role="alert">{error}{uncertain && ' Hãy kiểm tra sổ quỹ trước khi thao tác lại.'}</p>}
-      <button type="submit" className="btn p" disabled={uncertain}>Lập phiếu tạm ứng</button>
+      {error && <p role="alert">{error} Có thể thử lại an toàn: hệ thống không chi trùng.</p>}
+      <button type="submit" className="btn p">Lập phiếu tạm ứng</button>
     </form>}
     <ConfirmDialog open={confirm !== null} title="Xác nhận chi tạm ứng?" description={confirm ? `Ghi phiếu chi ${formatVnd(confirm.amount)} cho ${employee.fullName}.` : ''} confirmLabel="Xác nhận" cancelLabel="Hủy" onCancel={() => setConfirm(null)} onConfirm={() => { if (confirm && !mutation.isPending) mutation.mutate(confirm); }} />
   </Modal>;

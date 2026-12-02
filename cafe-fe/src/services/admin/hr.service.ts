@@ -34,8 +34,9 @@ export const hrService = {
   async addCompensation(id: number, payload: CompensationInput): Promise<Compensation> {
     return (await http.post<Compensation>(`/api/admin/employees/${id}/compensations`, payload)).data;
   },
-  async createAdvance(id: number, payload: AdvanceInput): Promise<{ id: number; code: string; businessDate: string; createdAt: string }> {
-    return (await http.post(`/api/admin/employees/${id}/advances`, payload)).data;
+  /** Chi tạm ứng: backend bắt buộc Idempotency-Key; thử lại sau lỗi phải dùng lại đúng key. */
+  async createAdvance(id: number, payload: AdvanceInput, idempotencyKey: string): Promise<{ id: number; code: string; businessDate: string; createdAt: string }> {
+    return (await http.post(`/api/admin/employees/${id}/advances`, payload, { idempotencyKey })).data;
   },
   async editAttendance(id: number, payload: { checkIn: string | null; checkOut: string | null; editReason: string }): Promise<void> {
     await http.patch(`/api/admin/attendances/${id}`, payload);
