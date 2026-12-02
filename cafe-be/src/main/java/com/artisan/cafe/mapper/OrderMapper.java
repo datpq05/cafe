@@ -9,6 +9,7 @@ import com.artisan.cafe.dto.response.PublicOrderItemOptionResponse;
 import com.artisan.cafe.dto.response.PublicOrderItemResponse;
 import com.artisan.cafe.dto.response.PublicOrderResponse;
 import com.artisan.cafe.dto.response.OrderSummaryResponse;
+import com.artisan.cafe.dto.response.TrackingStepResponse;
 import com.artisan.cafe.model.Order;
 import com.artisan.cafe.model.OrderItem;
 import com.artisan.cafe.model.OrderItemOption;
@@ -20,6 +21,11 @@ import org.mapstruct.Mapping;
 
 @Mapper
 public interface OrderMapper {
+
+    @Mapping(target = "status", source = "newStatus")
+    TrackingStepResponse toTrackingStep(OrderStatusHistory history);
+
+    List<TrackingStepResponse> toTrackingSteps(List<OrderStatusHistory> history);
 
     @Mapping(target = "tableId", source = "table.id")
     @Mapping(target = "tableCode", source = "table.code")
@@ -33,11 +39,15 @@ public interface OrderMapper {
     @Mapping(target = "history", ignore = true)
     @Mapping(target = "payments", ignore = true)
     @Mapping(target = "warnings", ignore = true)
+    @Mapping(target = "guestToken", ignore = true)
     OrderResponse toResponse(Order order);
 
     @Mapping(target = "tableCode", source = "table.code")
     @Mapping(target = "ordersAhead", ignore = true)
     @Mapping(target = "items", ignore = true)
+    @Mapping(target = "timeline", ignore = true)
+    @Mapping(target = "estimatedWaitMinutes", ignore = true)
+    @Mapping(target = "estimatedPoints", ignore = true)
     PublicOrderResponse toPublic(Order order);
 
     PublicOrderItemResponse toPublicItem(OrderItem item);

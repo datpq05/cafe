@@ -47,6 +47,7 @@ public class EInvoice {
 
     @Column(name = "buyer_email")
     private String buyerEmail;
+    private String buyerAddress;
 
     @Column(nullable = false)
     private long amount;

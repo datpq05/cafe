@@ -20,6 +20,8 @@ public class PublicCreateOrderRequest {
     private OrderChannel channel;
     private UUID qrToken;
     private OffsetDateTime pickupAt;
+    @Size(max = 100)
+    private String cupName;
     @Size(max = 200, message = "Tên khách quá dài")
     private String guestName;
     @Size(max = 30, message = "Số điện thoại quá dài")

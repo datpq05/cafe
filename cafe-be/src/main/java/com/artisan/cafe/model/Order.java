@@ -56,6 +56,7 @@ public class Order {
     private String guestPhone;
     private Integer guests;
     private OffsetDateTime pickupAt;
+    private String cupName;
     private String note;
     @Enumerated(EnumType.STRING)
     @Column(insertable = false)

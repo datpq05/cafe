@@ -10,6 +10,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class OpenApiTests extends IntegrationTestBase {
 
+    @Test
+    void customerCanvasFieldsAreDocumented() throws Exception {
+        var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        for (String property : List.of("PublicCreateOrderRequest/cupName", "PublicOrderResponse/timeline",
+                "PublicOrderResponse/estimatedWaitMinutes", "PublicOrderResponse/estimatedPoints",
+                "CustomerProfileResponse/unreadNotificationCount", "CustomerProfileResponse/invoiceEmail",
+                "OrderResponse/guestToken", "CustomerLoyaltyResponse/tierProgressPercent",
+                "CustomerLoyaltyResponse/pointsToCheapestReward", "KitchenOrderResponse/pickupAt",
+                "EInvoiceResponse/buyerAddress")) {
+            String[] parts = property.split("/");
+            assertThat(api.at("/components/schemas/" + parts[0] + "/properties").has(parts[1])).as(property).isTrue();
+        }
+    }
+
     private static final List<String> PATHS = List.of(
             "/api/menu/products", "/api/menu/products/{id}",
             "/api/pos/approvals",

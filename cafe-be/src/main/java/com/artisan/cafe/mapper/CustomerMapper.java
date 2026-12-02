@@ -12,5 +12,6 @@ public interface CustomerMapper {
     @Mapping(target = "tierName", ignore = true)
     @Mapping(target = "tierDiscountPercent", ignore = true)
     @Mapping(target = "hasPassword", expression = "java(customer.getPasswordHash() != null)")
+    @Mapping(target = "unreadNotificationCount", ignore = true)
     CustomerProfileResponse toProfile(Customer customer);
 }

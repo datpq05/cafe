@@ -11,6 +11,11 @@ public class SettingReader {
 
     private final JdbcClient jdbc;
 
+    public Optional<String> text(String key) {
+        return jdbc.sql("SELECT value #>> '{}' FROM settings WHERE key = :key")
+                .param("key", key).query(String.class).optional();
+    }
+
     /** Cài đặt jsonb dạng true/false; thiếu hoặc null thì dùng giá trị mặc định. */
     public boolean bool(String key, boolean fallback) {
         return jdbc.sql("SELECT value #>> '{}' FROM settings WHERE key = :key").param("key", key)
