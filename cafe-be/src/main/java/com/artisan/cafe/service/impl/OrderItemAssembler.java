@@ -54,7 +54,8 @@ public class OrderItemAssembler {
     public List<OrderLineInput> resolve(List<OrderItemRequest> lines, OrderChannel channel) {
         var variants = catalog.saleVariants(variantIds(lines), channel);
         var groups = catalog.optionGroups(variants.values().stream().map(SaleVariant::getProductId).distinct().toList());
-        return lines.stream().map(line -> {
+        try {
+        List<OrderLineInput> resolved = lines.stream().map(line -> {
             SaleVariant variant = variants.get(line.getVariantId());
             if (variant == null) {
                 throw invalid("Món không tồn tại");
@@ -71,17 +72,25 @@ public class OrderItemAssembler {
             }
             return priceLine(line, variant, groups.getOrDefault(variant.getProductId(), List.of()));
         }).toList();
+        long subtotal = 0;
+        for (OrderLineInput line : resolved) {
+            subtotal = Math.addExact(subtotal, line.lineTotal());
+        }
+        return resolved;
+        } catch (ArithmeticException e) {
+            throw invalid("Tổng tiền vượt giới hạn hỗ trợ");
+        }
     }
 
     public void requireInStock(List<OrderItemRequest> lines, OrderChannel channel) {
-        List<String> unavailable = catalog.productsOutOfStock(variantIds(lines), channel.name());
+        List<String> unavailable = catalog.productsOutOfStock(lines, channel.name());
         if (!unavailable.isEmpty()) {
             throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, "Hết hàng: " + String.join(", ", unavailable));
         }
     }
 
     public List<String> stockWarnings(List<OrderItemRequest> lines, OrderChannel channel) {
-        return catalog.productsOutOfStock(variantIds(lines), channel.name());
+        return catalog.productsOutOfStock(lines, channel.name());
     }
 
     private static List<Long> variantIds(List<OrderItemRequest> lines) {
@@ -106,7 +115,7 @@ public class OrderItemAssembler {
                     throw new AppException(ErrorCode.OPTION_UNAVAILABLE, value.getName() + " đã hết");
                 }
                 perGroup.merge(group.getId(), 1, Integer::sum);
-                optionsPrice += value.getPrice();
+                optionsPrice = Math.addExact(optionsPrice, value.getPrice());
                 if (group.getKind() == OptionGroupKind.TOPPING) {
                     toppings.add(value.getPrice());
                 }
