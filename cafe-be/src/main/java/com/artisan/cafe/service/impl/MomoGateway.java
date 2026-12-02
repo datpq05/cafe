@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class MomoGateway implements PaymentGateway {
 
-    private static final String REQUEST_TYPE = "captureWallet";
     private static final String PARTNER_NAME = "Artisan Cafe";
     private static final String STORE_ID = "ArtisanCafe";
 
@@ -56,6 +55,7 @@ public class MomoGateway implements PaymentGateway {
         String amount = String.valueOf(command.getAmountVnd());
         String orderInfo = safeOrderInfo(command.getOrderInfo());
         String extraData = "";
+        String requestType = cfg.resolvedRequestType();
         String signature = MomoSigner.signCreate(
                 cfg.getAccessKey(),
                 amount,
@@ -66,7 +66,7 @@ public class MomoGateway implements PaymentGateway {
                 cfg.getPartnerCode(),
                 cfg.getReturnUrl(),
                 requestId,
-                REQUEST_TYPE,
+                requestType,
                 cfg.getSecretKey());
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -81,7 +81,7 @@ public class MomoGateway implements PaymentGateway {
         body.put("ipnUrl", cfg.getIpnUrl());
         body.put("lang", "vi");
         body.put("extraData", extraData);
-        body.put("requestType", REQUEST_TYPE);
+        body.put("requestType", requestType);
         body.put("signature", signature);
 
         Map<String, Object> raw = client.postJson(cfg.getCreateUrl(), body);

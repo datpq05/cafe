@@ -75,11 +75,26 @@ public class AppProperties {
         private long minAmount = 1_000L;
         private long maxAmount = 50_000_000L;
         private int expireMinutes = 15;
+        /**
+         * Loại giao dịch MoMo: captureWallet (quét QR bằng app MoMo, mặc định), payWithMethod (trang MoMo cho
+         * chọn ví, ATM hoặc thẻ quốc tế; dùng ở máy dev để trả bằng thẻ test), payWithATM, payWithCC.
+         */
+        private String requestType = "captureWallet";
 
         public boolean isConfigured() {
             return partnerCode != null && !partnerCode.isBlank()
                     && accessKey != null && !accessKey.isBlank()
                     && secretKey != null && !secretKey.isBlank();
+        }
+
+        /** Giá trị đã kiểm tra; cấu hình sai thì báo lỗi rõ thay vì âm thầm dùng loại khác. */
+        public String resolvedRequestType() {
+            String value = requestType == null || requestType.isBlank() ? "captureWallet" : requestType.trim();
+            if (!java.util.Set.of("captureWallet", "payWithMethod", "payWithATM", "payWithCC").contains(value)) {
+                throw new IllegalStateException("MOMO_REQUEST_TYPE không hợp lệ: " + value
+                        + " (chỉ nhận captureWallet, payWithMethod, payWithATM, payWithCC)");
+            }
+            return value;
         }
     }
 }
