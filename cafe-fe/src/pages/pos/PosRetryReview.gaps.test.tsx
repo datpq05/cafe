@@ -16,6 +16,7 @@ it('giữ khóa gọi món sau lỗi mạng và đóng mở lại hộp thoại'
   server.use(
     http.get('*/api/pos/orders', () => HttpResponse.json({ items: [], total: 0 })),
     http.get('*/api/pos/orders/5', () => HttpResponse.json(order)),
+    http.get('*/api/menu/categories', () => HttpResponse.json([])),
     http.get('*/api/menu/products', () => HttpResponse.json({ items: [{ id: 1, name: 'Latte', status: 'ACTIVE', variants: [{ id: 1, name: 'M', price: 25000 }] }] })),
     http.post('*/api/pos/orders/5/items', ({ request }) => {
       keys.push(request.headers.get('Idempotency-Key') ?? '');
@@ -26,13 +27,13 @@ it('giữ khóa gọi món sau lỗi mạng và đóng mở lại hộp thoại'
   render(<Providers><MemoryRouter initialEntries={['/pos/orders/5']}><Routes><Route path="/pos/orders/:id" element={<PosOrdersPage />} /></Routes></MemoryRouter></Providers>);
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Gọi thêm món' }));
-  await user.selectOptions(await screen.findByLabelText('Món và cỡ'), '1');
+  await user.click(await screen.findByRole('button', { name: /Latte.*25\.000/ }));
   await user.click(screen.getByRole('button', { name: 'Thêm vào đơn' }));
   await screen.findByRole('alert');
   await user.click(screen.getByRole('button', { name: 'Đóng' }));
   await user.click(screen.getByRole('button', { name: 'Gọi thêm món' }));
   expect(screen.getByText(/đang chờ đối soát/)).toBeTruthy();
-  await user.selectOptions(await screen.findByLabelText('Món và cỡ'), '1');
+  await user.click(await screen.findByRole('button', { name: /Latte.*25\.000/ }));
   await user.click(screen.getByRole('button', { name: 'Thêm vào đơn' }));
   await waitFor(() => expect(keys).toHaveLength(2));
   expect(keys[0]).toBeTruthy();
