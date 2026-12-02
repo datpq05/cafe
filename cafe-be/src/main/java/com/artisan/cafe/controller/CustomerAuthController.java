@@ -4,6 +4,10 @@ import com.artisan.cafe.dto.request.CustomerLoginRequest;
 import com.artisan.cafe.dto.request.CustomerOtpRequest;
 import com.artisan.cafe.dto.request.CustomerOtpVerifyRequest;
 import com.artisan.cafe.dto.request.CustomerPasswordResetRequest;
+import com.artisan.cafe.dto.request.CustomerRegisterRequest;
+import com.artisan.cafe.dto.request.CustomerRegisterVerifyRequest;
+import com.artisan.cafe.dto.request.CustomerActivateRequest;
+import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.dto.response.CustomerLoginResponse;
 import com.artisan.cafe.dto.response.OtpSentResponse;
 import com.artisan.cafe.service.CustomerAuthService;
@@ -15,6 +19,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/api/customer/auth")
@@ -23,6 +29,25 @@ import org.springframework.web.bind.annotation.RestController;
 public class CustomerAuthController {
 
     private final CustomerAuthService service;
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Đăng ký tài khoản khách và gửi mã qua email")
+    public CodeSentResponse register(@Valid @RequestBody CustomerRegisterRequest request) {
+        return service.register(request);
+    }
+
+    @PostMapping("/register/verify")
+    @Operation(summary = "Xác nhận đăng ký và nhận token khách hàng")
+    public CustomerLoginResponse verifyRegistration(@Valid @RequestBody CustomerRegisterVerifyRequest request) {
+        return service.verifyRegistration(request);
+    }
+
+    @PostMapping("/activate")
+    @Operation(summary = "Kích hoạt tài khoản khách được tạo tại quầy")
+    public CustomerLoginResponse activate(@Valid @RequestBody CustomerActivateRequest request) {
+        return service.activate(request);
+    }
 
     @PostMapping("/otp")
     @Operation(summary = "Yêu cầu mã OTP đăng nhập hoặc đặt lại mật khẩu")

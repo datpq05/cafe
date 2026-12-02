@@ -17,6 +17,8 @@ public class CustomerProfileResponse {
     private String address;
     private String taxCode;
     private String companyName;
+    private String invoiceEmail;
+    private long unreadNotificationCount;
     private long pointsBalance;
     private long totalSpent;
     private String tierCode;
@@ -24,4 +26,7 @@ public class CustomerProfileResponse {
     private int tierDiscountPercent;
     private boolean isActive;
     private boolean hasPassword;
+    private boolean activated;
+    private boolean registeredByStaff;
+    private Boolean activationEmailSent;
 }

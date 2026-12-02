@@ -49,7 +49,7 @@ public class KitchenServiceImpl implements KitchenService {
         Order order = lock(orderId);
         workflow.start(order);
         publishBoth(order);
-        return orderService.get(orderId);
+        return orderService.getForKitchen(orderId);
     }
 
     @Override
@@ -59,7 +59,7 @@ public class KitchenServiceImpl implements KitchenService {
         Order order = lock(orderId);
         workflow.ready(order);
         publishBoth(order);
-        return orderService.get(orderId);
+        return orderService.getForKitchen(orderId);
     }
 
     @Override
@@ -82,7 +82,7 @@ public class KitchenServiceImpl implements KitchenService {
         em.flush();
         em.refresh(item);
         publishBoth(order);
-        return orderService.get(orderId);
+        return orderService.getForKitchen(orderId);
     }
 
     @Override
@@ -97,6 +97,8 @@ public class KitchenServiceImpl implements KitchenService {
                 g.setChannel(row.getChannel());
                 g.setTableCode(row.getTableCode());
                 g.setQueueNumber(row.getQueueNumber());
+                g.setCupName(row.getCupName());
+                g.setPickupAt(row.getPickupAt());
                 g.setCreatedAt(row.getCreatedAt());
                 return g;
             });

@@ -97,6 +97,9 @@ agy --conversation <conversation_id> -p "<log lỗi + yêu cầu sửa>" --model
 - Nếu `agy` lỗi (status khác `SUCCESS`, hết quota, timeout) → giao lại cho dự phòng `openai/gpt-6.2-astra` qua tool subagent.
 - **01/12/2026: `agy` hết quota cá nhân (429 RESOURCE_EXHAUSTED), reset khoảng 08/12/2026.** Tới lúc đó fe-engineer dùng `openai/gpt-6.2-astra`.
 - **01/12/2026 (tối): OpenAI cũng hết hạn mức.** Chủ dự án duyệt dùng tạm `github-copilot/claude-sonnet-5.5` cho be/fe-engineer và reviewer cho tới khi OpenAI reset.
+- **opencode CLI** (sub agent OpenAI/opencode khi điều phối từ Claude Code) không có trong PATH: `/opt/OpenCode/resources/opencode-cli run --auto --format json -m "openai/<model>#<variant>" "<prompt>"`; xem model bằng `... models`.
+- **02/12/2026: OpenAI đã có hạn mức mới. Chủ dự án yêu cầu tiết kiệm token:** mặc định dùng bậc Cân bằng/Nhanh (`gpt-6.1-terra`, `gpt-6-astra`, `-fast`, `gpt-6-luna-fast`), variant `low`/`medium`. fe-engineer: `openai/gpt-6.1-terra` (UI/component), không dùng `gpt-6.2-astra` làm mặc định.
+- **02/12/2026 (chiều): Chủ dự án yêu cầu KHÔNG dùng `gpt-6.2-*` và `gpt-6.1-sol` vì quá đắt**, kể cả cho tiền/kho/lương và review. Mặc định cho mọi sub agent (be/fe/reviewer): `openai/gpt-6.1-terra#medium`; việc nhẹ: `gpt-6-astra-fast`, `gpt-6-luna-fast`, `gpt-5.6-*-fast`. Chỉ nâng cấp khi bản rẻ đã thất bại 2 lần và phải hỏi chủ dự án trước.
 - Kết quả từ `agy` vẫn PHẢI qua **reviewer** và **tester** như mọi sub agent khác.
 
 > Ghi chú (kiểm tra 01/12/2026): `agy` + `gemini-4-hydrogen-low` (~8 giây), `openai/gpt-6.2-sol`, `openai/gpt-6.2-astra#high` và `opencode/deepseek-v4.1-flash-free` gọi thành công; `opencode/kimi-k3.1-pro` (trả phí) lỗi "Insufficient balance". Model lỗi (hết quota, lỗi provider) → chuyển ngay sang dự phòng kế tiếp.

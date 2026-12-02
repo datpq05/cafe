@@ -5,33 +5,29 @@ Spring Boot 4.1.3, Java 21, PostgreSQL 16. DTO là class, ánh xạ bằng MapSt
 ## Chạy bằng Docker (từ thư mục gốc repo)
 
 ```powershell
-Copy-Item database/.env.example database/.env
+Copy-Item .env.example .env
 ```
 
 ```powershell
-docker compose --env-file database/.env up -d --build --wait
+docker compose up -d --build --wait
 ```
 
 - API: http://localhost:8080/api/menu/products
 - Swagger: http://localhost:8080/swagger
 
-Nạp dữ liệu mẫu, chạy một lần:
+Chỉ có **một database**: `cafe_be` (`CAFE_DB_NAME`) trong container `cafe-db`, cổng `5433`. `docker compose up`
+tự chạy migration (Flyway, `db-migrate`) và nạp dữ liệu mẫu một lần (`db-seed`, bỏ qua nếu đã có dữ liệu).
 
-```powershell
-docker exec cafe-db psql -v ON_ERROR_STOP=1 -q --single-transaction -U cafe -d cafe_be -f /work/seed/seed.sql
-```
+- Chủ sở hữu lược đồ: `CAFE_DB_USER`/`CAFE_DB_PASSWORD` (mặc định `cafe`/`cafe`) — dùng cho Flyway và DBeaver.
+- Tài khoản ứng dụng: `CAFE_APP_DB_USER`/`CAFE_APP_DB_PASSWORD` (`cafe_be_app`) — backend dùng khi chạy, quyền hạn chế.
 
-Sau đó khởi động lại backend để đặt mật khẩu thử cho nhân viên mẫu (`nv01` đến `nv10`, mật khẩu là
-`CAFE_DEV_PASSWORD`):
-
-```powershell
-docker restart cafe-be
-```
+Chạy backend với profile `dev` để có tài khoản thử cho nhân viên mẫu (`nv01` đến `nv10`, mật khẩu là
+`CAFE_DEV_PASSWORD`).
 
 Dừng, giữ dữ liệu:
 
 ```powershell
-docker compose --env-file database/.env stop
+docker compose stop
 ```
 
 ## Kiểm thử

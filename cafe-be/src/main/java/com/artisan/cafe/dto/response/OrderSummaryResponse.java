@@ -23,6 +23,8 @@ public class OrderSummaryResponse {
     private Integer queueNumber;
     private Long customerId;
     private String guestName;
+    private String cupName;
+    private OffsetDateTime pickupAt;
     private long subtotal;
     private long discountAmount;
     private long total;

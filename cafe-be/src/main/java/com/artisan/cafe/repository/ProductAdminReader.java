@@ -1,5 +1,6 @@
 package com.artisan.cafe.repository;
 
+import com.artisan.cafe.utils.RecipeCosts;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -32,22 +33,22 @@ public class ProductAdminReader {
         if (variantIds == null || variantIds.isEmpty()) {
             return Map.of();
         }
-        List<VariantCostRow> rows = jdbc.sql("""
-                SELECT variant_id,
-                       coalesce(max(cost) FILTER (WHERE channel = 'DINE_IN'), 0) AS dine_in_cost,
-                       coalesce(max(cost) FILTER (WHERE channel = 'TAKEAWAY'), 0) AS takeaway_cost
-                FROM v_recipe_cost
-                WHERE variant_id IN (:ids)
-                GROUP BY variant_id
+        Map<Long, long[]> sums = new LinkedHashMap<>();
+        jdbc.sql("""
+                SELECT r.variant_id, r.quantity, r.applies_to, i.last_unit_cost
+                FROM recipe_items r JOIN ingredients i ON i.id = r.ingredient_id
+                WHERE r.variant_id IN (:ids)
                 """)
                 .param("ids", variantIds)
-                .query((row, i) -> new VariantCostRow(
-                        row.getLong("variant_id"),
-                        row.getLong("dine_in_cost"),
-                        row.getLong("takeaway_cost")))
-                .list();
+                .query(row -> {
+                    long[] costs = sums.computeIfAbsent(row.getLong("variant_id"), ignored -> new long[2]);
+                    long cost = RecipeCosts.line(row.getBigDecimal("quantity"), row.getBigDecimal("last_unit_cost"));
+                    String applies = row.getString("applies_to");
+                    if (!"TAKEAWAY".equals(applies)) costs[0] = Math.addExact(costs[0], cost);
+                    if (!"DINE_IN".equals(applies)) costs[1] = Math.addExact(costs[1], cost);
+                });
         Map<Long, VariantCostRow> map = new LinkedHashMap<>();
-        rows.forEach(r -> map.put(r.getVariantId(), r));
+        sums.forEach((id, costs) -> map.put(id, new VariantCostRow(id, costs[0], costs[1])));
         return map;
     }
 
@@ -112,8 +113,8 @@ public class ProductAdminReader {
             return Map.of();
         }
         List<IngredientCostRow> rows = jdbc.sql("""
-                SELECT id, code, name, unit, unit_cost
-                FROM v_stock_status
+                SELECT id, code, name, unit, last_unit_cost
+                FROM ingredients
                 WHERE id IN (:ids)
                 """)
                 .param("ids", ingredientIds)
@@ -122,7 +123,7 @@ public class ProductAdminReader {
                         row.getString("code"),
                         row.getString("name"),
                         row.getString("unit"),
-                        row.getBigDecimal("unit_cost")))
+                        row.getBigDecimal("last_unit_cost")))
                 .list();
         Map<Long, IngredientCostRow> map = new LinkedHashMap<>();
         rows.forEach(r -> map.put(r.getId(), r));
@@ -235,7 +236,7 @@ public class ProductAdminReader {
         private final String code;
         private final String name;
         private final String unit;
-        private final BigDecimal unitCost;
+        private final BigDecimal lastUnitCost;
     }
 
     @Getter

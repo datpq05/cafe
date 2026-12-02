@@ -59,7 +59,7 @@ public class RefundServiceImpl implements RefundService {
     private final CashShiftRepository shifts;
     private final EmployeeRepository employees;
     private final ApprovalService approvals;
-    private final PaymentGateway gateway;
+    private final PaymentGatewayRegistry registry;
     private final PaymentMapper mapper;
     private final AfterCommitPublisher publisher;
     private final EntityManager em;
@@ -68,7 +68,7 @@ public class RefundServiceImpl implements RefundService {
     public RefundServiceImpl(OrderRepository orders, OrderItemRepository items, PaymentRepository payments,
                              PaymentRefundRepository refunds, PaymentGatewayEventRepository events,
                              CashShiftRepository shifts, EmployeeRepository employees, ApprovalService approvals,
-                             PaymentGateway gateway, PaymentMapper mapper, AfterCommitPublisher publisher,
+                             PaymentGatewayRegistry registry, PaymentMapper mapper, AfterCommitPublisher publisher,
                              EntityManager em, PlatformTransactionManager txManager) {
         this.orders = orders;
         this.items = items;
@@ -78,7 +78,7 @@ public class RefundServiceImpl implements RefundService {
         this.shifts = shifts;
         this.employees = employees;
         this.approvals = approvals;
-        this.gateway = gateway;
+        this.registry = registry;
         this.mapper = mapper;
         this.publisher = publisher;
         this.em = em;
@@ -92,18 +92,15 @@ public class RefundServiceImpl implements RefundService {
     public PaymentRefundResponse refund(long paymentId, RefundRequest request, String clientIp) {
         long employeeId = CurrentUser.employeeId()
                 .orElseThrow(() -> new AccessDeniedException("Cần tài khoản nhân viên"));
-        PaymentMeta meta = txNew.execute(status -> loadAndCheckMeta(paymentId));
-        if (meta.provider() == PaymentProvider.VNPAY && request.getMethod() != PaymentMethod.CASH) {
-            return refundViaGateway(paymentId, employeeId, request, clientIp);
+        PaymentProvider provider = txNew.execute(status -> {
+            Payment payment = payments.findById(paymentId)
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
+            return payment.getProvider();
+        });
+        if (provider != null && request.getMethod() != PaymentMethod.CASH) {
+            return refundViaGateway(paymentId, employeeId, provider, request, clientIp);
         }
         return txNew.execute(status -> executeDirectRefund(paymentId, employeeId, request));
-    }
-
-    private PaymentMeta loadAndCheckMeta(long paymentId) {
-        Payment payment = payments.findById(paymentId)
-                .orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
-        return new PaymentMeta(payment.getOrderId(), payment.getProvider(), payment.getProviderTxnRef(),
-                payment.getCreatedAt());
     }
 
     private PaymentRefundResponse executeDirectRefund(long paymentId, long employeeId, RefundRequest request) {
@@ -136,7 +133,9 @@ public class RefundServiceImpl implements RefundService {
         return mapper.toRefundResponse(refund);
     }
 
-    private PaymentRefundResponse refundViaGateway(long paymentId, long employeeId, RefundRequest request, String clientIp) {
+    private PaymentRefundResponse refundViaGateway(long paymentId, long employeeId, PaymentProvider provider,
+                                                   RefundRequest request, String clientIp) {
+        PaymentGateway gateway = registry.get(provider);
         String requestId = UUID.randomUUID().toString().replace("-", "");
         GatewayPrepare prepared = txNew.execute(status -> {
             long orderId = payments.findOrderIdById(paymentId)
@@ -161,14 +160,14 @@ public class RefundServiceImpl implements RefundService {
             prePayload.put("amount", request.getAmount());
             prePayload.put("reason", request.getReason().trim());
             prePayload.put("approverId", approverId);
-            saveEvent(paymentId, payment.getProviderTxnRef(), true, "IN_PROGRESS",
+            saveEvent(provider, paymentId, payment.getProviderTxnRef(), true, "IN_PROGRESS",
                     GatewayEventOutcome.NEEDS_REVIEW, prePayload);
 
             return new GatewayPrepare(order.getId(), order.getCode(), payment.getProviderTxnRef(),
-                    payment.getCreatedAt(), approverId, fullRefund, staffUser);
+                    payment.getExternalRef(), payment.getCreatedAt(), approverId, fullRefund, staffUser);
         });
 
-        // Gọi HTTP ngoài transaction database (FR-004).
+        // Gọi HTTP ngoài transaction database (FR-004, FR-012).
         GatewayRefundResult gatewayResult = gateway.refundTransaction(new RefundCommand(
                 requestId,
                 prepared.txnRef(),
@@ -177,16 +176,20 @@ public class RefundServiceImpl implements RefundService {
                 prepared.txnCreatedAt(),
                 prepared.staffUser(),
                 clientIp,
-                "Hoan tien don " + prepared.orderCode()));
+                "Hoan tien don " + prepared.orderCode(),
+                prepared.externalRef()));
 
         if (!gatewayResult.isAccepted()) {
             txNew.executeWithoutResult(status -> {
                 Map<String, Object> rejectPayload = new LinkedHashMap<>(gatewayResult.getRawPayload());
                 rejectPayload.put("requestId", requestId);
-                saveEvent(paymentId, prepared.txnRef(), gatewayResult.isSignatureValid(),
+                saveEvent(provider, paymentId, prepared.txnRef(), gatewayResult.isSignatureValid(),
                         gatewayResult.getResponseCode(), GatewayEventOutcome.REJECTED, rejectPayload);
             });
-            throw new AppException(ErrorCode.PAYMENT_GATEWAY_ERROR, "Cổng thanh toán từ chối hoàn tiền");
+            throw new AppException(ErrorCode.PAYMENT_GATEWAY_ERROR,
+                    gatewayResult.getMessage() != null && !gatewayResult.getMessage().isBlank()
+                            ? "Cổng " + provider.displayName() + " từ chối hoàn tiền: " + gatewayResult.getMessage()
+                            : "Cổng " + provider.displayName() + " từ chối hoàn tiền");
         }
 
         try {
@@ -205,7 +208,7 @@ public class RefundServiceImpl implements RefundService {
                 Map<String, Object> okPayload = new LinkedHashMap<>(gatewayResult.getRawPayload());
                 okPayload.put("requestId", requestId);
                 okPayload.put("refundId", refund.getId());
-                saveEvent(paymentId, prepared.txnRef(), gatewayResult.isSignatureValid(),
+                saveEvent(provider, paymentId, prepared.txnRef(), gatewayResult.isSignatureValid(),
                         gatewayResult.getResponseCode(), GatewayEventOutcome.APPLIED, okPayload);
 
                 publisher.publish(PAYMENTS_TOPIC, payment.getId(), payment.getStatus().name());
@@ -218,7 +221,7 @@ public class RefundServiceImpl implements RefundService {
                 reviewPayload.put("requestId", requestId);
                 reviewPayload.put("gatewayAccepted", true);
                 reviewPayload.put("error", ex.getMessage());
-                saveEvent(paymentId, prepared.txnRef(), gatewayResult.isSignatureValid(),
+                saveEvent(provider, paymentId, prepared.txnRef(), gatewayResult.isSignatureValid(),
                         gatewayResult.getResponseCode(), GatewayEventOutcome.NEEDS_REVIEW, reviewPayload);
             });
             throw ex;
@@ -258,10 +261,10 @@ public class RefundServiceImpl implements RefundService {
         return refund;
     }
 
-    private void saveEvent(long paymentId, String txnRef, boolean signatureValid, String responseCode,
-                           GatewayEventOutcome outcome, Map<String, Object> payload) {
+    private void saveEvent(PaymentProvider provider, long paymentId, String txnRef, boolean signatureValid,
+                           String responseCode, GatewayEventOutcome outcome, Map<String, Object> payload) {
         PaymentGatewayEvent event = new PaymentGatewayEvent();
-        event.setProvider(PaymentProvider.VNPAY);
+        event.setProvider(provider);
         event.setKind(GatewayEventKind.REFUND);
         event.setTxnRef(txnRef);
         event.setPaymentId(paymentId);
@@ -272,38 +275,22 @@ public class RefundServiceImpl implements RefundService {
         events.saveAndFlush(event);
     }
 
-    private static final class PaymentMeta {
-        private final long orderId;
-        private final PaymentProvider provider;
-        private final String txnRef;
-        private final OffsetDateTime createdAt;
-
-        PaymentMeta(long orderId, PaymentProvider provider, String txnRef, OffsetDateTime createdAt) {
-            this.orderId = orderId;
-            this.provider = provider;
-            this.txnRef = txnRef;
-            this.createdAt = createdAt;
-        }
-
-        PaymentProvider provider() {
-            return provider;
-        }
-    }
-
     private static final class GatewayPrepare {
         private final long orderId;
         private final String orderCode;
         private final String txnRef;
+        private final String externalRef;
         private final OffsetDateTime txnCreatedAt;
         private final long approverId;
         private final boolean fullRefund;
         private final String staffUser;
 
-        GatewayPrepare(long orderId, String orderCode, String txnRef, OffsetDateTime txnCreatedAt,
-                       long approverId, boolean fullRefund, String staffUser) {
+        GatewayPrepare(long orderId, String orderCode, String txnRef, String externalRef,
+                       OffsetDateTime txnCreatedAt, long approverId, boolean fullRefund, String staffUser) {
             this.orderId = orderId;
             this.orderCode = orderCode;
             this.txnRef = txnRef;
+            this.externalRef = externalRef;
             this.txnCreatedAt = txnCreatedAt;
             this.approverId = approverId;
             this.fullRefund = fullRefund;
@@ -320,6 +307,10 @@ public class RefundServiceImpl implements RefundService {
 
         String txnRef() {
             return txnRef;
+        }
+
+        String externalRef() {
+            return externalRef;
         }
 
         OffsetDateTime txnCreatedAt() {

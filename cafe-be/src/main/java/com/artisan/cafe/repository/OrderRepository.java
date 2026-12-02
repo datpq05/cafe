@@ -45,6 +45,32 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     @EntityGraph(attributePaths = "table")
     Optional<Order> findWithTableByIdAndCustomerId(long id, long customerId);
 
+    @EntityGraph(attributePaths = "table")
+    @Query("""
+            SELECT o FROM Order o
+            WHERE o.customerId = :customerId
+               OR (o.customerId IS NULL AND :phone IS NOT NULL AND o.guestPhone = :phone)
+            ORDER BY o.createdAt DESC, o.id DESC""")
+    List<Order> findAllForCustomer(@Param("customerId") long customerId, @Param("phone") String phone);
+
+    @EntityGraph(attributePaths = "table")
+    @Query("""
+            SELECT o FROM Order o
+            WHERE o.id = :id
+              AND (o.customerId = :customerId OR (o.customerId IS NULL AND :phone IS NOT NULL AND o.guestPhone = :phone))""")
+    Optional<Order> findWithTableByIdForCustomer(@Param("id") long id,
+                                                 @Param("customerId") long customerId,
+                                                 @Param("phone") String phone);
+
+    /** Khóa các đơn vãng lai đang mở cùng số điện thoại để tự động gắn vào tài khoản khách. */
+    @Query(value = """
+            SELECT * FROM orders
+            WHERE customer_id IS NULL AND guest_phone = :phone
+              AND payment_status = 'UNPAID'
+              AND status NOT IN ('COMPLETED', 'CANCELLED')
+            ORDER BY id FOR UPDATE SKIP LOCKED""", nativeQuery = true)
+    List<Order> lockClaimableGuestOrdersByPhone(@Param("phone") String phone);
+
     /** Đơn web và QR chưa nhân viên xác nhận, chưa trả, quá hạn; hàng đang bị máy khác khóa thì bỏ qua. */
     @Query(value = """
             SELECT * FROM orders WHERE source IN ('WEB', 'QR') AND status = 'PENDING' AND payment_status IN ('UNPAID', 'FAILED')

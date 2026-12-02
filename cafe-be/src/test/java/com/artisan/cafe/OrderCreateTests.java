@@ -32,6 +32,35 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class OrderCreateTests extends OrderTestBase {
 
+    @Test
+    void themMonIdempotentVaQuyenDocPos() throws Exception {
+        long id = createdId(takeaway(line(latteM, 1)));
+        String path = "/api/pos/orders/" + id + "/items";
+        var body = Map.of("items", List.of(line(latteM, 1)));
+        send(path, cashier, body, null).andExpect(status().isBadRequest());
+        UUID key = UUID.randomUUID();
+        JsonNode first = tree(send(path, cashier, body, key).andExpect(status().isCreated()));
+        assertThat(tree(send(path, cashier, body, key).andExpect(status().isCreated()))).isEqualTo(first);
+        send(path, cashier, Map.of("items", List.of(line(latteM, 2))), key)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_MISMATCH"));
+        assertThat(count("SELECT count(*) FROM order_items WHERE order_id = ?", id)).isEqualTo(2);
+        mvc.perform(get("/api/pos/orders").header("Authorization", barista)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/pos/orders/" + id).header("Authorization", barista)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/pos/kitchen").header("Authorization", barista)).andExpect(status().isOk());
+    }
+
+    @Test
+    void phatLaiGoiThemDonReadyKhongTaoHaiDonCon() throws Exception {
+        long parent = createdId(dineIn(newTable(), line(latteM, 1)));
+        advance(parent, "CONFIRMED", "PREPARING", "READY");
+        String path = "/api/pos/orders/" + parent + "/items";
+        var body = Map.of("items", List.of(line(latteS, 1)));
+        UUID key = UUID.randomUUID();
+        JsonNode first = tree(send(path, cashier, body, key).andExpect(status().isCreated()));
+        assertThat(tree(send(path, cashier, body, key).andExpect(status().isCreated()))).isEqualTo(first);
+        assertThat(count("SELECT count(*) FROM orders WHERE parent_order_id = ?", parent)).isEqualTo(1);
+    }
+
     @Autowired
     @Qualifier("brokerChannel")
     ExecutorSubscribableChannel broker;
@@ -328,7 +357,7 @@ class OrderCreateTests extends OrderTestBase {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", List.of(line(latteS, 1, pearl)));
-        JsonNode result = tree(send("/api/pos/orders/" + id + "/items", cashier, body, null).andExpect(status().isCreated()));
+        JsonNode result = tree(send("/api/pos/orders/" + id + "/items", cashier, body, UUID.randomUUID()).andExpect(status().isCreated()));
 
         assertThat(result.get("id").asLong()).isEqualTo(id);
         assertThat(result.get("items")).hasSize(2);
@@ -344,7 +373,7 @@ class OrderCreateTests extends OrderTestBase {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", List.of(line(latteS, 2)));
 
-        JsonNode child = tree(send("/api/pos/orders/" + paid + "/items", cashier, body, null).andExpect(status().isCreated()));
+        JsonNode child = tree(send("/api/pos/orders/" + paid + "/items", cashier, body, UUID.randomUUID()).andExpect(status().isCreated()));
         assertThat(child.get("id").asLong()).isNotEqualTo(paid);
         assertThat(child.get("parentOrderId").asLong()).isEqualTo(paid);
         assertThat(child.get("tableId").asLong()).isEqualTo(table);
@@ -355,18 +384,18 @@ class OrderCreateTests extends OrderTestBase {
         long ready = createdId(dineIn(newTable(), line(latteM, 1)));
         action(ready, "confirm", cashier).andExpect(status().isOk());
         advance(ready, "PREPARING", "READY");
-        JsonNode followUp = tree(send("/api/pos/orders/" + ready + "/items", cashier, body, null).andExpect(status().isCreated()));
+        JsonNode followUp = tree(send("/api/pos/orders/" + ready + "/items", cashier, body, UUID.randomUUID()).andExpect(status().isCreated()));
         assertThat(followUp.get("parentOrderId").asLong()).isEqualTo(ready);
         assertThat(orderValue(ready, "status")).isEqualTo("READY");
         assertThat(orderValue(ready, "total")).isEqualTo("55000");
 
         long takeawayPaid = createdId(takeaway(line(latteM, 1)));
         pay(takeawayPaid);
-        send("/api/pos/orders/" + takeawayPaid + "/items", cashier, body, null).andExpect(status().isConflict())
+        send("/api/pos/orders/" + takeawayPaid + "/items", cashier, body, UUID.randomUUID()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ORDER_LOCKED"));
 
         advance(paid, "CONFIRMED", "PREPARING", "READY", "COMPLETED");
-        send("/api/pos/orders/" + paid + "/items", cashier, body, null).andExpect(status().isConflict())
+        send("/api/pos/orders/" + paid + "/items", cashier, body, UUID.randomUUID()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ORDER_LOCKED"));
     }
 
@@ -382,19 +411,19 @@ class OrderCreateTests extends OrderTestBase {
         action(id, "complete", barista).andExpect(status().isForbidden());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", List.of(line(latteS, 1)));
-        send("/api/pos/orders/" + id + "/items", barista, body, null).andExpect(status().isForbidden());
+        send("/api/pos/orders/" + id + "/items", barista, body, UUID.randomUUID()).andExpect(status().isForbidden());
         assertThat(orderValue(id, "status")).isEqualTo("PENDING");
         assertThat(count("SELECT count(*) FROM orders WHERE table_id = ?", table)).isEqualTo(1);
     }
 
     @Test
-    void ordersCanBeListedAndReadByKitchenStaff() throws Exception {
+    void ordersCanBeListedAndReadByCashier() throws Exception {
         long table = newTable();
         long dineIn = createdId(dineIn(table, line(latteM, 1)));
         long takeaway = createdId(takeaway(line(latteS, 1)));
         action(dineIn, "confirm", cashier).andExpect(status().isOk());
 
-        mvc.perform(get("/api/pos/orders").header("Authorization", barista).param("status", "CONFIRMED")
+        mvc.perform(get("/api/pos/orders").header("Authorization", cashier).param("status", "CONFIRMED")
                         .param("channel", "DINE_IN").param("q", orderValue(dineIn, "code").toLowerCase()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(dineIn)).andExpect(jsonPath("$.items[0].tableId").value(table));
@@ -407,7 +436,7 @@ class OrderCreateTests extends OrderTestBase {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
         mvc.perform(get("/api/pos/orders").header("Authorization", cashier).param("status", "NOPE"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/pos/orders/{id}", dineIn).header("Authorization", barista))
+        mvc.perform(get("/api/pos/orders/{id}", dineIn).header("Authorization", cashier))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.history.length()").value(2)).andExpect(jsonPath("$.payments.length()").value(0));
         mvc.perform(get("/api/pos/orders/{id}", 999_999).header("Authorization", cashier)).andExpect(status().isNotFound());
@@ -483,18 +512,18 @@ class OrderCreateTests extends OrderTestBase {
         pay(paid);
         Map<String, Object> invalid = new LinkedHashMap<>();
         invalid.put("items", List.of(line(latteM, 1, foreignOption)));
-        send("/api/pos/orders/" + paid + "/items", cashier, invalid, null).andExpect(status().isConflict())
+        send("/api/pos/orders/" + paid + "/items", cashier, invalid, UUID.randomUUID()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ORDER_LOCKED"));
 
         long open = createdId(dineIn(newTable(), line(latteM, 1)));
-        send("/api/pos/orders/" + open + "/items", cashier, invalid, null).andExpect(status().isBadRequest());
+        send("/api/pos/orders/" + open + "/items", cashier, invalid, UUID.randomUUID()).andExpect(status().isBadRequest());
     }
 
     @Test
     void missingPermissionAnswers403BeforeBodyValidation() throws Exception {
         long id = createdId(dineIn(newTable(), line(latteM, 1)));
         send("/api/pos/orders", barista, Map.of(), UUID.randomUUID()).andExpect(status().isForbidden());
-        send("/api/pos/orders/" + id + "/items", barista, Map.of(), null).andExpect(status().isForbidden());
+        send("/api/pos/orders/" + id + "/items", barista, Map.of(), UUID.randomUUID()).andExpect(status().isForbidden());
         mvc.perform(patch("/api/pos/orders/{id}/items/{item}", id, 1).header("Authorization", barista)
                         .contentType("application/json").content("{\"quantity\":0}"))
                 .andExpect(status().isForbidden());

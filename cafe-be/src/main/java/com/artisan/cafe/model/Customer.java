@@ -27,12 +27,17 @@ public class Customer {
     private String phone;
     private String email;
     private String passwordHash;
+    private OffsetDateTime passwordChangedAt;
+    private OffsetDateTime emailVerifiedAt;
+    private Long registeredBy;
+    private OffsetDateTime activatedAt;
     private String googleSubject;
     private String avatarUrl;
     private LocalDate birthday;
     private String address;
     private String taxCode;
     private String companyName;
+    private String invoiceEmail;
     @Column(insertable = false, updatable = false)
     private long pointsBalance;
     @Column(insertable = false, updatable = false)

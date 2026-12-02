@@ -12,6 +12,7 @@ import com.artisan.cafe.dto.response.OptionGroupResponse;
 import com.artisan.cafe.dto.response.OptionValueResponse;
 import com.artisan.cafe.dto.response.PageResponse;
 import com.artisan.cafe.service.ProductAdminService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -65,17 +66,20 @@ public class ProductAdminController {
     }
 
     @GetMapping("/products/{id}")
+    @Operation(summary = "Chi tiết món và khung giờ bán")
     public AdminProductResponse getProduct(@PathVariable long id) {
         return service.getProduct(id);
     }
 
     @PostMapping("/products")
+    @Operation(summary = "Tạo món và khung giờ bán")
     @ResponseStatus(HttpStatus.CREATED)
     public AdminProductResponse createProduct(@Valid @RequestBody ProductAdminRequest request) {
         return service.createProduct(request);
     }
 
     @PutMapping("/products/{id}")
+    @Operation(summary = "Cập nhật món và khung giờ bán")
     public AdminProductResponse updateProduct(@PathVariable long id, @Valid @RequestBody ProductAdminRequest request) {
         return service.updateProduct(id, request);
     }

@@ -1,10 +1,23 @@
 spring:
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   application:
     name: cafe-be
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      # Gmail/Brevo/Resend bắt buộc xác thực SMTP; Mailpit (dev) thì không
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 5MB
+      max-file-size: ${CAFE_MEDIA_MAX_BYTES:5242880}B
+      max-request-size: -1
   datasource:
     url: ${CAFE_DB_URL:jdbc:postgresql://localhost:5433/cafe_be}
     username: ${CAFE_APP_DB_USER:cafe_be_app}
@@ -34,6 +47,10 @@ server:
       internal-proxies: ${CAFE_TRUSTED_PROXIES:127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|0:0:0:0:0:0:0:1}
 
 app:
+  customer:
+    fe-url: ${CAFE_FE_URL:http://localhost:5173}
+    mail-from: ${MAIL_FROM:no-reply@artisan.local}
+    otp-max-per-ip-hour: ${CAFE_OTP_MAX_PER_IP_HOUR:20}
   jwt:
     secret: ${CAFE_JWT_SECRET} # tối thiểu 32 byte
     issuer: cafe-be
@@ -42,6 +59,10 @@ app:
     allowed-origins: ${CAFE_CORS_ORIGINS:http://localhost:5173}
   dev-password: ${CAFE_DEV_PASSWORD:} # chỉ dùng ở profile dev
   media-dir: ${CAFE_MEDIA_DIR:./data/media}
+  media:
+    cloudinary-url: ${CLOUDINARY_URL:}
+    cloudinary-folder: ${CLOUDINARY_FOLDER:artisan-cafe}
+    max-bytes: ${CAFE_MEDIA_MAX_BYTES:5242880}
   vnpay:
     tmn-code: ${VNPAY_TMN_CODE:}
     hash-secret: ${VNPAY_HASH_SECRET:}
@@ -49,6 +70,22 @@ app:
     api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
     return-url: ${VNPAY_RETURN_URL:http://localhost:8080/api/public/vnpay/return}
     fe-return-url: ${VNPAY_FE_RETURN_URL:http://localhost:5173/payment-result}
+    min-amount: ${VNPAY_MIN_AMOUNT:5000}
+    max-amount: ${VNPAY_MAX_AMOUNT:1000000000}
+  momo:
+    partner-code: ${MOMO_PARTNER_CODE:}
+    access-key: ${MOMO_ACCESS_KEY:}
+    secret-key: ${MOMO_SECRET_KEY:}
+    create-url: ${MOMO_CREATE_URL:https://test-payment.momo.vn/v2/gateway/api/create}
+    query-url: ${MOMO_QUERY_URL:https://test-payment.momo.vn/v2/gateway/api/query}
+    refund-url: ${MOMO_REFUND_URL:https://test-payment.momo.vn/v2/gateway/api/refund}
+    return-url: ${MOMO_RETURN_URL:http://localhost:8080/api/public/momo/return}
+    ipn-url: ${MOMO_IPN_URL:http://localhost:8080/api/public/momo/ipn}
+    fe-return-url: ${MOMO_FE_RETURN_URL:http://localhost:5173/payment-result}
+    min-amount: ${MOMO_MIN_AMOUNT:1000}
+    max-amount: ${MOMO_MAX_AMOUNT:50000000}
+    expire-minutes: ${MOMO_EXPIRE_MINUTES:15}
+    request-type: ${MOMO_REQUEST_TYPE:captureWallet}
 
 springdoc:
   swagger-ui:

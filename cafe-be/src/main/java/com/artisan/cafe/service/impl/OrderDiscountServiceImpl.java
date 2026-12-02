@@ -5,6 +5,7 @@ import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.common.enums.OrderStatus;
 import com.artisan.cafe.common.enums.PaymentStatus;
 import com.artisan.cafe.common.enums.PromotionKind;
+import com.artisan.cafe.configuration.CurrentUser;
 import com.artisan.cafe.dto.request.ApplyPromotionRequest;
 import com.artisan.cafe.dto.request.ApplyVoucherRequest;
 import com.artisan.cafe.dto.request.PosCustomerCreateRequest;
@@ -27,8 +28,9 @@ import com.artisan.cafe.repository.OrderItemRepository;
 import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.OtpAttempts;
 import com.artisan.cafe.repository.PublicOrderReader;
-import com.artisan.cafe.repository.SettingReader;
 import com.artisan.cafe.service.OrderDiscountService;
+import com.artisan.cafe.service.CustomerAuthService;
+import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.utils.DiscountCalculator;
 import com.artisan.cafe.utils.DiscountCalculator.OrderLineInput;
 import jakarta.persistence.EntityManager;
@@ -39,13 +41,17 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -60,11 +66,56 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
     private final OrderDiscountReader reader;
     private final PublicOrderReader publicReader;
     private final OtpAttempts otpAttempts;
-    private final SettingReader settings;
     private final CustomerMapper customerMapper;
     private final OrderMapper orderMapper;
     private final EntityManager em;
     private final JdbcClient jdbc;
+    private final CustomerAuthService customerAuth;
+    private final TransactionTemplate transactions;
+
+    @Override
+    public long quotePromotion(String code, OrderChannel channel, Long customerId, List<OrderLineInput> lines) {
+        if (code == null || code.isBlank()) {
+            return 0L;
+        }
+        return pricePromotion(findPromotion(code, reader.allPromotions()), channel, customerId, lines);
+    }
+
+    @Override
+    public long quotePoints(Long customerId, long points, long remaining) {
+        if (customerId == null) {
+            throw new AppException(ErrorCode.PROMO_TIER, "Cần gắn khách hàng trước khi đổi điểm");
+        }
+        long vndPerPoint = reader.vndPerPointRedeemed();
+        if (vndPerPoint <= 0) {
+            throw new AppException(ErrorCode.SETTING_MISSING, "Giá trị đổi điểm phải lớn hơn 0");
+        }
+        // Chia nguyên trước khi nhân: giới hạn số điểm không vượt tiền còn lại, kể cả với Long.MAX_VALUE.
+        if (points > remaining / vndPerPoint) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Số điểm đổi vượt quá số tiền còn lại của đơn");
+        }
+        long balance = customers.findById(customerId).orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"))
+                .getPointsBalance();
+        if (points > balance) {
+            throw new AppException(ErrorCode.POINTS_INSUFFICIENT, "Khách chỉ còn " + balance + " điểm");
+        }
+        return points * vndPerPoint;
+    }
+
+    @Override
+    @Transactional
+    public void applyCheckoutDiscounts(Order order, String promotionCode, Long points) {
+        if (promotionCode != null && !promotionCode.isBlank()) {
+            ApplyPromotionRequest promo = new ApplyPromotionRequest();
+            promo.setCode(promotionCode);
+            applyPromoInternal(order, promo);
+            em.refresh(order);
+        }
+        if (points != null) {
+            redeemPointsInternal(order, points);
+            em.refresh(order);
+        }
+    }
 
     @Override
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
@@ -80,18 +131,92 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public CustomerProfileResponse createPosCustomer(PosCustomerCreateRequest request) {
-        Customer c = new Customer();
-        c.setFullName(request.getFullName().trim());
-        c.setPhone(request.getPhone().trim());
-        c.setEmail(request.getEmail() == null || request.getEmail().isBlank() ? null : request.getEmail().trim());
-        c.setActive(true);
-        customers.saveAndFlush(c);
+        boolean[] created = {false};
+        CustomerProfileResponse res = transactions.execute(status -> {
+            String phone = request.getPhone().trim();
+            Customer existing = customers.findByPhone(phone).orElse(null);
+            if (existing != null) return posProfile(existing);
+            String email = normalizePosEmail(request.getEmail());
+            ensureEmailAvailable(email, null);
+            Customer c = new Customer();
+            c.setFullName(request.getFullName().trim());
+            c.setPhone(phone);
+            c.setEmail(email);
+            c.setRegisteredBy(CurrentUser.staffId());
+            c.setActive(true);
+            customers.saveAndFlush(c);
+            created[0] = true;
+            return posProfile(c);
+        });
+        if (created[0] && res.getEmail() != null) {
+            try {
+                customerAuth.sendActivationCode(res.getPhone(), res.getEmail());
+                res.setActivationEmailSent(true);
+            } catch (AppException ex) {
+                if (ex.getCode() != ErrorCode.EMAIL_SEND_FAILED) throw ex;
+                res.setActivationEmailSent(false);
+            }
+        }
+        return res;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public CustomerProfileResponse updatePosCustomerEmail(long id, String email) {
+        CustomerAuthService.PendingActivation[] pending = new CustomerAuthService.PendingActivation[1];
+        CustomerProfileResponse res = transactions.execute(status -> {
+            Customer c = customers.findForUpdate(id)
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+            ensureUnactivated(c);
+            String normalized = normalizePosEmail(email);
+            ensureEmailAvailable(normalized, id);
+            c.setEmail(normalized);
+            customers.saveAndFlush(c);
+            pending[0] = customerAuth.prepareActivationCode(c.getPhone(), c.getEmail());
+            return posProfile(c);
+        });
+        customerAuth.deliverActivationCode(pending[0]);
+        return res;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public CodeSentResponse resendPosActivation(long id) {
+        CustomerAuthService.PendingActivation pending = transactions.execute(status -> {
+            Customer c = customers.findForUpdate(id)
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+            ensureUnactivated(c);
+            if (c.getEmail() == null || c.getEmail().isBlank())
+                throw new AppException(ErrorCode.EMAIL_REQUIRED, "Khách chưa có email");
+            return customerAuth.prepareActivationCode(c.getPhone(), c.getEmail());
+        });
+        return customerAuth.deliverActivationCode(pending);
+    }
+
+    private CustomerProfileResponse posProfile(Customer c) {
         CustomerProfileResponse res = customerMapper.toProfile(c);
         otpAttempts.enrichProfileTier(res);
         return res;
+    }
+
+    private void ensureUnactivated(Customer c) {
+        if (c.getActivatedAt() != null || c.getPasswordHash() != null || c.getEmailVerifiedAt() != null)
+            throw new AppException(ErrorCode.CUSTOMER_ALREADY_REGISTERED, "Khách đã kích hoạt tài khoản");
+    }
+
+    private void ensureEmailAvailable(String email, Long id) {
+        if (email != null) customers.findByEmailIgnoreCase(email).ifPresent(c -> {
+            if (!c.getId().equals(id)) throw new AppException(ErrorCode.EMAIL_IN_USE, "Email đã được sử dụng");
+        });
+    }
+
+    private static String normalizePosEmail(String email) {
+        return email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -213,6 +338,10 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
     @Transactional
     public PublicOrderResponse redeemPublicPoints(UUID guestToken, RedeemPointsRequest request) {
         Order order = lockPublicOrder(guestToken);
+        if (order.getCustomerId() == null
+                || !CurrentUser.customerId().filter(order.getCustomerId()::equals).isPresent()) {
+            throw new AccessDeniedException("Cần đăng nhập đúng khách hàng của đơn");
+        }
         redeemPointsInternal(order, request.getPoints());
         em.refresh(order);
         return toPublicOrderResponse(order);
@@ -264,21 +393,25 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
             throw new AppException(ErrorCode.INVALID_INPUT, "Đơn chưa có món");
         }
         PromoRow target = resolvePromo(order, request, lines);
+        long calculated = pricePromotion(target, order.getChannel(), order.getCustomerId(), lines);
         if (!target.stackable()) {
             reader.deleteTierDiscount(order.getId());
         }
-        long calculated = DiscountCalculator.calculate(reader.toSpec(target), lines);
-        boolean ruleBased = target.kind() == PromotionKind.BUY_X_GET_Y
-                || target.kind() == PromotionKind.FREE_TOPPING
-                || target.kind() == PromotionKind.FREE_DRINK
-                || target.kind() == PromotionKind.COMBO;
-        if (ruleBased) {
-            validatePromoPrecheckForRuleBased(target, order);
-            if (calculated <= 0L) {
-                throw new AppException(ErrorCode.PROMO_NOT_APPLICABLE, "Đơn chưa đủ điều kiện áp dụng " + target.name());
-            }
-        }
         reader.insertPromotionDiscount(order.getId(), target.id(), calculated);
+    }
+
+    private long pricePromotion(PromoRow promo, OrderChannel channel, Long customerId, List<OrderLineInput> lines) {
+        var spec = reader.toSpec(promo);
+        long subtotal = lines.stream().mapToLong(OrderLineInput::lineTotal).sum();
+        long applicable = lines.stream().filter(i -> spec.matches(i.productId(), i.categoryId()))
+                .mapToLong(OrderLineInput::lineTotal).sum();
+        boolean ruleBased = promo.kind() != PromotionKind.PERCENT && promo.kind() != PromotionKind.FIXED;
+        long requested = ruleBased ? DiscountCalculator.calculate(spec, lines) : 0L;
+        long amount = reader.quotePromotionAmount(promo.id(), channel, customerId, subtotal, applicable, requested);
+        if (ruleBased && amount <= 0L) {
+            throw new AppException(ErrorCode.PROMO_NOT_APPLICABLE, "Đơn chưa đủ điều kiện áp dụng " + promo.name());
+        }
+        return amount;
     }
 
     private void removePromoInternal(Order order, Long promotionId) {
@@ -292,14 +425,8 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
 
     private void redeemPointsInternal(Order order, long points) {
         ensureEditable(order);
-        if (order.getCustomerId() == null) {
-            throw new AppException(ErrorCode.PROMO_TIER, "Cần gắn khách hàng trước khi đổi điểm");
-        }
-        long vndPerPoint = settings.integer("loyalty.vnd_per_point_redeemed", 100);
         long remaining = Math.max(0L, order.getSubtotal() - order.getDiscountAmount());
-        if (points * vndPerPoint > remaining) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Số điểm đổi vượt quá số tiền còn lại của đơn");
-        }
+        quotePoints(order.getCustomerId(), points, remaining);
         reader.redeemOrderPoints(order.getCustomerId(), order.getId(), points);
     }
 
@@ -340,9 +467,7 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
                     .orElseThrow(() -> new NotFoundException("Không tìm thấy khuyến mãi"));
         }
         if (request != null && request.getCode() != null && !request.getCode().isBlank()) {
-            String code = request.getCode().trim();
-            return all.stream().filter(p -> p.code() != null && p.code().equalsIgnoreCase(code)).findFirst()
-                    .orElseThrow(() -> new NotFoundException("Không tìm thấy mã khuyến mãi " + code));
+            return findPromotion(request.getCode(), all);
         }
 
         // Tự động chọn chương trình tự áp (code == null) giảm nhiều nhất
@@ -369,25 +494,10 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
         return best;
     }
 
-    private void validatePromoPrecheckForRuleBased(PromoRow p, Order order) {
-        ZonedDateTime nowVn = ZonedDateTime.now(STORE_ZONE);
-        OffsetDateTime now = OffsetDateTime.now();
-        if (!p.active() || now.isBefore(p.startsAt()) || !now.isBefore(p.endsAt())) {
-            throw new AppException(ErrorCode.PROMO_EXPIRED, "Khuyến mãi đã hết hạn hoặc chưa mở");
-        }
-        if ((order.getChannel() == OrderChannel.DINE_IN && !p.forDineIn())
-                || (order.getChannel() == OrderChannel.TAKEAWAY && !p.forTakeaway())) {
-            throw new AppException(ErrorCode.PROMO_NOT_APPLICABLE, "Khuyến mãi không áp dụng cho kênh này");
-        }
-        if (!p.weekdays().isEmpty() && !p.weekdays().contains(nowVn.getDayOfWeek().getValue())) {
-            throw new AppException(ErrorCode.PROMO_EXPIRED, "Khuyến mãi không áp dụng hôm nay");
-        }
-        if (p.timeFrom() != null) {
-            var t = nowVn.toLocalTime();
-            if (t.isBefore(p.timeFrom()) || !t.isBefore(p.timeTo())) {
-                throw new AppException(ErrorCode.PROMO_EXPIRED, "Ngoài khung giờ khuyến mãi");
-            }
-        }
+    private static PromoRow findPromotion(String code, List<PromoRow> all) {
+        String normalized = code.trim();
+        return all.stream().filter(p -> p.code() != null && p.code().equalsIgnoreCase(normalized)).findFirst()
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy mã khuyến mãi " + normalized));
     }
 
     private boolean isEligibleForPreview(PromoRow p, Order order, Customer customer, ZonedDateTime nowVn) {

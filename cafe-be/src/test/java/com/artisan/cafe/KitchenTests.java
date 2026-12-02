@@ -135,7 +135,7 @@ class KitchenTests extends OrderTestBase {
         assertThat(deductions(id)).isEqualTo(1);
 
         send("/api/pos/orders/" + id + "/items", cashier,
-                java.util.Map.of("items", List.of(line(brewVariant, 3))), null).andExpect(status().isCreated());
+                java.util.Map.of("items", List.of(line(brewVariant, 3))), java.util.UUID.randomUUID()).andExpect(status().isCreated());
         long late = owner.sql("SELECT max(id) FROM order_items WHERE order_id = ?").param(id).query(Long.class).single();
         assertThat(owner.sql("SELECT kitchen_status FROM order_items WHERE id = ?").param(late)
                 .query(String.class).single()).isEqualTo("QUEUED");
@@ -237,7 +237,7 @@ class KitchenTests extends OrderTestBase {
         action(id, "confirm", cashier).andExpect(status().isOk());
         action(id, "start", barista).andExpect(status().isOk());
         send("/api/pos/orders/" + id + "/items", cashier,
-                java.util.Map.of("items", List.of(line(brewVariant, 1))), null).andExpect(status().isCreated());
+                java.util.Map.of("items", List.of(line(brewVariant, 1))), java.util.UUID.randomUUID()).andExpect(status().isCreated());
         long late = owner.sql("SELECT max(id) FROM order_items WHERE order_id = ?").param(id).query(Long.class).single();
         var pool = Executors.newFixedThreadPool(2);
         var go = new CountDownLatch(1);
@@ -273,5 +273,21 @@ class KitchenTests extends OrderTestBase {
         var body = action(id, "items/" + item + "/start", barista).andExpect(status().isConflict());
         assertThat(body.andReturn().getResponse().getContentAsString()).contains("ORDER_INVALID_TRANSITION");
         assertThat(deductions(id)).isEqualTo(1);
+    }
+
+    @Test
+    void readyOrderDisappearsFromQueueEvenWhenOverdue() throws Exception {
+        long id = confirmedOrder();
+        owner.sql("UPDATE order_items SET created_at = now() - interval '2 hours' WHERE order_id = ?")
+                .param(id).update();
+
+        action(id, "start", barista).andExpect(status().isOk());
+        action(id, "ready", barista).andExpect(status().isOk());
+
+        JsonNode all = tree(mvc.perform(get("/api/pos/kitchen").header("Authorization", barista))
+                .andExpect(status().isOk()));
+        List<Long> ids = new ArrayList<>();
+        all.forEach(o -> ids.add(o.get("orderId").asLong()));
+        assertThat(ids).doesNotContain(id);
     }
 }

@@ -58,7 +58,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         if (stomp.getCommand() == StompCommand.CONNECT || stomp.getCommand() == StompCommand.STOMP) {
             String header = stomp.getFirstNativeHeader("Authorization");
             if (header != null && header.startsWith("Bearer ")) {
-                stomp.setUser(converter.convert(jwtDecoder.decode(header.substring(7))));
+                try {
+                    stomp.setUser(converter.convert(jwtDecoder.decode(header.substring(7))));
+                } catch (org.springframework.security.oauth2.jwt.JwtException e) {
+                    // Mọi token không hợp lệ (chữ ký, hết hạn, phiên đã bị thu hồi khi đổi mật khẩu…) trả cùng một lỗi
+                    throw new org.springframework.security.oauth2.server.resource.InvalidBearerTokenException(
+                            "Token không hợp lệ", e);
+                }
             }
         } else if (stomp.getCommand() == StompCommand.SUBSCRIBE) {
             String to = String.valueOf(stomp.getDestination());

@@ -1,0 +1,273 @@
+\documentclass[11pt,a4paper]{report}
+\usepackage{fontspec}
+\setmainfont{Liberation Serif}
+\setsansfont{Liberation Sans}
+\usepackage{polyglossia}
+\setdefaultlanguage{vietnamese}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\graphicspath{{images/}}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage[most]{tcolorbox}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{hyperref}
+\hypersetup{unicode=true,colorlinks=true,linkcolor=blue,urlcolor=blue,bookmarksopen=true}
+\setlength{\emergencystretch}{3em}
+\newtcolorbox{rangbuoc}{title=Ràng buộc,colback=yellow!6,colframe=orange!60!black,breakable}
+\newtcolorbox{luuy}{title=Lưu ý,colback=blue!4,colframe=blue!50!black,breakable}
+\newcommand{\nguon}[1]{\path{#1}}
+\newcommand{\vao}[1]{\noindent\textbf{Vào:} #1\par\smallskip\noindent\textbf{Các bước:}}
+\newcommand{\hinhmay}[2]{%
+  \begin{figure}[H]\centering
+  \setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxrule\relax,height=.70\textheight,keepaspectratio]{#1.jpg}}%
+  \caption{#2}\label{hinh:#1}
+  \end{figure}}
+\newcommand{\hinhdt}[4]{%
+  \begin{figure}[H]\centering
+  \begin{subfigure}[t]{.48\linewidth}\centering
+  \includegraphics[height=.42\textheight,width=\linewidth,keepaspectratio]{#1.jpg}
+  \caption{#2}\label{hinh:#1}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{.48\linewidth}\centering
+  \includegraphics[height=.42\textheight,width=\linewidth,keepaspectratio]{#3.jpg}
+  \caption{#4}\label{hinh:#3}
+  \end{subfigure}
+  \caption{#2 và #4}
+  \end{figure}}
+\newcommand{\hinhdtmot}[2]{%
+  \begin{figure}[H]\centering
+  \includegraphics[height=.42\textheight,width=\linewidth,keepaspectratio]{#1.jpg}
+  \caption{#2}\label{hinh:#1}
+  \end{figure}}
+\begin{document}
+\pagenumbering{roman}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering\vspace*{4cm}
+{\Huge\bfseries ARTISAN CAFE\par}\vspace{1cm}
+{\LARGE TÀI LIỆU HƯỚNG DẪN NGHIỆP VỤ\par}
+\vspace{1cm}{\large Dành cho khách hàng và nhân viên vận hành\par}
+\vfill Phiên bản 1.0\\Ngày 02/12/2026
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\pagenumbering{arabic}
+
+\chapter{Làm quen với Artisan Cafe}
+Hệ thống gồm web khách hàng, POS bán hàng tại quầy, màn pha chế KDS, màn gọi số và khu quản trị. Web khách có các mục \textbf{Trang chủ}, \textbf{Thực đơn}, \textbf{Đơn hàng}, \textbf{Tích điểm}, \textbf{Tài khoản}. Tại quầy có \textbf{Bán hàng}, \textbf{Bàn}, \textbf{Đơn}, \textbf{Pha chế}, \textbf{Hóa đơn}, \textbf{Chốt ca}.
+
+\begin{longtable}{p{3cm}p{11cm}}
+\toprule Vai trò & Công việc thường làm\\\midrule\endhead
+Khách hàng & Xem thực đơn, đặt và theo dõi đơn; đăng nhập để xem lịch sử, điểm, quà và thông báo của mình.\\
+Thu ngân/phục vụ & Theo quyền được cấp: tạo đơn, quản lý bàn, gắn khách, thu tiền, mở và chốt ca két.\\
+Pha chế & Theo quyền được cấp: xem \textbf{Pha chế}, bắt đầu và báo xong món tại quầy phụ trách.\\
+Quản lý/chủ quán & Theo quyền được cấp: điều hành, quản lý thực đơn, kho, nhân sự, báo cáo và cài đặt; chủ quán thực hiện các việc lương và quyền đặc biệt được giao.\\
+\bottomrule
+\end{longtable}
+\begin{rangbuoc}
+Quyền thực tế phụ thuộc phân quyền tài khoản, không chỉ chức danh. Hoàn tiền và hủy món đã gửi pha chế cần quyền quản lý hoặc PIN quản lý; giảm giá tay cũng cần duyệt. Không chia sẻ mật khẩu hoặc PIN.
+\end{rangbuoc}
+\begin{luuy}
+Đây là hướng dẫn theo quy tắc và hợp đồng của dự án; khả năng hiển thị từng chức năng tùy quyền, cấu hình và phiên bản triển khai. Khi không thấy chức năng, hỏi quản lý thay vì giả định thao tác đã được hỗ trợ.
+\end{luuy}
+\input{phan-quyen.tex}
+
+\chapter{Khách hàng}
+\begin{luuy}
+Ảnh minh họa chụp từ hệ thống với dữ liệu mẫu; số liệu, tên khách và mã đơn chỉ để minh họa.
+\end{luuy}
+\section{Đăng ký, kích hoạt và đăng nhập}
+\begin{enumerate}[leftmargin=*]
+\item Vào \textbf{Tài khoản}, chọn \textbf{Đăng ký}; nhập số điện thoại, họ tên, email, mật khẩu và nhập lại mật khẩu.
+\item Mở email nhận mã xác thực gồm 6 số; nhập mã để hoàn tất. Sau đó đăng nhập bằng số điện thoại và mật khẩu.
+\item Nếu quầy đã tạo hồ sơ, mở email kích hoạt, nhập mã và đặt mật khẩu. Điểm và lịch sử đã có được giữ lại.
+\item Quên mật khẩu: chọn \textbf{Quên mật khẩu}, yêu cầu mã gửi tới email đã xác thực và đặt mật khẩu mới. Nếu chưa nhận được thư, kiểm tra thư rác và nhờ quầy kiểm tra email.
+\end{enumerate}
+\begin{rangbuoc}
+Mã email có hạn 10 phút; nhập sai 5 lần phải xin mã mới. Tối đa 5 mã trong 10 phút theo số điện thoại và/hoặc email; giới hạn theo địa chỉ mạng mặc định 20 mã mỗi giờ, có thể thay bằng cấu hình hệ thống. Giao diện đếm ngược gửi lại 60 giây. Nếu số đã kích hoạt, hãy đăng nhập hoặc dùng \textbf{Quên mật khẩu}; nếu hồ sơ quầy chưa có email hoặc email không khớp, nhờ quầy cập nhật. Để bảo vệ tài khoản, phản hồi quên mật khẩu không xác nhận số có tồn tại hay không.
+\end{rangbuoc}
+
+\section{Chọn món và đặt đơn}
+\begin{enumerate}[leftmargin=*]
+\item Mở \textbf{Thực đơn}; chọn món, cỡ và các nhóm tùy chọn bắt buộc như đường, đá hoặc topping theo màn hình. Xem phụ thu, số lượng và giỏ.
+\item Chọn \textbf{Tại chỗ} hoặc \textbf{Mang đi}. Khi ngồi tại bàn, quét QR bàn để đơn gắn đúng bàn. Với mang đi, có thể để giờ lấy sớm nhất hoặc chọn giờ hẹn và nhập tên trên ly.
+\item Nhập mã ưu đãi hoặc dùng điểm nếu đủ điều kiện; kiểm tra tổng tiền. Nếu giá thay đổi, xem lại giá mới trước khi xác nhận.
+\item Chọn MoMo hoặc VNPAY đang được hỗ trợ. Với đơn tại chỗ, có thể chọn trả tại quầy; đơn mang đi trên web không có lựa chọn này. Hoàn tất và giữ trang hoặc mã theo dõi.
+\end{enumerate}
+\begin{rangbuoc}
+Đơn tại chỗ phải có bàn; giỏ rỗng không thể đặt. Không chọn món \textbf{Tạm hết}, món ngoài khung giờ bán hoặc tùy chọn đã hết. Web/QR có thể từ chối khi nguyên liệu không đủ theo cấu hình tự báo hết. Mỗi đơn web/QR tối đa 20 dòng, mỗi dòng tối đa 20 phần. Giờ hẹn chỉ dùng cho mang đi, phải ở tương lai và trong giờ mở cửa: mặc định 07:00--22:00, quản lý đổi được tại \textbf{Cài đặt}; giờ đóng cửa không nằm trong khoảng hẹn. Khung bán riêng của món được kiểm tra lúc đặt, không theo giờ hẹn.
+\end{rangbuoc}
+\begin{rangbuoc}
+Mã ưu đãi phải còn hiệu lực, còn lượt và thỏa điều kiện của chương trình; một số mã không dùng cùng ưu đãi hạng. Giá trị đổi điểm theo \textbf{Cài đặt}, mặc định 100 VND/điểm, quản lý đổi được tại \textbf{Cài đặt}. Không dùng quá số điểm có hoặc làm tổng tiền âm. Giá xem trước không giữ lượt mã hay giữ điểm.
+\end{rangbuoc}
+
+\section{Thanh toán và theo dõi}
+Sau khi trả trên cổng, chờ trang kết quả xác nhận từ hệ thống; quay về trang không đồng nghĩa tiền đã được ghi nhận. Nếu thất bại, kiểm tra trạng thái rồi thử lại hoặc hỏi quầy. Màn theo dõi cho biết tiến trình, số đơn phía trước và thời gian dự kiến. Thời gian pha dự kiến mặc định 10 phút mỗi đơn phía trước, quản lý đổi được tại \textbf{Cài đặt}; đây chỉ là ước tính.
+\begin{rangbuoc}
+Chỉ hiện \textbf{Đã thanh toán} sau xác nhận hợp lệ. Một đơn chỉ có một giao dịch cổng đang chờ; khi đổi cách trả, hệ thống phải kiểm tra giao dịch cũ trước để tránh thu hai lần. Đơn web \textbf{Mới} chưa trả quá thời hạn có thể tự hủy, trừ khi còn giao dịch đang chờ; thời hạn mặc định 30 phút, quản lý đổi được tại \textbf{Cài đặt}. Đơn đã thanh toán hoặc kết thúc không sửa món trực tiếp; khi cần thay đổi, liên hệ quầy. Không thể thanh toán đơn \textbf{Đã hủy}.
+\end{rangbuoc}
+Với khách chưa đăng nhập, giữ kín liên kết hoặc mã theo dõi như chìa khóa xem đơn. Đăng nhập để xem \textbf{Đơn hàng}, chi tiết và lịch sử của chính mình.
+
+\section{Điểm, hạng, quà và thông báo}
+Vào \textbf{Tích điểm} để xem điểm, hạng, tiến độ và đổi quà đang mở. Hạng dựa trên tổng chi tiêu, không dựa trên số điểm còn lại. Điều kiện hạng, quà và khuyến mãi xem theo chương trình hiện hành. Tại thực đơn có thể đánh dấu yêu thích; đăng nhập khi được yêu cầu. Thông báo trong web có thể báo đơn, thanh toán, khuyến mãi, tích điểm và phiếu quà.
+\begin{rangbuoc}
+Điểm chỉ cộng một lần khi đơn vừa \textbf{Hoàn thành} vừa \textbf{Đã thanh toán} và có gắn khách. Mặc định mỗi 10.000 VND được 1 điểm, quản lý đổi được tại \textbf{Cài đặt}; điểm dự kiến không phải điểm đã cộng. Không đủ điểm thì không đổi được quà; phiếu quà phải còn hạn và thuộc khách dùng. Chỉ đánh giá món đã mua trong đơn hoàn thành theo điều kiện của hệ thống.
+\end{rangbuoc}
+\input{thao-tac-khach.tex}
+
+\chapter{Thu ngân và phục vụ tại POS}
+\section{Vào ca và bán hàng}
+Đăng nhập bằng tài khoản nhân viên; đổi mật khẩu tạm khi được yêu cầu. Vào \textbf{Bán hàng}, mở ca két và nhập tiền đầu ca. Chọn tại chỗ hoặc mang đi, chọn bàn nếu tại chỗ, thêm món, cỡ, tùy chọn và ghi chú. Tìm khách bằng số điện thoại để gắn vào đơn trước khi thu; nếu tạo khách tại quầy, nhập thông tin và email nếu khách cung cấp. Có thể dùng \textbf{Thêm/sửa email} hoặc \textbf{Gửi lại email kích hoạt} cho hồ sơ \textbf{Chưa kích hoạt}.
+\begin{rangbuoc}
+Thu tiền mặt cần ca két đang mở; vẫn có thể tạo đơn và thu không tiền mặt khi chưa mở ca. POS cảnh báo thiếu nguyên liệu nhưng có thể tiếp tục bán; món \textbf{Tạm hết} hoặc ngoài giờ không bán được. Khách không thể được gắn thêm vào đơn đã trả. Đơn mang đi phải thanh toán trước khi xác nhận.
+\end{rangbuoc}
+Kiểm tra khuyến mãi, điểm hoặc phiếu quà trước khi thu. Chọn \textbf{Thu tiền}: nhập số khách đưa khi thu tiền mặt và xem tiền thối; hoặc tạo \textbf{MoMo QR}/VNPAY nếu cổng có cấu hình. Có thể dùng nhiều hình thức cho số tiền còn thiếu.
+\begin{rangbuoc}
+Không xác nhận thu tiền mặt khi khách đưa thiếu. Khi đang chờ cổng, dùng chức năng hủy chờ và đợi kết quả tra cứu trước khi đổi hình thức. Nếu khách vừa trả thành công, hệ thống ghi nhận thay vì hủy. Cổng chỉ xuất hiện khi đã được cấu hình.
+\end{rangbuoc}
+
+\section{Gọi thêm, sửa, tách và gộp}
+Trong \textbf{Đơn}, mở đơn tương ứng để thêm món hoặc xử lý yêu cầu khách. Đơn tại chỗ còn sửa được và chưa trả nhận món vào đơn cũ; nếu đã \textbf{Sẵn sàng} hoặc đã thanh toán, hệ thống tạo đơn mới cùng bàn liên kết đơn cũ.
+\begin{rangbuoc}
+Đơn \textbf{Hoàn thành}, \textbf{Đã hủy}, đang chờ thanh toán hoặc đã hoàn tiền không nhận món theo luồng gọi thêm; đơn mang đi không tự mở đơn tiếp theo theo cách này. Món đã gửi pha chế muốn hủy cần quản lý duyệt; PIN sai 5 lần bị khóa 5 phút. Đơn đã trả không sửa món trực tiếp.
+\end{rangbuoc}
+Có thể tách theo món hoặc chia đều khi đơn đủ điều kiện; tổng các phần phải bằng tổng ban đầu. Gộp hai đơn chưa thu cùng kênh; không gộp khi đã thu một phần. Nếu dữ liệu vừa được người khác sửa, tải lại trước khi tiếp tục.
+
+\section{Bàn, hóa đơn và hoàn tiền}
+Trong \textbf{Bàn}, xem sơ đồ và trạng thái, xử lý đặt bàn, chuyển bàn hoặc báo bàn đã dọn theo quyền. Không đặt trùng thời gian cho cùng bàn. Vào \textbf{Hóa đơn} để xem món, giảm giá, thanh toán và hoàn; dùng chức năng in của trình duyệt.
+\begin{rangbuoc}
+Hoàn tiền cần duyệt quản lý và không vượt số tiền đã thu của giao dịch. Hoàn tiền mặt làm giảm két của ca hiện tại; hoàn qua MoMo/VNPAY phải qua đúng cổng ban đầu và chỉ ghi nhận khi cổng chấp nhận. Nếu giao dịch cần rà soát, không tự gửi hoàn lại liên tục; báo quản lý đối chiếu.
+\end{rangbuoc}
+
+\section{Chốt ca và màn gọi số}
+Vào \textbf{Chốt ca}, kiểm đếm tiền thực tế theo mệnh giá rồi xác nhận. Đây là kiểm đếm mù: số hệ thống phải có không hiện trước khi hoàn tất nhập. Xem chênh lệch, ghi lý do khi cần và bàn giao. Các đơn tại chỗ chưa trả được cảnh báo nhưng không nhất thiết chặn chốt.
+\begin{rangbuoc}
+Chênh lệch tuyệt đối từ mức mặc định 10.000 VND phải ghi lý do; quản lý đổi được tại \textbf{Cài đặt}. Duyệt lệch cần quyền duyệt ca két. Ca đã chốt không sửa trực tiếp.
+\end{rangbuoc}
+Màn gọi số công khai phục vụ đơn mang đi trong ngày: theo dõi số đang pha và số sẵn sàng; không công bố tên khách.
+\input{thao-tac-pos.tex}
+
+\chapter{Pha chế: màn KDS}
+Mở \textbf{Pha chế} bằng tài khoản có quyền; xem phiếu theo quầy \textbf{Quầy pha chế} (BAR) hoặc \textbf{Quầy bánh} (BAKERY). Nhận phiếu, bắt đầu pha rồi báo món sẵn sàng. Theo dõi cảnh báo quá giờ bằng chữ và biểu tượng; thời gian ngưỡng mặc định 10 phút, quản lý đổi được tại \textbf{Cài đặt}. Khi mạng trở lại, kiểm tra lại danh sách hiện hành.
+\begin{rangbuoc}
+Bắt đầu pha làm phát sinh trừ nguyên liệu theo công thức; không bấm lại để cố trừ hoặc sửa kho. Món thêm sau đó được xử lý riêng khi bắt đầu món. Hủy món đã gửi pha chế cần quản lý duyệt.
+\end{rangbuoc}
+\input{thao-tac-kds.tex}
+
+\chapter{Quản lý và chủ quán}
+\section{Tổng quan và thực đơn}
+\textbf{Tổng quan} cho biết tình hình bán và việc cần xử lý theo quyền. Trong nhóm \textbf{Thực đơn}, dùng \textbf{Món}, \textbf{Danh mục, topping}, \textbf{Công thức}, \textbf{Khuyến mãi} để quản lý món, cỡ, giá, nhóm lựa chọn, công thức, giá vốn, chương trình và ảnh. Có thể nhân bản món để tạo bản mới rồi kiểm tra trước khi bán. Chỉnh giờ bán của món và trạng thái bán phù hợp; quản lý quà và hạng theo quyền và chức năng được triển khai.
+\begin{rangbuoc}
+Món đã phát sinh đơn không xóa vật lý; chuyển \textbf{Ngừng bán}. Muốn \textbf{Đang bán}, món phải có ít nhất một cỡ đang bán. Món nhân bản khởi đầu \textbf{Ngừng bán}. Chương trình đã có người dùng không được đổi loại hoặc giá trị; có thể tắt hoặc gia hạn. Ảnh nhận PNG, JPEG, WebP; giới hạn mặc định 5 MiB theo cấu hình hệ thống.
+\end{rangbuoc}
+\section{Khách hàng và kho}
+Mở \textbf{Khách hàng} để tra cứu và hỗ trợ thông tin, điểm, lịch sử theo quyền; điều chỉnh điểm phải có lý do. Trong nhóm \textbf{Kho}, dùng \textbf{Tồn kho}, \textbf{Nhập kho}, \textbf{Kiểm kho}, \textbf{Xuất hủy}, \textbf{Nhà cung cấp}. Khai báo nguyên liệu, đơn vị kho, đơn vị nhập và hệ số quy đổi. Ghi nhận nhập, trả hàng, kiểm, xuất hủy hoặc điều chỉnh bằng phiếu; theo dõi công nợ nhà cung cấp và các khoản đã trả.
+\begin{enumerate}[leftmargin=*]
+\item Tạo phiếu \textbf{Nháp}, nhập dòng hàng, số lượng, đơn vị và thông tin cần thiết.
+\item Với kiểm kho, đếm thực tế trước; gửi phiếu để chuyển \textbf{Chờ duyệt}, rồi người có quyền duyệt ghi sổ thành \textbf{Đã ghi sổ}.
+\item Kiểm tra chênh lệch và ghi nguyên nhân; nếu cần sửa sai sau ghi sổ, lập phiếu điều chỉnh có lý do.
+\end{enumerate}
+\begin{rangbuoc}
+Kiểm kho là kiểm mù trước khi gửi; sau khi gửi không sửa lại số đếm trực tiếp. Phiếu đã ghi sổ không sửa hoặc xóa trực tiếp. Chỉ người có quyền duyệt kho được ghi sổ. Hao hụt theo giá trị vượt định mức được cảnh báo: mặc định 2\%, quản lý đổi được tại \textbf{Cài đặt}. Mỗi nguyên liệu chỉ một dòng trên phiếu kiểm. Đơn vị kho không đổi khi đã có biến động.
+\end{rangbuoc}
+\section{Nhân sự, công và lương}
+Dùng \textbf{Nhân viên}, \textbf{Phân quyền}, \textbf{Xếp ca}, \textbf{Chấm công} và \textbf{Bảng lương} theo quyền. Tạo nhân viên, cấp quyền phù hợp, xếp và công bố ca; xử lý đề nghị đổi ca hoặc nghỉ phép. Nhân viên xem lịch và chấm công của mình; quản lý sửa công có lý do trước khi duyệt. Xem tăng ca và kiểm tra công trước khi tính lương.
+\begin{rangbuoc}
+Không xếp ca trùng giờ hoặc vào ngày nghỉ đã duyệt; công đã duyệt không sửa trực tiếp. Đi trễ chỉ trừ thời gian không làm, không phạt tiền. Thời gian trễ được bỏ qua mặc định 5 phút, quản lý đổi được tại \textbf{Cài đặt}. Hệ số tăng ca ngày thường mặc định 150\%, quản lý đổi được tại \textbf{Cài đặt}; tỷ lệ bảo hiểm theo \textbf{Cài đặt} và cần khai báo khi áp dụng.
+\end{rangbuoc}
+Lập kỳ lương \textbf{Nháp}, kiểm tra công, tính lại khi cần, sau đó chủ quán chốt thành \textbf{Đã chốt} và thực hiện trả để chuyển \textbf{Đã trả}. Có thể gửi phiếu đã chốt hoặc đã trả để nhân viên xem và xác nhận trong khu cá nhân. Nhân viên có thể gửi yêu cầu tạm ứng; người có quyền xem xét, duyệt hoặc từ chối.
+\begin{rangbuoc}
+Không chốt khi còn công chưa duyệt; kỳ đã chốt không sửa trực tiếp. Giới hạn mỗi yêu cầu tạm ứng mặc định 1.000.000 VND, quản lý đổi được tại \textbf{Cài đặt}; đặt 0 tắt yêu cầu tự phục vụ. Chỉ người có quyền và chính nhân viên được xem lương tương ứng.
+\end{rangbuoc}
+\section{Tài chính và hệ thống}
+Trong nhóm \textbf{Tài chính}, xem \textbf{Doanh thu}, \textbf{Lãi lỗ}, \textbf{Hiệu quả món}, \textbf{Thu chi}, \textbf{Ca két} và \textbf{Hóa đơn điện tử} theo quyền. Phiếu thu chi sai cần đảo phiếu thay vì sửa. Xem \textbf{Nhật ký} để đối chiếu người làm, thời điểm và nội dung thay đổi; dùng \textbf{Cài đặt} để xem và sửa các giá trị được phép.
+\begin{rangbuoc}
+Hóa đơn điện tử là \textbf{Mô phỏng}, không phải hóa đơn phát hành thật. Đơn phải đã trả; mã số thuế mô phỏng cần 10 hoặc 13 chữ số. Hóa đơn đã phát hành không sửa trực tiếp, cần lập điều chỉnh. Thuế suất theo \textbf{Cài đặt}, cần xác nhận với kế toán; không mặc định một tỷ lệ.
+\end{rangbuoc}
+\input{thao-tac-quan-ly.tex}
+
+\chapter{Nguyên tắc chung}
+\begin{rangbuoc}
+Tiền thể hiện bằng số nguyên VND. Chứng từ và dữ liệu đã phát sinh được bảo toàn: dùng hủy, đảo hoặc điều chỉnh đúng nghiệp vụ, không xóa vật lý hay sửa trực tiếp chứng từ đã khóa. Hủy đơn, hoàn tiền, đổi giá, sửa công, lệch két và điều chỉnh kho được ghi nhật ký người làm, thời điểm, giá trị trước và sau.
+\end{rangbuoc}
+Tiến trình thông thường của đơn: \textbf{Mới} $\rightarrow$ \textbf{Đã nhận} $\rightarrow$ \textbf{Đang pha} $\rightarrow$ \textbf{Sẵn sàng} $\rightarrow$ \textbf{Hoàn thành}; nhánh \textbf{Đã hủy} chỉ được thực hiện khi điều kiện hủy cho phép. Thanh toán thường bắt đầu \textbf{Chưa trả}, qua \textbf{Đang chờ} khi dùng cổng, đến \textbf{Đã thanh toán} hoặc \textbf{Thất bại}; hoàn đủ có thể thành \textbf{Đã hoàn tiền}. Hoàn một phần có thể vẫn là \textbf{Đã thanh toán}. Đây là sơ đồ khái quát, không có nghĩa mọi bước đều được chuyển tùy ý.
+\begin{rangbuoc}
+Hệ thống từ chối chuyển trạng thái không hợp lệ. Khi đã có thanh toán, đang chờ kết quả hoặc đã kết thúc, các thao tác sửa/hủy chịu thêm điều kiện; nếu không rõ hãy nhờ quản lý kiểm tra đơn và giao dịch trước.
+\end{rangbuoc}
+\input{so-do.tex}
+
+\input{tinh-huong.tex}
+
+\appendix
+\input{cai-dat.tex}
+\chapter{Bảng trạng thái}
+\begin{longtable}{p{3cm}p{5cm}p{6cm}}
+\toprule Nhóm & Nhãn trên màn hình & Ý nghĩa\\\midrule\endhead
+Đơn & Mới; Đã nhận; Đang pha; Sẵn sàng; Hoàn thành; Đã hủy & Tiến trình phục vụ hoặc đơn bị hủy.\\
+Thanh toán & Chưa trả; Đang chờ; Đã thanh toán; Thất bại; Đã hoàn tiền & Tình trạng tiền của đơn hoặc giao dịch; kiểm tra chi tiết khi hoàn một phần.\\
+Pha chế & Chờ pha; Đang pha; Sẵn sàng; Đã giao; Đã hủy & Tiến trình từng món tại quầy pha chế.\\
+Phiếu kho & Nháp; Chờ duyệt; Đã ghi sổ; Đã hủy & Đang lập, đã gửi/chờ duyệt, đã ghi vào sổ hoặc bị hủy.\\
+Kỳ lương & Nháp; Đã chốt; Đã trả & Đang tính, đã khóa hoặc đã trả lương.\\
+Ca két & Đang mở; Đã chốt; Đã duyệt & Đang thu chi, đã kiểm đếm/chốt, đã được duyệt.\\
+Bàn & Trống; Có khách; Đã đặt; Đang dọn & Tình hình bàn.\\
+Đặt bàn & Đã đặt; Đã vào bàn; Không đến; Đã hủy & Tình hình đặt chỗ.\\
+Món & Đang bán; Tạm hết; Ngừng bán & Trạng thái quản trị món; khả năng mua còn phụ thuộc giờ bán và nguyên liệu.\\
+Hóa đơn điện tử & Chờ phát hành; Đã phát hành; Lỗi; Đã điều chỉnh & Tiến trình hóa đơn mô phỏng.\\
+Yêu cầu tạm ứng & Chờ duyệt; Đã duyệt; Đã từ chối & Kết quả xử lý yêu cầu.\\
+Đổi ca & Chờ phản hồi; Chờ quản lý duyệt; Đã duyệt; Đã từ chối; Đã hủy & Tiến trình trao đổi và phê duyệt ca.\\
+\bottomrule
+\end{longtable}
+
+\chapter{Thông báo thường gặp và câu hỏi}
+\begin{longtable}{p{4.5cm}p{4.2cm}p{5.3cm}}
+\toprule Thông báo/tình huống & Nguyên nhân & Cách xử lý\\\midrule\endhead
+``Mã OTP không đúng hoặc đã hết hạn'' & Mã sai, hết hạn hoặc không còn hợp lệ. & Kiểm tra email, xin mã mới và nhập mã mới nhất.\\
+``Bạn đã yêu cầu mã quá số lần cho phép'' & Đã chạm giới hạn gửi mã. & Chờ rồi thử lại; nếu vẫn bị chặn, liên hệ quầy.\\
+``Chưa gửi được email, thử lại sau'' & Dịch vụ gửi email gặp lỗi. & Thử lại sau hoặc nhờ quầy hỗ trợ.\\
+``PIN đang bị khóa. Vui lòng thử lại sau'' & Nhập sai quá số lần cho phép. & Chờ hết thời gian khóa và nhờ quản lý duyệt.\\
+Món không bán ngoài khung giờ đã đặt & Đặt ngoài giờ bán riêng của món. & Chọn món khác hoặc quay lại đúng giờ.\\
+Đơn đã thanh toán hoặc kết thúc, không sửa món & Đơn đã khóa. & Liên hệ quầy; với đơn tại chỗ có thể cần đơn mới.\\
+Chưa cấu hình cổng thanh toán MoMo & Cổng chưa sẵn sàng. & Chọn cổng/hình thức khác và báo quản lý.\\
+Số tiền vượt hạn mức mỗi yêu cầu tạm ứng & Yêu cầu vượt giới hạn đang cài đặt. & Kiểm tra hạn mức với chủ quán và nhập lại.\\
+Điểm không đủ hoặc mã không áp dụng & Thiếu điểm, mã hết hạn/hết lượt hoặc sai điều kiện. & Xem lại số dư và điều kiện chương trình.\\
+\bottomrule
+\end{longtable}
+\section*{Câu hỏi thường gặp}
+\textbf{Tôi đã trả trên ví nhưng đơn vẫn chờ?} Đợi hệ thống xác nhận và kiểm tra lại; không trả lần nữa ngay. Nhờ quầy đối chiếu nếu trạng thái không đổi.
+
+\textbf{Tôi đặt không đăng nhập, có xem lại được không?} Giữ liên kết theo dõi đơn; khi đủ điều kiện có thể nhận đơn vào tài khoản. Không chia sẻ liên kết.
+
+\textbf{Vì sao điểm dự kiến chưa được cộng?} Điểm chỉ cộng khi đơn hoàn thành, đã thanh toán và gắn khách; số dự kiến có thể khác khi cấu hình thay đổi.
+
+\textbf{Có thể sửa phiếu kho đã ghi sổ?} Không; lập phiếu điều chỉnh có lý do và duyệt đúng quyền.
+
+\textbf{Có thể dùng ví thật để thử MoMo sandbox?} Không nên: môi trường sandbox cần phương tiện thử tương ứng. Nhờ người phụ trách hệ thống hỗ trợ; tài liệu kiểm thử là \nguon{docs/payments/momo-sandbox.md}.
+
+\chapter{Nguồn quy tắc}
+Các đường dẫn dưới đây tương đối với thư mục gốc dự án. Khi cấu hình đang chạy khác mặc định, xem giá trị thực tế thay vì áp dụng số mặc định trong tài liệu.
+\begin{longtable}{p{6.2cm}p{8cm}}
+\toprule Quy tắc cần kiểm chứng & Nguồn\\\midrule\endhead
+Tiền nguyên, quyền, nhật ký, không sửa trực tiếp, đi trễ & \nguon{.specify/memory/constitution.md}\\
+Tên menu và nhãn trạng thái & \nguon{cafe-fe/src/app/navigation.ts}; \nguon{cafe-fe/src/utils/labels.ts}\\
+OTP email, kích hoạt, giới hạn và quên mật khẩu & \nguon{specs/020-customer-email-registration/spec.md}; \nguon{specs/020-customer-email-registration/contract.md}; \nguon{cafe-be/src/main/java/com/artisan/cafe/service/impl/CustomerAuthServiceImpl.java}; \nguon{cafe-be/src/main/resources/application.yaml}\\
+Đơn, bàn, gọi thêm, PIN, giới hạn web, hủy tự động & \nguon{specs/003-orders/spec.md}; \nguon{specs/017-canvas-gaps/contracts/R1.md}; \nguon{cafe-be/src/main/java/com/artisan/cafe/service/impl/OrderFollowUp.java}; \nguon{database/migrations/V7__sales_rules.sql}\\
+Giờ hẹn, tên ly, theo dõi và điểm dự kiến & \nguon{specs/017-canvas-gaps/contracts/B6.md}; \nguon{database/migrations/V21__customer_canvas_data.sql}\\
+Giờ bán, công thức và màn gọi số & \nguon{specs/017-canvas-gaps/contracts/B1.md}; \nguon{database/migrations/V17__canvas_sales_windows.sql}\\
+Tùy chọn, mã, điểm, tồn toàn giỏ & \nguon{specs/017-canvas-gaps/contracts/B5.md}; \nguon{specs/017-canvas-gaps/contracts/R2.md}; \nguon{database/migrations/V20__cart_quote.sql}; \nguon{database/migrations/V22__review_order_and_stock_guards.sql}; \nguon{database/migrations/V23__cart_money_overflow.sql}\\
+Thanh toán, hoàn tiền, két và kiểm đếm mù & \nguon{specs/004-payments/spec.md}; \nguon{specs/013-fe-pos/spec.md}; \nguon{specs/015-momo-payments/spec.md}; \nguon{database/migrations/V6__hr_finance.sql}; \nguon{docs/payments/momo-sandbox.md}\\
+Điểm, hạng, thông báo & \nguon{specs/005-customers-loyalty/spec.md}; \nguon{database/migrations/V3__customers_promotions.sql}; \nguon{database/migrations/V7__sales_rules.sql}; \nguon{database/seed/seed.sql}\\
+Món, ảnh và giá vốn & \nguon{specs/006-menu-admin/spec.md}; \nguon{specs/018-cloudinary-media/spec.md}; \nguon{cafe-be/src/main/resources/application.yaml}\\
+Kho, công nợ, kiểm mù, định mức & \nguon{specs/007-inventory/spec.md}; \nguon{specs/014-fe-admin/spec.md}; \nguon{specs/017-canvas-gaps/contracts/b2.md}; \nguon{specs/017-canvas-gaps/contracts/R1.md}; \nguon{database/migrations/V5__inventory.sql}; \nguon{database/migrations/V19__printer_settings_and_stocktake_loss.sql}\\
+Ca, đổi ca, công và lương & \nguon{specs/008-hr/spec.md}; \nguon{specs/009-payroll/spec.md}; \nguon{specs/017-canvas-gaps/contracts/B3.md}; \nguon{specs/017-canvas-gaps/contracts/B4.md}; \nguon{database/migrations/V12__hr.sql}; \nguon{database/migrations/V14__payslip_confirm.sql}; \nguon{database/migrations/V18__payslip_delivery_and_advance_requests.sql}\\
+Báo cáo, hóa đơn mô phỏng & \nguon{specs/010-finance-reports/spec.md}; \nguon{specs/017-canvas-gaps/contracts/B1.md}; \nguon{specs/017-canvas-gaps/contracts/B6.md}\\
+Các mặc định cài đặt: giờ, điểm, két, tăng ca & \nguon{database/migrations/V1__foundation.sql}; \nguon{database/migrations/V18__payslip_delivery_and_advance_requests.sql}; \nguon{database/migrations/V19__printer_settings_and_stocktake_loss.sql}\\
+Mã lỗi và thông báo người dùng & \nguon{cafe-be/src/main/java/com/artisan/cafe/common/enums/ErrorCode.java}; \nguon{cafe-be/src/main/java/com/artisan/cafe/service/impl/CustomerAuthServiceImpl.java}; \nguon{cafe-be/src/main/java/com/artisan/cafe/service/impl/ApprovalServiceImpl.java}; \nguon{cafe-be/src/main/java/com/artisan/cafe/service/impl/AdvanceRequestServiceImpl.java}\\
+\bottomrule
+\end{longtable}
+\end{document}

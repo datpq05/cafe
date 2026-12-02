@@ -10,6 +10,7 @@ import com.artisan.cafe.exception.NotFoundException;
 import com.artisan.cafe.mapper.MenuMapper;
 import com.artisan.cafe.model.Product;
 import com.artisan.cafe.repository.CategoryRepository;
+import com.artisan.cafe.repository.OrderCatalogReader;
 import com.artisan.cafe.repository.ProductRepository;
 import com.artisan.cafe.repository.ProductVariantRepository;
 import com.artisan.cafe.service.MenuService;
@@ -32,6 +33,7 @@ public class MenuServiceImpl implements MenuService {
     private final CategoryRepository categories;
     private final ProductRepository products;
     private final ProductVariantRepository variants;
+    private final OrderCatalogReader catalog;
     private final MenuMapper mapper;
 
     @Override
@@ -45,14 +47,19 @@ public class MenuServiceImpl implements MenuService {
                 .replace("!", "!!").replace("%", "!%").replace("_", "!_");
         Page<Product> found = products.findForMenu(categoryId == null ? 0 : categoryId, "%" + escaped + "%",
                 PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE)));
-        return new PageResponse<>(found, mapper.toProducts(found.getContent()));
+        List<ProductResponse> result = mapper.toProducts(found.getContent());
+        var groups = catalog.optionGroups(result.stream().map(ProductResponse::getId).toList());
+        result.forEach(product -> product.setOptionGroups(groups.getOrDefault(product.getId(), List.of())));
+        return new PageResponse<>(found, result);
     }
 
     @Override
     public ProductResponse product(long id) {
-        return products.findById(id)
+        ProductResponse result = products.findById(id)
                 .filter(p -> p.getStatus() != ProductStatus.INACTIVE && p.getCategory().isActive())
                 .map(mapper::toProduct).orElseThrow(() -> new NotFoundException("Không tìm thấy món"));
+        result.setOptionGroups(catalog.optionGroups(List.of(id)).getOrDefault(id, List.of()));
+        return result;
     }
 
     @Override

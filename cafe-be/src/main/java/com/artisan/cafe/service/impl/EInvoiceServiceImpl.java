@@ -10,7 +10,10 @@ import com.artisan.cafe.dto.response.PageResponse;
 import com.artisan.cafe.exception.AppException;
 import com.artisan.cafe.exception.NotFoundException;
 import com.artisan.cafe.model.EInvoice;
+import com.artisan.cafe.model.Order;
 import com.artisan.cafe.repository.EInvoiceRepository;
+import com.artisan.cafe.repository.OrderRepository;
+import com.artisan.cafe.repository.CustomerRepository;
 import com.artisan.cafe.service.EInvoiceService;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -30,6 +33,8 @@ public class EInvoiceServiceImpl implements EInvoiceService {
 
     private final EInvoiceRepository repo;
     private final JdbcClient jdbc;
+    private final OrderRepository orders;
+    private final CustomerRepository customers;
 
     @Override
     @Transactional(readOnly = true)
@@ -61,10 +66,27 @@ public class EInvoiceServiceImpl implements EInvoiceService {
         entity.setOrderId(orderId);
         entity.setStatus(EInvoiceStatus.PENDING);
         entity.setAmount(amount);
+        orders.findById(orderId).map(Order::getCustomerId)
+                .flatMap(customers::findById).ifPresent(customer -> {
+                    entity.setBuyerName(customer.getCompanyName());
+                    entity.setBuyerTaxCode(customer.getTaxCode());
+                    entity.setBuyerEmail(customer.getInvoiceEmail() == null
+                            ? customer.getEmail() : customer.getInvoiceEmail());
+                    entity.setBuyerAddress(customer.getAddress());
+                });
         if (request != null) {
-            entity.setBuyerName(blankToNull(request.getBuyerName()));
-            entity.setBuyerTaxCode(blankToNull(request.getBuyerTaxCode()));
-            entity.setBuyerEmail(blankToNull(request.getBuyerEmail()));
+            if (request.getBuyerName() != null) {
+                entity.setBuyerName(blankToNull(request.getBuyerName()));
+            }
+            if (request.getBuyerTaxCode() != null) {
+                entity.setBuyerTaxCode(blankToNull(request.getBuyerTaxCode()));
+            }
+            if (request.getBuyerEmail() != null) {
+                entity.setBuyerEmail(blankToNull(request.getBuyerEmail()));
+            }
+            if (request.getBuyerAddress() != null) {
+                entity.setBuyerAddress(blankToNull(request.getBuyerAddress()));
+            }
         }
         return toResponse(repo.saveAndFlush(entity));
     }
@@ -117,6 +139,7 @@ public class EInvoiceServiceImpl implements EInvoiceService {
                 ? blankToNull(request.getBuyerTaxCode()) : original.getBuyerTaxCode());
         replacement.setBuyerEmail(request != null && request.getBuyerEmail() != null
                 ? blankToNull(request.getBuyerEmail()) : original.getBuyerEmail());
+        replacement.setBuyerAddress(original.getBuyerAddress());
         return toResponse(repo.saveAndFlush(replacement));
     }
 
@@ -166,6 +189,7 @@ public class EInvoiceServiceImpl implements EInvoiceService {
         r.setBuyerName(e.getBuyerName());
         r.setBuyerTaxCode(e.getBuyerTaxCode());
         r.setBuyerEmail(e.getBuyerEmail());
+        r.setBuyerAddress(e.getBuyerAddress());
         r.setAmount(e.getAmount());
         r.setErrorMessage(e.getErrorMessage());
         r.setIssuedAt(e.getIssuedAt());

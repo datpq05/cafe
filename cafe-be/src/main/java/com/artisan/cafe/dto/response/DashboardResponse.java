@@ -1,5 +1,9 @@
 package com.artisan.cafe.dto.response;
 
+import com.artisan.cafe.common.enums.DashboardPeriod;
+import com.artisan.cafe.common.enums.PaymentMethod;
+import com.artisan.cafe.common.enums.PaymentProvider;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.Data;
@@ -13,6 +17,16 @@ public class DashboardResponse {
     private long dineInOrders;
     private long takeawayOrders;
     private long averageOrderValue;
+    private DashboardPeriod period;
+    private LocalDate from;
+    private LocalDate to;
+    private LocalDate previousFrom;
+    private LocalDate previousTo;
+    private long previousRevenue;
+    private BigDecimal revenueChangePercent;
+    private long cancelledOrders;
+    private long cancelledOrderValue;
+    private List<PaymentRevenuePoint> paymentRevenue;
     private List<HourlyOrderPoint> hourlyOrders;
     private List<TopProductPoint> topProducts;
     private PendingTasksSummary pendingTasks;
@@ -21,6 +35,13 @@ public class DashboardResponse {
     public static class HourlyOrderPoint {
         private int hour;
         private long orders;
+    }
+
+    @Data
+    public static class PaymentRevenuePoint {
+        private PaymentMethod method;
+        private PaymentProvider provider;
+        private long revenue;
     }
 
     @Data

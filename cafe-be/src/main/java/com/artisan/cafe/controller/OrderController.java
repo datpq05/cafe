@@ -18,6 +18,8 @@ import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.OrderService;
 import com.artisan.cafe.service.OrderSplitService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +34,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -46,6 +47,7 @@ public class OrderController {
 
     /** Bắt buộc header Idempotency-Key. */
     @PostMapping
+    @Operation(summary = "Tạo đơn POS; có thể áp mã ưu đãi và đổi điểm ngay khi tạo")
     public ResponseEntity<?> create(IdempotencyRequest key, @Valid @RequestBody CreateOrderRequest request)
             throws Throwable {
         return idempotency.execute(key, service::requireCreate,
@@ -53,6 +55,7 @@ public class OrderController {
     }
 
     @GetMapping
+    @Operation(summary = "Danh sách đơn POS; cần ORDER_CREATE")
     public PageResponse<OrderSummaryResponse> list(@RequestParam(required = false) OrderStatus status,
                                                    @RequestParam(required = false) OrderChannel channel,
                                                    @RequestParam(required = false)
@@ -64,14 +67,18 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Chi tiết đơn POS; cần ORDER_CREATE")
     public OrderResponse get(@PathVariable long id) {
         return service.get(id);
     }
 
     @PostMapping("/{id}/items")
-    @ResponseStatus(HttpStatus.CREATED)
-    public OrderResponse addItems(@PathVariable long id, @Valid @RequestBody AddOrderItemsRequest request) {
-        return service.addItems(id, request);
+    @Operation(summary = "Gọi thêm món POS; cần ORDER_CREATE và Idempotency-Key")
+    @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = true, description = "UUID duy nhất cho lần gọi thêm")
+    public ResponseEntity<?> addItems(IdempotencyRequest key, @PathVariable long id,
+                                      @Valid @RequestBody AddOrderItemsRequest request) throws Throwable {
+        return idempotency.execute(key, service::requireCreate,
+                () -> ResponseEntity.status(HttpStatus.CREATED).body(service.addItems(id, request)));
     }
 
     @PatchMapping("/{id}/items/{itemId}")

@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RecipeTests extends OrderTestBase {
 
     private String managerToken;
+    private long mgrId;
     private long supplierId;
     private long coffeeId;
     private long milkId;
@@ -31,7 +32,7 @@ class RecipeTests extends OrderTestBase {
     @BeforeAll
     void init() throws Exception {
         seedCatalog();
-        long mgrId = fixtures.employee(Fixtures.unique("RCP"), "quanly_congthuc", PASSWORD, null, "MANAGER");
+        mgrId = fixtures.employee(Fixtures.unique("RCP"), "quanly_congthuc", PASSWORD, null, "MANAGER");
         managerToken = fixtures.token("quanly_congthuc", PASSWORD);
         supplierId = fixtures.supplier(Fixtures.unique("NCC"));
 
@@ -91,6 +92,34 @@ class RecipeTests extends OrderTestBase {
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.dineInCost").value(12_500));
         assertThat(count("SELECT count(*) FROM recipe_items WHERE variant_id = ?", varId)).isEqualTo(2);
+    }
+
+    @Test
+    void giaVonDungGiaNhapGanNhatVaLamTronNuaDongLen() throws Exception {
+        long category = fixtures.category(Fixtures.unique("Cost"));
+        long product = fixtures.product(category, Fixtures.unique("COST"), "Giá vốn thử");
+        long variant = fixtures.variant(product, "M", 16);
+        long ingredient = fixtures.ingredient(Fixtures.unique("COST"), "Giá vốn lẻ", "RAW", "g");
+        long purchaseUnit = owner.sql("""
+                INSERT INTO purchase_units (ingredient_id, name, factor)
+                VALUES (?, 'gói', 10) RETURNING id""").param(ingredient).query(Long.class).single();
+        fixtures.receiveStock(mgrId, supplierId, ingredient, null, new BigDecimal("100"), 10);
+        fixtures.receiveStock(mgrId, supplierId, ingredient, purchaseUnit, BigDecimal.ONE, 25);
+        fixtures.recipe(variant, ingredient, new BigDecimal("1"), "ALL");
+        fixtures.recipe(variant, ingredient, new BigDecimal("0.6"), "TAKEAWAY");
+
+        mvc.perform(get("/api/admin/variants/{id}/recipe", variant).header("Authorization", managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].lineCost").value(3))
+                .andExpect(jsonPath("$.items[1].lineCost").value(2))
+                .andExpect(jsonPath("$.dineInCost").value(3))
+                .andExpect(jsonPath("$.takeawayCost").value(5))
+                .andExpect(jsonPath("$.dineInCostPercent").value(18.8))
+                .andExpect(jsonPath("$.takeawayCostPercent").value(31.3))
+                .andExpect(jsonPath("$.dineInGrossProfit").value(13))
+                .andExpect(jsonPath("$.takeawayGrossProfit").value(11));
+        mvc.perform(get("/api/admin/variants/{id}/recipe", variant).header("Authorization", cashier))
+                .andExpect(status().isForbidden());
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.artisan.cafe.dto.request.ScheduleCellsRequest;
 import com.artisan.cafe.dto.request.ShiftTemplateRequest;
 import com.artisan.cafe.dto.response.CopyWeekResponse;
 import com.artisan.cafe.dto.response.LeaveRequestResponse;
+import com.artisan.cafe.dto.response.MySwapRequestResponse;
 import com.artisan.cafe.dto.response.PublishWeekResponse;
 import com.artisan.cafe.dto.response.ScheduleWeekResponse;
 import com.artisan.cafe.dto.response.ShiftAssignmentResponse;
@@ -107,6 +108,14 @@ public class ShiftController {
     @Operation(summary = "Nhân viên xin đổi ca")
     public SwapRequestResponse createSwap(@Valid @RequestBody CreateSwapRequest request) {
         return service.createSwap(CurrentUser.staffId(), request);
+    }
+
+    @GetMapping("/api/me/swaps")
+    @Operation(summary = "Yêu cầu đổi ca do mình gửi hoặc gửi tới mình",
+            description = "Chỉ nhân viên đăng nhập; kèm ca, người liên quan và cờ accept/decline/cancel. "
+                    + "Sắp xếp theo createdAt giảm dần, rồi id giảm dần.")
+    public List<MySwapRequestResponse> mySwaps() {
+        return service.mySwaps(CurrentUser.staffId());
     }
 
     @PostMapping("/api/me/swaps/{id}/accept")

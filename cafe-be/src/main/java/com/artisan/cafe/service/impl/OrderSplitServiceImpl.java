@@ -234,7 +234,8 @@ public class OrderSplitServiceImpl implements OrderSplitService {
     public OrderResponse cancelOrder(long orderId, CancelRequest request) {
         Order order = lock(orderId);
         if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
-            throw new AppException(ErrorCode.ORDER_INVALID_TRANSITION, order.getStatus() + " -> CANCELLED");
+            throw new AppException(ErrorCode.ORDER_INVALID_TRANSITION, order.getStatus() == OrderStatus.COMPLETED
+                    ? "Không hủy được đơn đã hoàn thành" : "Đơn đã bị hủy trước đó");
         }
         if (items.existsByOrderIdAndDeductedAtIsNotNull(orderId)) {
             order.setCancelApprovedBy(approvals.consume(request.getApprovalToken(), CANCEL_PERMISSION,

@@ -4,6 +4,8 @@ import com.artisan.cafe.dto.request.ApplyPromotionRequest;
 import com.artisan.cafe.dto.request.ApplyVoucherRequest;
 import com.artisan.cafe.dto.request.AttachCustomerRequest;
 import com.artisan.cafe.dto.request.PosCustomerCreateRequest;
+import com.artisan.cafe.dto.request.PosCustomerEmailRequest;
+import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.dto.request.RedeemPointsRequest;
 import com.artisan.cafe.dto.response.AvailablePromotionResponse;
 import com.artisan.cafe.dto.response.CustomerProfileResponse;
@@ -47,8 +49,22 @@ public class OrderDiscountController {
         return service.createPosCustomer(request);
     }
 
+    @PutMapping("/api/pos/customers/{id}/email")
+    @Operation(summary = "Thêm hoặc sửa email kích hoạt khách tại POS", description = "Cần ORDER_CREATE")
+    public CustomerProfileResponse updatePosCustomerEmail(@PathVariable long id, @Valid @RequestBody PosCustomerEmailRequest request) {
+        return service.updatePosCustomerEmail(id, request.getEmail());
+    }
+
+    @PostMapping("/api/pos/customers/{id}/activation/resend")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Gửi lại mã kích hoạt khách tại POS", description = "Cần ORDER_CREATE")
+    public CodeSentResponse resendPosActivation(@PathVariable long id) {
+        return service.resendPosActivation(id);
+    }
+
     @PutMapping("/api/pos/orders/{id}/customer")
-    @Operation(summary = "Gắn hoặc gỡ khách hàng khỏi đơn và tính ưu đãi hạng")
+    @Operation(summary = "Gắn hoặc gỡ khách hàng khỏi đơn và tính ưu đãi hạng",
+            description = "Cần ORDER_CREATE. Khi chủ đơn thay đổi, guestToken cũ hết hiệu lực.")
     public OrderResponse attachCustomer(@PathVariable long id, @RequestBody(required = false) AttachCustomerRequest request) {
         return service.attachCustomer(id, request == null ? null : request.getCustomerId());
     }
@@ -100,7 +116,8 @@ public class OrderDiscountController {
     }
 
     @PostMapping("/api/public/orders/{guestToken}/points")
-    @Operation(summary = "Khách đổi điểm giảm tiền trên đơn web/QR")
+    @Operation(summary = "Khách đổi điểm giảm tiền trên đơn web/QR",
+            description = "Cần JWT khách hàng trùng với chủ đơn tại thời điểm ghi; điểm phải là số nguyên JSON.")
     public PublicOrderResponse redeemPublicPoints(@PathVariable UUID guestToken,
                                                   @Valid @RequestBody RedeemPointsRequest request) {
         return service.redeemPublicPoints(guestToken, request);

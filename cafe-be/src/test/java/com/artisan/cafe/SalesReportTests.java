@@ -2,6 +2,8 @@ package com.artisan.cafe;
 
 import com.artisan.cafe.support.ReportFixtures;
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -16,6 +18,86 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class SalesReportTests extends IntegrationTestBase {
+
+    @Test
+    void dashboardSoKyCungDoDaiVaTinhTienTheoKenh() throws Exception {
+        String chu = token("chu");
+        String manager = token("quanly");
+        LocalDate today = LocalDate.parse(ownerValue("SELECT business_date()::text"));
+        JsonNode before = dashboard(chu, "WEEK");
+        JsonNode todayBefore = dashboard(chu, "TODAY");
+
+        long employee = Long.parseLong(ownerValue("SELECT id FROM employees WHERE code = 'T1'"));
+        long variant = Long.parseLong(ownerValue("""
+                SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id
+                WHERE p.sku = 'A1' AND v.name = 'M'"""));
+        long table = Long.parseLong(ownerValue("""
+                WITH area AS (INSERT INTO areas (name) VALUES ('Dashboard test') RETURNING id)
+                INSERT INTO cafe_tables (area_id, code, seats) SELECT id, 'DASH-T1', 4 FROM area RETURNING id"""));
+        ReportFixtures fx = new ReportFixtures(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
+        long current = fx.createOrder("DINE_IN", table, null, employee, today.minusDays(6));
+        fx.addOrderItem(current, variant, 1);
+        long card = fx.addPayment(current, "CARD", 55_000L, null, employee);
+        fx.addRefund(card, "BANK_QR", 945L, null, employee, "Hoàn tiền dashboard");
+        long previous = fx.createOrder("TAKEAWAY", null, null, employee, today.minusDays(13));
+        fx.addOrderItem(previous, variant, 1);
+        fx.addPayment(previous, "BANK_QR", 55_000L, null, employee);
+
+        long cancelled = fx.createOrder("TAKEAWAY", null, null, employee, today.minusDays(8));
+        fx.addOrderItem(cancelled, variant, 2);
+        owner("UPDATE orders SET status = 'CANCELLED', cancel_reason = 'Đơn dashboard' WHERE id = " + cancelled);
+
+        JsonNode week = dashboard(chu, "WEEK");
+        assertThat(week.get("from").asString()).isEqualTo(today.minusDays(6).toString());
+        assertThat(week.get("to").asString()).isEqualTo(today.toString());
+        assertThat(week.get("previousFrom").asString()).isEqualTo(today.minusDays(13).toString());
+        assertThat(week.get("previousTo").asString()).isEqualTo(today.minusDays(7).toString());
+        long revenue = before.get("revenue").asLong() + 54_055;
+        long previousRevenue = before.get("previousRevenue").asLong() + 55_000;
+        assertThat(week.get("revenue").asLong()).isEqualTo(revenue);
+        assertThat(week.get("previousRevenue").asLong()).isEqualTo(previousRevenue);
+        assertThat(week.get("revenueChangePercent").decimalValue()).isEqualByComparingTo(
+                BigDecimal.valueOf(revenue - previousRevenue).movePointRight(2)
+                        .divide(BigDecimal.valueOf(previousRevenue), 1, RoundingMode.HALF_UP));
+        assertThat(week.get("orderCount").asLong()).isEqualTo(before.get("orderCount").asLong() + 1);
+        assertThat(week.get("dineInOrders").asLong()).isEqualTo(before.get("dineInOrders").asLong() + 1);
+        assertThat(week.get("takeawayOrders").asLong()).isEqualTo(before.get("takeawayOrders").asLong());
+        assertThat(week.get("cancelledOrders").asLong()).isEqualTo(before.get("cancelledOrders").asLong() + 1);
+        assertThat(week.get("cancelledOrderValue").asLong()).isEqualTo(before.get("cancelledOrderValue").asLong() + 110_000);
+        assertThat(paymentRevenue(week, "CARD")).isEqualTo(paymentRevenue(before, "CARD") + 54_055);
+        assertThat(paymentRevenue(week, "BANK_QR")).isEqualTo(paymentRevenue(before, "BANK_QR"));
+        assertThat(week.get("hourlyOrders").size()).isEqualTo(24);
+        JsonNode defaultPeriod = dashboard(manager, null);
+        assertThat(defaultPeriod.get("period").asString()).isEqualTo("TODAY");
+        assertThat(defaultPeriod.get("revenue").asLong()).isEqualTo(todayBefore.get("revenue").asLong());
+        if (todayBefore.get("previousRevenue").asLong() == 0) {
+            assertThat(defaultPeriod.get("revenueChangePercent").isNull()).isTrue();
+        }
+        assertThat(dashboard(chu, "MONTH").get("from").asString()).isEqualTo(today.minusDays(29).toString());
+        mvc.perform(get("/api/admin/dashboard").param("period", "WEEK").header("Authorization", manager))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/dashboard").param("period", "YEAR").header("Authorization", chu))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    private JsonNode dashboard(String token, String period) throws Exception {
+        var request = get("/api/admin/dashboard").header("Authorization", token);
+        if (period != null) {
+            request.param("period", period);
+        }
+        return json.readTree(mvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+    }
+
+    private static long paymentRevenue(JsonNode dashboard, String method) {
+        long total = 0;
+        for (JsonNode row : dashboard.get("paymentRevenue")) {
+            if (row.get("method").asString().equals(method)) {
+                total += row.get("revenue").asLong();
+            }
+        }
+        return total;
+    }
 
     @Test
     void tongQuanDoanhThuTheoSauNhomHoanTienNgayTrongXuatExcelVaPhanNhomMon() throws Exception {

@@ -20,9 +20,13 @@ public class KitchenQueueReader {
     public List<QueueRow> find(String station) {
         return jdbc.sql("""
                 SELECT i.order_id, q.id, q.code, q.channel, q.table_code, q.queue_number, q.product_name, q.variant_name,
-                       q.quantity, q.station, q.kitchen_status, q.note, q.created_at, q.overdue, q.options
+                       q.quantity, q.station, q.kitchen_status, q.note, q.created_at, q.overdue, q.options,
+                       o.cup_name, o.pickup_at
                 FROM v_kitchen_queue q JOIN order_items i ON i.id = q.id
-                WHERE (CAST(:station AS text) IS NULL OR q.station = CAST(:station AS text))
+                JOIN orders o ON o.id = i.order_id
+                WHERE o.status IN ('CONFIRMED', 'PREPARING')
+                  AND q.kitchen_status IN ('QUEUED', 'PREPARING')
+                  AND (CAST(:station AS text) IS NULL OR q.station = CAST(:station AS text))
                 """)
                 .param("station", station)
                 .query((r, n) -> new QueueRow(r.getLong("order_id"), r.getLong("id"), r.getString("code"),
@@ -31,7 +35,7 @@ public class KitchenQueueReader {
                         r.getString("variant_name"), r.getInt("quantity"), r.getString("station"),
                         KitchenStatus.valueOf(r.getString("kitchen_status")), r.getString("note"),
                         r.getObject("created_at", OffsetDateTime.class), r.getBoolean("overdue"),
-                        r.getString("options")))
+                        r.getString("options"), r.getString("cup_name"), r.getObject("pickup_at", OffsetDateTime.class)))
                 .list();
     }
 
@@ -54,5 +58,7 @@ public class KitchenQueueReader {
         private final OffsetDateTime createdAt;
         private final boolean overdue;
         private final String options;
+        private final String cupName;
+        private final OffsetDateTime pickupAt;
     }
 }

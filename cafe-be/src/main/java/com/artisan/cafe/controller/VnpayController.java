@@ -1,17 +1,20 @@
 package com.artisan.cafe.controller;
 
 import com.artisan.cafe.common.enums.GatewayEventKind;
+import com.artisan.cafe.common.enums.PaymentProvider;
 import com.artisan.cafe.configuration.AppProperties;
 import com.artisan.cafe.configuration.IdempotencyRequest;
 import com.artisan.cafe.dto.request.CreateVnpayRequest;
 import com.artisan.cafe.dto.response.VnpayIpnResponse;
 import com.artisan.cafe.service.GatewayResultService;
+import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.PaymentGateway;
 import com.artisan.cafe.service.PaymentGateway.GatewayNotification;
 import com.artisan.cafe.service.PaymentGateway.GatewayQueryResult;
 import com.artisan.cafe.service.PaymentGateway.QueryCommand;
-import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.PaymentService;
+import com.artisan.cafe.service.PublicOrderService;
+import com.artisan.cafe.service.impl.PaymentGatewayRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -37,7 +40,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class VnpayController {
 
     private final PaymentService payments;
-    private final PaymentGateway gateway;
+    private final PublicOrderService publicOrders;
+    private final PaymentGatewayRegistry registry;
     private final GatewayResultService gatewayResults;
     private final IdempotencyService idempotency;
     private final AppProperties props;
@@ -56,7 +60,7 @@ public class VnpayController {
     @PostMapping("/api/public/orders/{guestToken}/vnpay")
     public ResponseEntity<?> createPublic(IdempotencyRequest key, @PathVariable UUID guestToken,
                                           HttpServletRequest http) throws Throwable {
-        return idempotency.execute(key, () -> { },
+        return idempotency.execute(key, () -> publicOrders.requireGuestToken(guestToken),
                 () -> ResponseEntity.status(HttpStatus.CREATED)
                         .body(payments.createPublicVnpay(guestToken, http.getRemoteAddr())));
     }
@@ -74,15 +78,17 @@ public class VnpayController {
     /** Trang trả về không tin tham số URL một chiều; luôn tra cứu lại ngoài transaction trước khi ghi nhận. */
     @GetMapping("/api/public/vnpay/return")
     public ResponseEntity<Void> vnpayReturn(@RequestParam Map<String, String> params, HttpServletRequest http) {
+        PaymentGateway gateway = registry.get(PaymentProvider.VNPAY);
         GatewayNotification callback = gateway.parseCallback(params);
         if (!callback.isSignatureValid()) {
-            gatewayResults.recordRejectedEvent(GatewayEventKind.RETURN, callback.getTxnRef(), null,
-                    false, callback.getResponseCode(), callback.getRawPayload());
+            gatewayResults.recordRejectedEvent(PaymentProvider.VNPAY, GatewayEventKind.RETURN,
+                    callback.getTxnRef(), null, false, callback.getResponseCode(), callback.getRawPayload());
             return redirectResult(null, callback.getTxnRef(), "INVALID_SIGNATURE");
         }
         var metaOpt = gatewayResults.findTxnMetadata(callback.getTxnRef());
-        if (metaOpt.isEmpty()) {
-            gatewayResults.recordRejectedEvent(GatewayEventKind.RETURN, callback.getTxnRef(), null,
+        if (metaOpt.isEmpty() || metaOpt.get().getProvider() != PaymentProvider.VNPAY) {
+            gatewayResults.recordRejectedEvent(PaymentProvider.VNPAY, GatewayEventKind.RETURN,
+                    callback.getTxnRef(), metaOpt.map(GatewayResultService.TxnMetadata::getPaymentId).orElse(null),
                     true, callback.getResponseCode(), callback.getRawPayload());
             return redirectResult(null, callback.getTxnRef(), "NOT_FOUND");
         }
@@ -95,12 +101,14 @@ public class VnpayController {
                 "Tra cuu don " + meta.getOrderCode()));
 
         Map<String, String> rawCopy = new LinkedHashMap<>(params);
-        String outcome = gatewayResults.applyQueryResult(GatewayEventKind.RETURN, meta.getTxnRef(), queried, rawCopy);
+        String outcome = gatewayResults.applyQueryResult(
+                PaymentProvider.VNPAY, GatewayEventKind.RETURN, meta.getTxnRef(), queried, rawCopy);
         return redirectResult(meta.getOrderCode(), meta.getTxnRef(), outcome);
     }
 
     private ResponseEntity<Void> redirectResult(String orderCode, String txnRef, String status) {
         UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(props.getVnpay().getFeReturnUrl())
+                .queryParam("provider", PaymentProvider.VNPAY.name())
                 .queryParam("status", status);
         if (orderCode != null && !orderCode.isBlank()) {
             builder.queryParam("orderCode", orderCode);

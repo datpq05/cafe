@@ -1,5 +1,6 @@
 package com.artisan.cafe.controller;
 
+import com.artisan.cafe.common.enums.DashboardPeriod;
 import com.artisan.cafe.common.enums.SalesGroupBy;
 import com.artisan.cafe.dto.response.AdminOrderSummaryResponse;
 import com.artisan.cafe.dto.response.CustomerReportResponse;
@@ -9,6 +10,8 @@ import com.artisan.cafe.dto.response.ProductReportResponse;
 import com.artisan.cafe.dto.response.SalesReportResponse;
 import com.artisan.cafe.service.FinanceService;
 import com.artisan.cafe.service.ReportService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import lombok.RequiredArgsConstructor;
@@ -34,8 +37,11 @@ public class ReportController {
     private final FinanceService financeService;
 
     @GetMapping("/dashboard")
-    public DashboardResponse dashboard() {
-        return service.dashboard();
+    @Operation(summary = "Tổng quan bán hàng và so sánh với kỳ liền trước")
+    public DashboardResponse dashboard(
+            @Parameter(description = "1, 7 hoặc 30 ngày đến hôm nay; WEEK và MONTH yêu cầu REPORT_VIEW")
+            @RequestParam(defaultValue = "TODAY") DashboardPeriod period) {
+        return service.dashboard(period);
     }
 
     @GetMapping("/orders")

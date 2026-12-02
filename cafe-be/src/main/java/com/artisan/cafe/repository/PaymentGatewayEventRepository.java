@@ -1,5 +1,6 @@
 package com.artisan.cafe.repository;
 
+import com.artisan.cafe.common.enums.GatewayEventOutcome;
 import com.artisan.cafe.model.PaymentGatewayEvent;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -8,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface PaymentGatewayEventRepository extends JpaRepository<PaymentGatewayEvent, Long> {
+
+    boolean existsByPaymentIdAndOutcome(long paymentId, GatewayEventOutcome outcome);
 
     @Query(value = """
             SELECT EXISTS (

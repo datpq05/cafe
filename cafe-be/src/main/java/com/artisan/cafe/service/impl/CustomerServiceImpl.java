@@ -19,11 +19,13 @@ import com.artisan.cafe.model.Order;
 import com.artisan.cafe.model.OrderItem;
 import com.artisan.cafe.model.OrderItemOption;
 import com.artisan.cafe.repository.CustomerRepository;
+import com.artisan.cafe.repository.CustomerNotificationReader;
 import com.artisan.cafe.repository.OrderItemRepository;
 import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.OtpAttempts;
 import com.artisan.cafe.service.CustomerService;
 import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -49,12 +51,14 @@ public class CustomerServiceImpl implements CustomerService {
     private final PasswordEncoder encoder;
     private final JdbcClient jdbc;
     private final EntityManager em;
+    private final CustomerNotificationReader notificationReader;
 
     @Override
     public CustomerProfileResponse me(long customerId) {
         Customer c = customers.findById(customerId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
         CustomerProfileResponse profile = customerMapper.toProfile(c);
+        profile.setUnreadNotificationCount(notificationReader.unreadCount(customerId));
         otpAttempts.enrichProfileTier(profile);
         return profile;
     }
@@ -72,8 +76,12 @@ public class CustomerServiceImpl implements CustomerService {
         c.setAddress(blankToNull(request.getAddress()));
         c.setTaxCode(blankToNull(request.getTaxCode()));
         c.setCompanyName(blankToNull(request.getCompanyName()));
+        if (request.getInvoiceEmail() != null) {
+            c.setInvoiceEmail(blankToNull(request.getInvoiceEmail()));
+        }
         customers.saveAndFlush(c);
         CustomerProfileResponse profile = customerMapper.toProfile(c);
+        profile.setUnreadNotificationCount(notificationReader.unreadCount(customerId));
         otpAttempts.enrichProfileTier(profile);
         return profile;
     }
@@ -90,20 +98,43 @@ public class CustomerServiceImpl implements CustomerService {
             }
         }
         c.setPasswordHash(encoder.encode(request.getNewPassword()));
+        c.setPasswordChangedAt(OffsetDateTime.now());
         customers.saveAndFlush(c);
     }
 
     @Override
     public List<OrderResponse> myOrders(long customerId) {
-        return orders.findByCustomerIdOrderByCreatedAtDescIdDesc(customerId).stream()
+        Customer c = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        return orders.findAllForCustomer(customerId, blankToNull(c.getPhone())).stream()
                 .map(this::toOrderResponse).toList();
     }
 
     @Override
     public OrderResponse myOrder(long customerId, long orderId) {
-        Order o = orders.findWithTableByIdAndCustomerId(orderId, customerId)
+        Customer c = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        Order o = orders.findWithTableByIdForCustomer(orderId, customerId, blankToNull(c.getPhone()))
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
         return toOrderResponse(o);
+    }
+
+    @Override
+    @Transactional
+    public void claimPendingOrdersByPhone(long customerId, String phone) {
+        String normalized = blankToNull(phone);
+        if (normalized == null) {
+            return;
+        }
+        Customer c = customers.findById(customerId).orElse(null);
+        if (c == null) {
+            return;
+        }
+        for (Order order : orders.lockClaimableGuestOrdersByPhone(normalized)) {
+            order.setCustomerId(customerId);
+            orders.saveAndFlush(order);
+            applyTierDiscountIfEligible(order.getId(), c.getTotalSpent());
+        }
     }
 
     @Override
@@ -129,7 +160,9 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public OrderResponse reorder(long customerId, long orderId) {
-        Order sourceOrder = orders.findWithTableByIdAndCustomerId(orderId, customerId)
+        Customer sourceCustomer = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        Order sourceOrder = orders.findWithTableByIdForCustomer(orderId, customerId, blankToNull(sourceCustomer.getPhone()))
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
         List<OrderItem> sourceItems = items.findByOrder(sourceOrder.getId()).stream()
                 .filter(i -> !"CANCELLED".equals(i.getKitchenStatus().name()))
@@ -146,7 +179,7 @@ public class CustomerServiceImpl implements CustomerService {
             req.setOptionValueIds(src.getOptions().stream().map(OrderItemOption::getOptionValueId).toList());
             requests.add(req);
         }
-        List<OrderItem> newLines = assembler.build(requests);
+        List<OrderItem> newLines = assembler.build(requests, OrderChannel.TAKEAWAY);
 
         Order newOrder = new Order();
         newOrder.setChannel(OrderChannel.TAKEAWAY);
@@ -184,6 +217,7 @@ public class CustomerServiceImpl implements CustomerService {
 
     private OrderResponse toOrderResponse(Order order) {
         OrderResponse res = orderMapper.toResponse(order);
+        res.setGuestToken(order.getGuestToken());
         res.setItems(orderMapper.toItems(items.findByOrder(order.getId())));
         return res;
     }

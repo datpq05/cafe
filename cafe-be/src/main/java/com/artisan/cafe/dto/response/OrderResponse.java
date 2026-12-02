@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,8 +15,11 @@ public class OrderResponse extends OrderSummaryResponse {
     private LocalDate businessDate;
     private Long parentOrderId;
     private String guestPhone;
-    private OffsetDateTime pickupAt;
+    /** Capability theo dõi chỉ được bổ sung ở service khách sau khi kiểm tra sở hữu. */
+    private UUID guestToken;
     private String note;
+    /** Số tiền VND đã giảm khi đổi điểm. */
+    private long pointsDiscount;
     private String cancelReason;
     private OffsetDateTime completedAt;
     private List<OrderItemResponse> items = new ArrayList<>();

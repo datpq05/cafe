@@ -405,6 +405,14 @@ public class ProductAdminServiceImpl implements ProductAdminService {
         if ((request.getAvailableFrom() == null) != (request.getAvailableTo() == null)) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Khung giờ bán phải có cả giờ bắt đầu và kết thúc");
         }
+        if (request.getAvailableFrom() != null) {
+            if (request.getAvailableFrom().isAfter(request.getAvailableTo())) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Giờ kết thúc phải từ giờ bắt đầu trở đi trong cùng ngày");
+            }
+            if (request.getAvailableFrom().getNano() % 1_000 != 0 || request.getAvailableTo().getNano() % 1_000 != 0) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Khung giờ bán chỉ nhận tối đa 6 chữ số phần lẻ của giây");
+            }
+        }
     }
 
     private static void validateOptionGroup(OptionGroupRequest request) {
