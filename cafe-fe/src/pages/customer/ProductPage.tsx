@@ -19,10 +19,19 @@ export function ProductPage() {
   return <Detail id={id} onClose={close} />;
 }
 function Detail({ id, onClose }: { id: number; onClose: () => void }) {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const query = useProduct(id);
   const add = useCart(state => state.add);
   if (query.data && !query.isError) {
-    return <ProductDetailModal product={query.data} onClose={onClose} onAdd={line => { add(line); onClose(); }} />;
+    return (
+      <ProductDetailModal
+        product={query.data}
+        onClose={onClose}
+        onAdd={line => { add(line); onClose(); }}
+        onRequireLogin={() => void navigate(`/login?redirect=${encodeURIComponent(pathname + search)}`)}
+      />
+    );
   }
   const missing = isNotFound(query.error);
   return <Modal open title="Chi tiết món" onClose={onClose}>
