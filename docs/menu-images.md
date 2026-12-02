@@ -44,3 +44,9 @@ Nước ép ← NE01, Bánh ngọt ← BA03, Bánh mặn ← BM01, Sữa chua �
 
 Ghi chú độ khớp: Espresso Tonic dùng ảnh espresso trong ly (không tìm được ảnh espresso tonic phù hợp); Bánh su matcha
 dùng ảnh bánh choux kem (không có ảnh choux matcha phù hợp); Sữa chua đá dùng ảnh sữa chua trái cây.
+
+## Ảnh thương hiệu
+
+| Dùng ở | Ảnh Pexels | Cloudinary |
+|---|---|---|
+| Khối trái trang đăng nhập nhân viên (`cafe-fe/src/app/brand.ts`) | [34094296](https://www.pexels.com/photo/34094296/) — quầy pha chế ánh đèn ấm, không logo | `artisan-cafe/brand/login-cover` |
