@@ -52,7 +52,7 @@ export function AdminPromotionsPage() {
                  <td>
                    <b>{p.name} {p.code ? `(${p.code})` : ''}</b>
                    <br />
-                   <span className="sm mut">{p.kind}</span>
+                  <span className="sm mut">{promotionKindLabel(p.kind)}</span>
                  </td>
                  <td>{p.minOrder > 0 ? `Đơn từ ${formatVnd(p.minOrder)}` : '--'}</td>
                  <td className="r">Đã dùng {p.usedCount} lượt</td>
@@ -365,3 +365,4 @@ export function AdminCustomersPage() {
     </>
   );
 }
+import { promotionKindLabel } from '../../utils/labels';

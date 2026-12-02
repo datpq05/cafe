@@ -8,7 +8,7 @@ import { catalogService } from '../../services/admin/catalog.service';
 import type { AdminProductRow } from '../../types/admin';
 import type { OptionValue, OptionValueInput, ProductStatus, RecipeInput } from '../../types/admin-catalog';
 import { formatVnd } from '../../utils/money';
-import { recipeChannelLabel } from '../../utils/labels';
+import { ingredientUnitLabel, recipeChannelLabel, selectionModeLabel } from '../../utils/labels';
 import { imageUrl as optimizedImageUrl } from '../../utils/image';
 
 function CatalogTabs({ current }: { current: 'categories' | 'options' }) {
@@ -388,7 +388,7 @@ export function AdminOptionsPage() {
        <section className="card col">
          {query.data.map((g) => (
            <div key={g.id} className="opt">
-              <b>{g.name} ({g.kind === 'SINGLE' ? 'Chọn một' : 'Chọn nhiều'})</b>
+              <b>{g.name} ({selectionModeLabel(g.kind)})</b>
               <span className={`b ${g.minSelect > 0 ? 'y' : ''}`}>{g.minSelect > 0 ? 'Bắt buộc' : 'Tùy chọn'}</span>
               <button type="button" className="btn s" onClick={() => { setGroupId(g.id); setGroupName(g.name); }}>Sửa {g.name}</button>
               <OptionValues groupId={g.id} />
@@ -497,7 +497,7 @@ export function AdminRecipesPage() {
            <p>Giá bán: {formatVnd(query.data.price)}</p>
            {!query.data.items.length ? <EmptyState title="Biến thể chưa có định lượng" description="Chưa cấu hình nguyên liệu cho biến thể này." /> :
              <div className="tw"><table className="grid-t"><thead><tr><th>Nguyên liệu</th><th>Định lượng</th><th>Áp dụng</th><th>Giá vốn</th></tr></thead><tbody>
-               {query.data.items.map((item) => <tr key={item.id}><td>{item.ingredientName}</td><td>{item.quantity} {item.unit}</td><td>{recipeChannelLabel(item.appliesTo)}</td><td>{formatVnd(item.lineCost)}</td></tr>)}
+               {query.data.items.map((item) => <tr key={item.id}><td>{item.ingredientName}</td><td>{item.quantity} {ingredientUnitLabel(item.unit)}</td><td>{recipeChannelLabel(item.appliesTo)}</td><td>{formatVnd(item.lineCost)}</td></tr>)}
              </tbody></table></div>}
            <div className="two">{(['dineIn', 'takeaway'] as const).map((channel) => <div className="card" key={channel}>
              <h3>{channel === 'dineIn' ? 'Tại chỗ' : 'Mang đi'}</h3>

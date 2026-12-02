@@ -9,25 +9,26 @@ import type { CashFund } from '../../types/admin';
 import { formatDate, formatDateTime } from '../../utils/datetime';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
+import { ingredientUnitLabel, stockDocumentKindLabel, stockDocumentStatusLabel, stockStateLabel } from '../../utils/labels';
 
-const DOC_STATUS: Record<string, { label: string; cls: string }> = {
-  DRAFT: { label: 'Nháp', cls: 'b y' },
-  PENDING: { label: 'Chờ duyệt', cls: 'b y' },
-  SUBMITTED: { label: 'Chờ duyệt', cls: 'b y' },
-  POSTED: { label: 'Đã ghi sổ', cls: 'b g' },
-  CANCELLED: { label: 'Đã hủy', cls: 'b k' },
+const DOC_STATUS: Record<string, { cls: string }> = {
+  DRAFT: { cls: 'b y' },
+  PENDING: { cls: 'b y' },
+  SUBMITTED: { cls: 'b y' },
+  POSTED: { cls: 'b g' },
+  CANCELLED: { cls: 'b k' },
 };
 
 const STOCK_STATE = {
-  OK: { label: 'Đủ', cls: 'b g' },
-  LOW: { label: 'Cần nhập', cls: 'b r' },
-  NEGATIVE: { label: 'Âm kho', cls: 'b r' },
-  EXPIRING: { label: 'Gần hết hạn', cls: 'b y' },
+  OK: { cls: 'b g' },
+  LOW: { cls: 'b r' },
+  NEGATIVE: { cls: 'b r' },
+  EXPIRING: { cls: 'b y' },
 } as const;
 
 function DocStatus({ status }: { status: string }) {
-  const s = DOC_STATUS[status] ?? { label: status, cls: 'b' };
-  return <span className={s.cls}>{s.label}</span>;
+  const s = DOC_STATUS[status] ?? { cls: 'b' };
+  return <span className={s.cls}>{stockDocumentStatusLabel(status)}</span>;
 }
 
 export function AdminInventoryPage() {
@@ -54,7 +55,7 @@ export function AdminInventoryPage() {
           <Link className="btn p" to="/admin/receipts">Nhập kho</Link>
         </div>
       </div>
-      {suggestions.isPending ? <Skeleton title="Đang tải gợi ý nhập hàng" /> : suggestions.isError ? <ErrorState description={suggestions.error.message} onRetry={() => void suggestions.refetch()} /> : suggestions.data.length ? <div className="note">Gợi ý nhập hàng: {suggestions.data.map((s) => `${s.name}: ${s.suggestedPurchaseQty ?? s.neededBaseQty} ${s.purchaseUnitName ?? s.unit}`).join(' · ')}</div> : <p className="mut">Chưa có gợi ý nhập hàng.</p>}
+      {suggestions.isPending ? <Skeleton title="Đang tải gợi ý nhập hàng" /> : suggestions.isError ? <ErrorState description={suggestions.error.message} onRetry={() => void suggestions.refetch()} /> : suggestions.data.length ? <div className="note">Gợi ý nhập hàng: {suggestions.data.map((s) => `${s.name}: ${s.suggestedPurchaseQty ?? s.neededBaseQty} ${s.purchaseUnitName ?? ingredientUnitLabel(s.unit)}`).join(' · ')}</div> : <p className="mut">Chưa có gợi ý nhập hàng.</p>}
       {query.isPending ? <Skeleton title="Đang tải tồn kho" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !all.length ? <EmptyState title="Chưa có nguyên liệu" description="Chưa khai báo nguyên liệu nào." /> :
@@ -74,10 +75,10 @@ export function AdminInventoryPage() {
              {rows.map((ing) => (
                <div className="tr" style={cols} key={ing.id}>
                   <b><button type="button" className="btn" onClick={() => setSelected(ing.id)}>{ing.name}</button> <span className="mut sm">({ing.code})</span></b>
-                 <span className="r">{ing.onHand} {ing.unit}</span>
-                 <span className="r">{ing.minStock} {ing.unit}</span>
+                  <span className="r">{ing.onHand} {ingredientUnitLabel(ing.unit)}</span>
+                  <span className="r">{ing.minStock} {ingredientUnitLabel(ing.unit)}</span>
                  <span className="r">{formatVnd(ing.stockValue)}</span>
-                 <span className={STOCK_STATE[ing.stockState].cls}>{STOCK_STATE[ing.stockState].label}</span>
+                  <span className={STOCK_STATE[ing.stockState].cls}>{stockStateLabel(ing.stockState)}</span>
                </div>
              ))}
            </div>
@@ -190,7 +191,7 @@ export function AdminReceiptsPage() {
                 }}
               >
                 <option value={0}>-- Chọn nguyên liệu --</option>
-                {(ingredientsQuery.data ?? []).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>)}
+                {(ingredientsQuery.data ?? []).map((i) => <option key={i.id} value={i.id}>{i.name} ({ingredientUnitLabel(i.unit)})</option>)}
               </select>
             </label>
             {selectedIng?.purchaseUnits?.length ? (
@@ -201,10 +202,10 @@ export function AdminReceiptsPage() {
                   value={unitFactor}
                   onChange={(e) => setUnitFactor(Number(e.target.value) || 1)}
                 >
-                  <option value={1}>Đơn vị kho ({selectedIng.unit})</option>
+                  <option value={1}>Đơn vị kho ({ingredientUnitLabel(selectedIng.unit)})</option>
                   {selectedIng.purchaseUnits.map((u) => (
                     <option key={u.id} value={Number(u.factor)}>
-                      {u.name} (1 = {u.factor} {selectedIng.unit})
+                      {u.name} (1 = {u.factor} {ingredientUnitLabel(selectedIng.unit)})
                     </option>
                   ))}
                 </select>
@@ -213,7 +214,7 @@ export function AdminReceiptsPage() {
             <Input label="Số lượng đơn vị nhập" type="number" value={String(quantity)} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} />
             <MoneyInput label="Đơn giá mỗi đơn vị nhập" value={unitPrice} onChange={setUnitPrice} />
             <p className="note">
-              Quy đổi kho tạm tính: <strong>{convertedQty}</strong> {selectedIng?.unit ?? ''} · Thành tiền tạm tính: <strong>{formatVnd(estimatedAmount)}</strong> (chốt theo máy chủ khi lưu)
+              Quy đổi kho tạm tính: <strong>{convertedQty}</strong> {ingredientUnitLabel(selectedIng?.unit)} · Thành tiền tạm tính: <strong>{formatVnd(estimatedAmount)}</strong> (chốt theo máy chủ khi lưu)
             </p>
           </div>
         </Modal>
@@ -299,7 +300,7 @@ export function AdminStocktakesPage() {
             >
               <option value={0}>-- Chọn nguyên liệu --</option>
               {(ingredientsQuery.data ?? []).map((i) => (
-                <option key={i.id} value={i.id}>{i.name} ({i.unit})</option>
+                <option key={i.id} value={i.id}>{i.name} ({ingredientUnitLabel(i.unit)})</option>
               ))}
             </select>
           </label>
@@ -345,7 +346,7 @@ export function AdminWastePage() {
     <>
       <div className="head"><h1>Xuất hủy</h1></div>
       <label className="f">Tháng báo cáo<input className="in" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
-      {report.isPending ? <Skeleton title="Đang tải báo cáo hao hụt" /> : report.isError ? <ErrorState description={report.error.message} onRetry={() => void report.refetch()} /> : !report.data.length ? <EmptyState title="Chưa có báo cáo hao hụt" description="Không có dữ liệu trong kỳ." /> : <section className="card"><h2>Báo cáo hao hụt</h2>{report.data.map((r) => <p key={r.ingredientId}>{r.name}: xuất hủy {r.wasteQty} {r.unit}, thiếu kiểm kho {r.countShortageQty} {r.unit}, tỷ lệ {r.lossPercent}% {r.overLimit ? '(Vượt định mức)' : ''}</p>)}</section>}
+      {report.isPending ? <Skeleton title="Đang tải báo cáo hao hụt" /> : report.isError ? <ErrorState description={report.error.message} onRetry={() => void report.refetch()} /> : !report.data.length ? <EmptyState title="Chưa có báo cáo hao hụt" description="Không có dữ liệu trong kỳ." /> : <section className="card"><h2>Báo cáo hao hụt</h2>{report.data.map((r) => <p key={r.ingredientId}>{r.name}: xuất hủy {r.wasteQty} {ingredientUnitLabel(r.unit)}, thiếu kiểm kho {r.countShortageQty} {ingredientUnitLabel(r.unit)}, tỷ lệ {r.lossPercent}% {r.overLimit ? '(Vượt định mức)' : ''}</p>)}</section>}
       {query.isPending ? <Skeleton title="Đang tải phiếu hủy" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.items.length ? <EmptyState title="Chưa có phiếu xuất hủy" description="Không có hao hụt ghi nhận." /> :
@@ -460,7 +461,7 @@ function IngredientDialog({ id, onClose }: { id: number; onClose: () => void }) 
   return <Modal open title="Chi tiết nguyên liệu" onClose={onClose}>
     {detail.isPending ? <Skeleton title="Đang tải nguyên liệu" /> : detail.isError ? <ErrorState description={detail.error.message} onRetry={() => void detail.refetch()} /> : <IngredientEditor key={detail.data.id} ingredient={detail.data} />}
     <h3>Lịch sử nhập xuất</h3>
-    {history.isPending ? <Skeleton title="Đang tải lịch sử" /> : history.isError ? <ErrorState description={history.error.message} onRetry={() => void history.refetch()} /> : !history.data.items.items.length ? <p>Chưa có phát sinh.</p> : <>{history.data.items.items.map((m) => <p key={m.id}>{formatDateTime(m.createdAt)} · {m.kind} · {m.quantity} · {formatVnd(m.value)}</p>)}<button type="button" className="btn" disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button><button type="button" className="btn" disabled={(page + 1) * history.data.items.size >= history.data.items.total} onClick={() => setPage(page + 1)}>Trang sau</button></>}
+    {history.isPending ? <Skeleton title="Đang tải lịch sử" /> : history.isError ? <ErrorState description={history.error.message} onRetry={() => void history.refetch()} /> : !history.data.items.items.length ? <p>Chưa có phát sinh.</p> : <>{history.data.items.items.map((m) => <p key={m.id}>{formatDateTime(m.createdAt)} · {stockDocumentKindLabel(m.kind)} · {m.quantity} · {formatVnd(m.value)}</p>)}<button type="button" className="btn" disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button><button type="button" className="btn" disabled={(page + 1) * history.data.items.size >= history.data.items.total} onClick={() => setPage(page + 1)}>Trang sau</button></>}
   </Modal>;
 }
 

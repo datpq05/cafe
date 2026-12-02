@@ -12,7 +12,7 @@ import { useSession } from '../../stores/session';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { beginPendingWrite, completePendingWrite, pendingWrites } from '../../utils/pendingWrite';
 import { formatVnd } from '../../utils/money';
-import { employeeStatusLabel, employmentTypeLabel, payrollStatusLabel } from '../../utils/labels';
+import { attendanceStatusLabel, employeeStatusLabel, employmentTypeLabel, payrollStatusLabel } from '../../utils/labels';
 
 export function AdminEmployeesPage() {
   const qc = useQueryClient();
@@ -524,7 +524,7 @@ export function AdminAttendancePage() {
                <tr key={a.id}>
                  <td className="b7">{a.employeeName}</td>
                  <td>{a.workDate}</td>
-                  <td><span className={`b ${a.status === 'APPROVED' ? 'g' : 'y'}`}>{a.status}</span></td>
+                  <td><span className={`b ${a.status === 'APPROVED' ? 'g' : 'y'}`}>{attendanceStatusLabel(a.status)}</span></td>
                   <td>{a.status !== 'APPROVED' && <button type="button" className="btn s" onClick={() => setEdit(a)}>Sửa công / tăng ca</button>}</td>
                </tr>
              ))}
@@ -608,7 +608,7 @@ export function AdminPayrollPage() {
        detailQuery.data ? (
          <>
            <div className="sb" style={{ flexWrap: 'wrap' }}>
-             <p className="b7">Kỳ {detailQuery.data.period.periodMonth.slice(0, 7)} · {detailQuery.data.period.status}</p>
+             <p className="b7">Kỳ {detailQuery.data.period.periodMonth.slice(0, 7)} · {payrollStatusLabel(detailQuery.data.period.status)}</p>
              <div className="row">
                {detailQuery.data.period.status === 'DRAFT' && (
                  <>

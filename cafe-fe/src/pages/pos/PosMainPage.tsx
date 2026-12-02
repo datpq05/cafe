@@ -196,7 +196,7 @@ export function PosMainPage() {
                 <option value="">-- Chọn bàn --</option>
                 {(tablesQuery.data ?? []).map((t) => (
                   <option key={t.id} value={t.id}>
-                    Bàn {t.code} ({t.area}) · {t.state}
+                    Bàn {t.code} ({t.area}) · {tableStatusLabel(t.state)}
                   </option>
                 ))}
               </select>
@@ -307,3 +307,4 @@ export function PosMainPage() {
     </>
   );
 }
+import { tableStatusLabel } from '../../utils/labels';

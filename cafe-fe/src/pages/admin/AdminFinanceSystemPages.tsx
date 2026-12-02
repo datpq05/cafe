@@ -72,7 +72,7 @@ export function AdminCashbookPage() {
             <table className="grid-t">
               <thead><tr><th>Thời gian</th><th>Cổng thanh toán</th><th>Mã giao dịch</th><th>Mã phản hồi</th><th>Chữ ký hợp lệ</th></tr></thead>
               <tbody>{review.data.items.map((event) => <tr key={event.id}>
-                <td>{formatDateTime(event.createdAt)}</td><td>{event.provider}</td><td>{event.txnRef ?? '--'}</td>
+                <td>{formatDateTime(event.createdAt)}</td><td>{paymentProviderLabel(event.provider)}</td><td>{event.txnRef ?? '--'}</td>
                 <td>{event.responseCode ?? '--'}</td><td>{event.signatureValid ? 'Có' : 'Không'}</td>
               </tr>)}</tbody>
             </table>
@@ -84,7 +84,7 @@ export function AdminCashbookPage() {
         <div className="kpis">
           {fundsQuery.data.map((f) => (
             <div className="kpi" key={f.fund}>
-              <span className="mut">Quỹ {f.fund}</span>
+              <span className="mut">Quỹ {cashFundLabel(f.fund)}</span>
               <b>{formatVnd(f.balance)}</b>
             </div>
           ))}
@@ -114,7 +114,7 @@ export function AdminCashbookPage() {
                  <td>{formatDateTime(t.createdAt)}</td>
                  <td>{t.note}</td>
                  <td>{t.categoryName}</td>
-                 <td>{t.fund} / {t.direction}</td>
+                 <td>{cashFundLabel(t.fund)} / {cashDirectionLabel(t.direction)}</td>
                  <td className={`r b7 ${t.direction === 'IN' ? 'ok' : ''}`}>{t.direction === 'IN' ? '+' : '-'}{formatVnd(t.amount)}</td>
                  <td>
                    <div className="row">
@@ -209,7 +209,7 @@ export function AdminCashShiftsPage() {
                  <td className={`r b7 ${s.difference ? 'bad' : ''}`}>{s.difference !== null ? formatVnd(s.difference) : '--'}</td>
                  <td>
                    <div className="row">
-                     <span className={`b ${s.status === 'APPROVED' ? 'g' : 'y'}`}>{s.status}</span>
+                     <span className={`b ${s.status === 'APPROVED' ? 'g' : 'y'}`}>{cashShiftStatusLabel(s.status)}</span>
                      {s.status === 'CLOSED' && (
                        <button type="button" className="btn s p" onClick={() => setApproveId(s.id)}>Duyệt ca</button>
                      )}
@@ -284,7 +284,7 @@ export function AdminEInvoicesPage() {
                    {inv.errorMessage && <div className="bad sm">{inv.errorMessage}</div>}
                  </td>
                  <td className="r">{formatVnd(inv.amount)}</td>
-                 <td><span className={`b ${inv.status === 'ISSUED' ? 'g' : inv.status === 'ERROR' ? 'r' : 'u'}`}>{inv.status}</span></td>
+                 <td><span className={`b ${inv.status === 'ISSUED' ? 'g' : inv.status === 'ERROR' ? 'r' : 'u'}`}>{einvoiceStatusLabel(inv.status)}</span></td>
                  <td>
                    <div className="row">
                      {inv.status === 'ERROR' && (
@@ -521,3 +521,4 @@ export function AdminSettingsPage() {
     </>
   );
 }
+import { cashDirectionLabel, cashFundLabel, cashShiftStatusLabel, einvoiceStatusLabel, paymentProviderLabel } from '../../utils/labels';

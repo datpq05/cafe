@@ -6,6 +6,7 @@ import type { InvoiceResponse, PaymentMethod } from '../../types/pos';
 import { formatDateTime } from '../../utils/datetime';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
+import { paymentStatusLabel } from '../../utils/labels';
 
 export function InvoicesPage() {
   const qc = useQueryClient();
@@ -100,7 +101,7 @@ export function InvoicesPage() {
                     Tổng: {formatVnd(inv.total)} · Đã thu: {formatVnd(inv.paidTotal)}
                     {inv.refundedTotal > 0 ? ` · Đã hoàn: ${formatVnd(inv.refundedTotal)}` : ''}
                   </span>
-                  <span className={`b ${inv.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{inv.paymentStatus}</span>
+                  <span className={`b ${inv.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{paymentStatusLabel(inv.paymentStatus)}</span>
                   <span className="r">
                     <button type="button" className="btn s" onClick={() => void openInvoice(inv.orderId)}>
                       Chi tiết & In

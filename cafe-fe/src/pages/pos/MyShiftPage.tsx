@@ -7,7 +7,7 @@ import { Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput
 import { meService } from '../../services/me.service';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
-import { swapStatusLabel } from '../../utils/labels';
+import { attendanceStatusLabel, swapStatusLabel } from '../../utils/labels';
 import { useSession } from '../../stores/session';
 
 const passwordSchema = z.object({
@@ -220,7 +220,7 @@ function MyShiftContent() {
                     Vào: {formatDateTime(a.checkIn)} {a.checkOut ? `· Ra: ${formatDateTime(a.checkOut)}` : ''}
                   </p>
                 </div>
-                <span className={`b ${a.status === 'APPROVED' ? 'g' : 'y'}`}>{a.status}</span>
+                <span className={`b ${a.status === 'APPROVED' ? 'g' : 'y'}`}>{attendanceStatusLabel(a.status)}</span>
               </div>
             </section>
           ))}
