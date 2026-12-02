@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useBeforeUnload, useNavigate, useParams } from 'react-router';
 import { Button, ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton } from '../../components/ui';
-import { ApiRequestError } from '../../services/http';
+import { ApiRequestError, resolveApiBaseUrl } from '../../services/http';
 import { adminService } from '../../services/admin.service';
+import { catalogService } from '../../services/admin/catalog.service';
 import type { AdminProductRow } from '../../types/admin';
+import type { OptionValue, OptionValueInput, ProductStatus, RecipeInput } from '../../types/admin-catalog';
 import { formatVnd } from '../../utils/money';
+import { recipeChannelLabel } from '../../utils/labels';
 
 function CatalogTabs({ current }: { current: 'categories' | 'options' }) {
   return (
@@ -22,6 +25,13 @@ export function AdminProductsPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [catFilter, setCatFilter] = useState<number | null>(null);
+  const [actionError, setActionError] = useState('');
+  const productAction = useMutation({
+    mutationFn: ({ id: productId, status }: { id: number; status?: ProductStatus }) =>
+      status ? catalogService.status(productId, status) : catalogService.duplicate(productId),
+    onSuccess: () => { setActionError(''); void qc.invalidateQueries({ queryKey: ['admin-products'] }); },
+    onError: (error) => setActionError(error.message),
+  });
 
   const listQuery = useQuery({
     queryKey: ['admin-products', q],
@@ -93,6 +103,7 @@ export function AdminProductsPage() {
           </div>
         )}
       </div>
+      {actionError && <p role="alert">{actionError}</p>}
 
       {listQuery.isPending ? (
         <Skeleton title="Đang tải danh sách món" />
@@ -120,11 +131,16 @@ export function AdminProductsPage() {
                   <td><b>{p.name}</b></td>
                   <td>{p.categoryName}</td>
                   <td>{p.variants.map((v) => `${v.name}: ${formatVnd(v.price)}`).join(' · ')}</td>
-                  <td><span className={`b ${p.status === 'ACTIVE' ? 'g' : 'y'}`}>{p.status}</span></td>
+                  <td><label className="f">Trạng thái {p.name}
+                    <select className="in" value={p.status} disabled={productAction.isPending} onChange={(e) => productAction.mutate({ id: p.id, status: e.target.value as ProductStatus })}>
+                      <option value="ACTIVE">Đang bán</option><option value="SOLD_OUT">Tạm hết</option><option value="INACTIVE">Ngừng bán</option>
+                    </select>
+                  </label></td>
                   <td className="r">
                     <button type="button" className="btn s" aria-label={`Sửa món ${p.name}`} onClick={() => void navigate(`/admin/products/${p.id}`)}>
                       Sửa
                     </button>
+                    <button type="button" className="btn s" disabled={productAction.isPending} onClick={() => productAction.mutate({ id: p.id })}>Nhân bản {p.name}</button>
                   </td>
                 </tr>
               ))}
@@ -158,6 +174,15 @@ function ProductForm({
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [staleConflict, setStaleConflict] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const full = initial as (AdminProductRow & { imageUrl?: string | null; description?: string | null; calories?: number | null; station?: string; sellDineIn?: boolean; sellTakeaway?: boolean; autoSoldOut?: boolean; availableFrom?: string | null; availableTo?: string | null; updatedAt?: string; optionGroupIds?: number[] }) | undefined;
+  const [availableFrom, setAvailableFrom] = useState(full?.availableFrom ?? '');
+  const [availableTo, setAvailableTo] = useState(full?.availableTo ?? '');
+  const [imageUrl, setImageUrl] = useState(full?.imageUrl ?? '');
+  const upload = useMutation({
+    mutationFn: catalogService.upload,
+    onSuccess: (data) => { setImageUrl(data.url); setDirty(true); setErrorMsg(''); },
+    onError: (error) => setErrorMsg(error.message),
+  });
 
   useBeforeUnload((e) => {
     if (dirty) e.preventDefault();
@@ -172,11 +197,20 @@ function ProductForm({
         name: name.trim(),
         categoryId,
         status: initial?.status ?? 'ACTIVE',
-        station: 'BAR',
-        sellDineIn: true,
-        sellTakeaway: true,
+        description: full?.description,
+        imageUrl: imageUrl || null,
+        calories: full?.calories,
+        badge: initial?.badge,
+        station: full?.station ?? 'BAR',
+        sellDineIn: full?.sellDineIn ?? true,
+        sellTakeaway: full?.sellTakeaway ?? true,
+        autoSoldOut: full?.autoSoldOut ?? true,
+        availableFrom: availableFrom || null,
+        availableTo: availableTo || null,
+        updatedAt: full?.updatedAt,
+        optionGroupIds: full?.optionGroupIds,
         version: initial?.version,
-        variants: [{ id: initial?.variants[0]?.id, name: initial?.variants[0]?.name ?? 'M', price, active: true }],
+        variants: initial?.variants.length ? initial.variants.map((variant, i) => i === 0 ? { ...variant, price } : variant) : [{ name: 'M', price, active: true }],
       };
       if (initial) {
         await adminService.updateProduct(initial.id, payload);
@@ -204,7 +238,7 @@ function ProductForm({
           {staleConflict && (
             <button type="button" className="btn" onClick={() => void onReloadLatest()}>Tải bản mới</button>
           )}
-          <button type="button" className="btn p" onClick={() => void handleSave()}>Lưu món</button>
+          <button type="button" className="btn p" disabled={upload.isPending} onClick={() => void handleSave()}>Lưu món</button>
         </div>
       </div>
       <section className="card col">
@@ -224,7 +258,14 @@ function ProductForm({
           <label className="f">Giá bán cỡ chuẩn (VND)
             <input className="in num" type="number" value={String(price)} onChange={(e) => { setPrice(Number(e.target.value) || 0); setDirty(true); }} />
           </label>
+          <label className="f">Bán từ giờ<input className="in" type="time" step="0.000001" value={availableFrom} onChange={(e) => { setAvailableFrom(e.target.value); setDirty(true); }} /></label>
+          <label className="f">Bán đến giờ<input className="in" type="time" step="0.000001" value={availableTo} onChange={(e) => { setAvailableTo(e.target.value); setDirty(true); }} /></label>
+          <label className="f">Ảnh món (JPEG, PNG, WebP; tối đa 2 MB)
+            <input className="in" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const file = e.target.files?.[0]; if (file) upload.mutate(file); }} />
+          </label>
         </div>
+        {upload.isPending && <p>Đang tải ảnh…</p>}
+        {imageUrl && <img src={imageUrl.startsWith('/') ? `${resolveApiBaseUrl()}${imageUrl}` : imageUrl} alt="Ảnh món" width={160} />}
         {errorMsg && <p role="alert" className="bad">{errorMsg}</p>}
       </section>
       <ConfirmDialog
@@ -244,6 +285,12 @@ export function AdminCategoriesPage() {
   const qc = useQueryClient();
   const [name, setName] = useState('');
   const [openAdd, setOpenAdd] = useState(false);
+  const [error, setError] = useState('');
+  const reorder = useMutation({
+    mutationFn: catalogService.reorder,
+    onSuccess: () => { setError(''); void qc.invalidateQueries({ queryKey: ['admin-categories'] }); },
+    onError: (err) => setError(err.message),
+  });
 
   const query = useQuery({
     queryKey: ['admin-categories'],
@@ -252,10 +299,15 @@ export function AdminCategoriesPage() {
 
   async function handleAdd() {
     if (!name.trim()) return;
-    await adminService.createCategory({ name: name.trim(), displayOrder: (query.data?.length ?? 0) + 1, active: true });
-    setName('');
-    setOpenAdd(false);
-    await qc.invalidateQueries({ queryKey: ['admin-categories'] });
+    try {
+      await adminService.createCategory({ name: name.trim(), displayOrder: (query.data?.length ?? 0) + 1, active: true });
+      setName('');
+      setOpenAdd(false);
+      setError('');
+      await qc.invalidateQueries({ queryKey: ['admin-categories'] });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không lưu được danh mục.');
+    }
   }
 
   return (
@@ -265,14 +317,19 @@ export function AdminCategoriesPage() {
         <button type="button" className="btn p" onClick={() => setOpenAdd(true)}>Thêm danh mục</button>
       </div>
       <CatalogTabs current="categories" />
+      {error && <p role="alert">{error}</p>}
       {query.isPending ? <Skeleton title="Đang tải danh mục" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.length ? <EmptyState title="Chưa có danh mục" description="Thêm danh mục mới." /> :
        <section className="card col">
-         {query.data.map((c) => (
+         {query.data.map((c, index) => (
            <div key={c.id} className="opt">
              <b>{c.name}</b>
-             <span className={`b ${c.active ? 'g' : ''}`}>{c.active ? 'Đang dùng' : 'Ngừng'}</span>
+             {[-1, 1].map((direction) => <button type="button" className="btn s" key={direction} disabled={reorder.isPending || index + direction < 0 || index + direction >= query.data.length} aria-label={`${direction < 0 ? 'Lên' : 'Xuống'} ${c.name}`} onClick={() => {
+               const ids = query.data.map((item) => item.id);
+               [ids[index], ids[index + direction]] = [ids[index + direction], ids[index]];
+               reorder.mutate(ids);
+             }}>{direction < 0 ? 'Lên' : 'Xuống'}</button>)}
            </div>
          ))}
        </section>}
@@ -288,34 +345,119 @@ export function AdminCategoriesPage() {
 }
 
 export function AdminOptionsPage() {
+  const qc = useQueryClient();
+  const [groupId, setGroupId] = useState<number | null>(null);
+  const [groupName, setGroupName] = useState('');
+  const [error, setError] = useState('');
   const query = useQuery({
     queryKey: ['admin-option-groups'],
     queryFn: ({ signal }) => adminService.listOptionGroups(signal),
+  });
+  const selected = query.data?.find((group) => group.id === groupId);
+  const update = useMutation({
+    mutationFn: () => catalogService.updateGroup(selected!.id, { name: groupName, kind: selected!.kind, minSelect: selected!.minSelect, maxSelect: selected!.maxSelect ?? 1 }),
+    onSuccess: () => { setGroupId(null); setError(''); void qc.invalidateQueries({ queryKey: ['admin-option-groups'] }); },
+    onError: (err) => setError(err.message),
   });
   return (
     <>
       <div className="head"><h1>Tùy chọn</h1></div>
       <CatalogTabs current="options" />
+      {error && <p role="alert">{error}</p>}
       {query.isPending ? <Skeleton title="Đang tải nhóm tùy chọn" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.length ? <EmptyState title="Chưa có nhóm tùy chọn" description="Chưa tạo nhóm tùy chọn nào." /> :
        <section className="card col">
          {query.data.map((g) => (
            <div key={g.id} className="opt">
-             <b>{g.name} ({g.kind})</b>
-             <span className={`b ${g.required ? 'y' : ''}`}>{g.required ? 'Bắt buộc' : 'Tùy chọn'}</span>
+              <b>{g.name} ({g.kind === 'SINGLE' ? 'Chọn một' : 'Chọn nhiều'})</b>
+              <span className={`b ${g.minSelect > 0 ? 'y' : ''}`}>{g.minSelect > 0 ? 'Bắt buộc' : 'Tùy chọn'}</span>
+              <button type="button" className="btn s" onClick={() => { setGroupId(g.id); setGroupName(g.name); }}>Sửa {g.name}</button>
+              <OptionValues groupId={g.id} />
            </div>
          ))}
-       </section>}
+        </section>}
+      {selected && <Modal open title="Sửa nhóm tùy chọn" onClose={() => setGroupId(null)} footer={<Button variant="primary" disabled={update.isPending} onClick={() => update.mutate()}>Lưu</Button>}>
+        <label className="f">Tên nhóm<input className="in" value={groupName} onChange={(e) => setGroupName(e.target.value)} /></label>
+      </Modal>}
     </>
   );
+}
+
+function OptionValues({ groupId }: { groupId: number }) {
+  const qc = useQueryClient();
+  const [editing, setEditing] = useState<OptionValueInput | null>(null);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [recipeId, setRecipeId] = useState<number | null>(null);
+  const [error, setError] = useState('');
+  const query = useQuery({ queryKey: ['admin-option-values', groupId], queryFn: ({ signal }) => catalogService.values(groupId, signal) });
+  const save = useMutation({
+    mutationFn: (data: OptionValueInput) => editId === null ? catalogService.createValue(data) : catalogService.updateValue(editId, data),
+    onSuccess: () => { setEditing(null); setError(''); void qc.invalidateQueries({ queryKey: ['admin-option-values', groupId] }); },
+    onError: (err) => setError(err.message),
+  });
+  function edit(value?: OptionValue) {
+    setEditId(value?.id ?? null);
+    setEditing(value ? { groupId: value.groupId, name: value.name, price: value.price, isDefault: value.isDefault, available: value.available, displayOrder: value.displayOrder } : { groupId, name: '', price: 0, isDefault: false, available: true, displayOrder: 0 });
+  }
+  return <div className="col">
+    {error && <p role="alert">{error}</p>}
+    {query.isPending ? <Skeleton title="Đang tải tùy chọn" /> : query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> : !query.data.length ? <p>Chưa có giá trị tùy chọn.</p> : query.data.map((value) => <div className="row" key={value.id}>
+      <span>{value.name} · {formatVnd(value.price)} · {value.available ? 'Đang dùng' : 'Tạm ngưng'}</span>
+      <button type="button" className="btn s" onClick={() => edit(value)}>Sửa {value.name}</button>
+      <button type="button" className="btn s" onClick={() => setRecipeId(value.id)}>Công thức {value.name}</button>
+    </div>)}
+    <button type="button" className="btn s" onClick={() => edit()}>Thêm giá trị</button>
+    {editing && <Modal open title={editId === null ? 'Thêm giá trị' : 'Sửa giá trị'} onClose={() => setEditing(null)} footer={<Button variant="primary" disabled={save.isPending} onClick={() => save.mutate(editing)}>Lưu</Button>}>
+      <label className="f">Tên tùy chọn<input className="in" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></label>
+      <label className="f">Giá thêm (VND)<input className="in" type="number" min="0" value={editing.price} onChange={(e) => setEditing({ ...editing, price: Number(e.target.value) })} /></label>
+      <label className="f">Thứ tự<input className="in" type="number" value={editing.displayOrder} onChange={(e) => setEditing({ ...editing, displayOrder: Number(e.target.value) })} /></label>
+      <label className="f"><input type="checkbox" checked={editing.isDefault} onChange={(e) => setEditing({ ...editing, isDefault: e.target.checked })} /> Mặc định</label>
+      <label className="f"><input type="checkbox" checked={editing.available} onChange={(e) => setEditing({ ...editing, available: e.target.checked })} /> Đang dùng</label>
+    </Modal>}
+    {recipeId !== null && <OptionRecipeEditor id={recipeId} onClose={() => setRecipeId(null)} />}
+  </div>;
+}
+
+function OptionRecipeEditor({ id, onClose }: { id: number; onClose: () => void }) {
+  const qc = useQueryClient();
+  const query = useQuery({ queryKey: ['admin-option-recipe', id], queryFn: ({ signal }) => catalogService.recipe(id, signal) });
+  const [draft, setDraft] = useState<RecipeInput | null>(null);
+  const [error, setError] = useState('');
+  const [confirmSave, setConfirmSave] = useState(false);
+  const save = useMutation({
+    mutationFn: (data: RecipeInput) => catalogService.saveRecipe(id, data),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['admin-option-recipe', id] }); onClose(); },
+    onError: (err) => setError(err.message),
+  });
+  const data = draft ?? (query.data && { items: query.data.items.map(({ ingredientId, quantity }) => ({ ingredientId, quantity })), scales: query.data.scales.map(({ ingredientId, percent }) => ({ ingredientId, percent })) });
+  return <><Modal open title="Công thức tùy chọn" onClose={onClose} footer={<Button variant="primary" disabled={!data || save.isPending} onClick={() => setConfirmSave(true)}>Lưu công thức</Button>}>
+    {error && <p role="alert">{error}</p>}
+    {query.isPending ? <Skeleton title="Đang tải công thức" /> : query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> : data && <>
+      {!data.items.length && !data.scales.length && <p>Chưa có nguyên liệu hoặc tỷ lệ.</p>}
+      {data.items.map((line, i) => <div className="row" key={`item-${i}`}>
+        <label className="f">Mã nguyên liệu<input className="in" type="number" value={line.ingredientId} onChange={(e) => setDraft({ ...data, items: data.items.map((v, n) => n === i ? { ...v, ingredientId: Number(e.target.value) } : v) })} /></label>
+        <label className="f">Định lượng<input className="in" type="number" step="0.001" value={line.quantity} onChange={(e) => setDraft({ ...data, items: data.items.map((v, n) => n === i ? { ...v, quantity: Number(e.target.value) } : v) })} /></label>
+        <button type="button" className="btn s" onClick={() => setDraft({ ...data, items: data.items.filter((_, n) => n !== i) })}>Bỏ nguyên liệu {i + 1}</button>
+      </div>)}
+      <button type="button" className="btn s" onClick={() => setDraft({ ...data, items: [...data.items, { ingredientId: 0, quantity: 1 }] })}>Thêm nguyên liệu</button>
+      {data.scales.map((line, i) => <div className="row" key={`scale-${i}`}>
+        <label className="f">Mã nguyên liệu tỷ lệ<input className="in" type="number" value={line.ingredientId} onChange={(e) => setDraft({ ...data, scales: data.scales.map((v, n) => n === i ? { ...v, ingredientId: Number(e.target.value) } : v) })} /></label>
+        <label className="f">Tỷ lệ (%)<input className="in" type="number" value={line.percent} onChange={(e) => setDraft({ ...data, scales: data.scales.map((v, n) => n === i ? { ...v, percent: Number(e.target.value) } : v) })} /></label>
+        <button type="button" className="btn s" onClick={() => setDraft({ ...data, scales: data.scales.filter((_, n) => n !== i) })}>Bỏ tỷ lệ {i + 1}</button>
+      </div>)}
+      <button type="button" className="btn s" onClick={() => setDraft({ ...data, scales: [...data.scales, { ingredientId: 0, percent: 100 }] })}>Thêm tỷ lệ</button>
+    </>}
+  </Modal>
+  <ConfirmDialog open={confirmSave} title="Thay thế công thức?" description="Công thức mới sẽ thay thế toàn bộ nguyên liệu và tỷ lệ hiện tại." confirmLabel="Lưu công thức" cancelLabel="Quay lại" onCancel={() => setConfirmSave(false)} onConfirm={() => { setConfirmSave(false); if (data) save.mutate(data); }} />
+  </>;
 }
 
 export function AdminRecipesPage() {
   const [variantId, setVariantId] = useState(1);
   const query = useQuery({
     queryKey: ['admin-variant-recipe', variantId],
-    queryFn: ({ signal }) => adminService.getVariantRecipe(variantId, signal),
+    queryFn: ({ signal }) => catalogService.variantRecipe(variantId, signal),
     enabled: variantId > 0,
   });
   return (
@@ -332,8 +474,20 @@ export function AdminRecipesPage() {
         </label>
         {query.isPending ? <Skeleton title="Đang tải công thức" /> :
          query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
-         !query.data.length ? <EmptyState title="Biến thể chưa có định lượng" description="Chưa cấu hình nguyên liệu cho biến thể này." /> :
-         <pre className="note sm" style={{ overflowX: 'auto' }}>{JSON.stringify(query.data, null, 2)}</pre>}
+         <>
+           <h2>{query.data.productName} · {query.data.variantName}</h2>
+           <p>Giá bán: {formatVnd(query.data.price)}</p>
+           {!query.data.items.length ? <EmptyState title="Biến thể chưa có định lượng" description="Chưa cấu hình nguyên liệu cho biến thể này." /> :
+             <div className="tw"><table className="grid-t"><thead><tr><th>Nguyên liệu</th><th>Định lượng</th><th>Áp dụng</th><th>Giá vốn</th></tr></thead><tbody>
+               {query.data.items.map((item) => <tr key={item.id}><td>{item.ingredientName}</td><td>{item.quantity} {item.unit}</td><td>{recipeChannelLabel(item.appliesTo)}</td><td>{formatVnd(item.lineCost)}</td></tr>)}
+             </tbody></table></div>}
+           <div className="two">{(['dineIn', 'takeaway'] as const).map((channel) => <div className="card" key={channel}>
+             <h3>{channel === 'dineIn' ? 'Tại chỗ' : 'Mang đi'}</h3>
+             <p>Tổng vốn: {formatVnd(query.data[`${channel}Cost`])}</p>
+             <p>Tỷ lệ vốn: {query.data[`${channel}CostPercent`] == null ? '—' : `${query.data[`${channel}CostPercent`]}%`}</p>
+             <p>Lãi gộp: {formatVnd(query.data[`${channel}GrossProfit`])}</p>
+           </div>)}</div>
+         </>}
       </section>
     </>
   );

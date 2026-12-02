@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
-import { EmptyState, ErrorState, Pagination, Skeleton, Tabs } from '../../components/ui';
+import { EmptyState, ErrorState, Modal, Pagination, Skeleton, Tabs } from '../../components/ui';
 import { adminService } from '../../services/admin.service';
+import { crmService } from '../../services/admin/crm.service';
+import { useSession } from '../../stores/session';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
 import { paymentStatusLabel } from '../../utils/labels';
@@ -10,6 +12,23 @@ import { paymentStatusLabel } from '../../utils/labels';
 export function AdminOrdersPage() {
   const [params, setParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [invoiceId, setInvoiceId] = useState<number | null>(null);
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerTaxCode, setBuyerTaxCode] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState('');
+  const canInvoice = useSession((s) => s.session?.employee.permissions.includes('REPORT_VIEW') ?? false);
+  const qc = useQueryClient();
+  const invoice = useMutation({
+    mutationFn: (id: number) => crmService.requestInvoice(id, {
+      buyerName: buyerName.trim() || undefined,
+      buyerTaxCode: buyerTaxCode.trim() || undefined,
+      buyerEmail: buyerEmail.trim() || undefined,
+    }),
+    onSuccess: async () => {
+      setInvoiceId(null);
+      await qc.invalidateQueries({ queryKey: ['admin-einvoices'] });
+    },
+  });
   const status = params.get('status') ?? '';
   const page = Math.max(0, Number(params.get('page')) || 0);
 
@@ -33,6 +52,7 @@ export function AdminOrdersPage() {
   return (
     <>
       <div className="head"><h1>Đơn hàng</h1></div>
+      {invoice.isSuccess && <p role="status">Đã gửi yêu cầu xuất hóa đơn điện tử mô phỏng.</p>}
       <div className="row">
         <Tabs
           activeId={status}
@@ -105,6 +125,7 @@ export function AdminOrdersPage() {
                 <div className="sb bad"><span>Đã hoàn</span><span className="num">{formatVnd(selected.refunded)}</span></div>
                 <div className="sb"><b>Doanh thu thuần</b><b className="num">{formatVnd(selected.netRevenue)}</b></div>
                 <div className="sb"><span>Thanh toán</span><span className="b">{paymentStatusLabel(selected.paymentStatus)}</span></div>
+                {canInvoice && selected.paymentStatus === 'PAID' && <button type="button" className="btn p" onClick={() => { invoice.reset(); setInvoiceId(selected.id); }}>Xuất HĐĐT</button>}
               </aside>
             ) : null}
           </div>
@@ -116,6 +137,15 @@ export function AdminOrdersPage() {
           />
         </>
       )}
+      {invoiceId !== null && <Modal open title="Yêu cầu hóa đơn điện tử (mô phỏng)" onClose={() => setInvoiceId(null)}
+        footer={<button type="button" className="btn p" disabled={invoice.isPending} onClick={() => invoice.mutate(invoiceId)}>Gửi yêu cầu</button>}>
+        <div className="col">
+          <label className="f">Tên người mua<input className="in" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} /></label>
+          <label className="f">Mã số thuế<input className="in" value={buyerTaxCode} onChange={(e) => setBuyerTaxCode(e.target.value)} /></label>
+          <label className="f">Email<input className="in" type="email" value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} /></label>
+          {invoice.isError && <p role="alert">{invoice.error.message}</p>}
+        </div>
+      </Modal>}
     </>
   );
 }

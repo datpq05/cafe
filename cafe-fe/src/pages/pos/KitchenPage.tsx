@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton, Switch, Tabs } from '../../components/ui';
 import { posService } from '../../services/pos.service';
 import { createStompRealtimeClient, REALTIME_TOPICS } from '../../services/realtime';
 import { useSession } from '../../stores/session';
 import { formatTime } from '../../utils/datetime';
+import { kitchenStatusLabel } from '../../utils/labels';
 
 export function KitchenPage() {
   const qc = useQueryClient();
   const token = useSession((s) => s.session?.accessToken ?? null);
+  const canUpdate = useSession((s) => s.session?.employee.permissions.includes('KITCHEN_UPDATE') ?? false);
   const [station, setStation] = useState<'ALL' | 'BAR' | 'BAKERY'>('ALL');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [actionError, setActionError] = useState('');
@@ -17,6 +19,20 @@ export function KitchenPage() {
   const query = useQuery({
     queryKey: ['pos-kitchen', station],
     queryFn: ({ signal }) => posService.kitchenQueue(station, signal),
+  });
+  const startItem = useMutation({
+    mutationFn: ({ orderId, itemId }: { orderId: number; itemId: number }) => posService.startKitchenItem(orderId, itemId),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['pos-kitchen'] }),
+        qc.invalidateQueries({ queryKey: ['pos-order'] }),
+        qc.invalidateQueries({ queryKey: ['pos-orders'] }),
+      ]);
+    },
+    onError: error => {
+      setActionError(error.message);
+      void qc.invalidateQueries({ queryKey: ['pos-kitchen'] });
+    },
   });
 
   useEffect(() => {
@@ -115,17 +131,23 @@ export function KitchenPage() {
                         {item.quantity} × {item.productName} ({item.variantName})
                         {item.note ? ` · ${item.note}` : ''}
                       </span>
-                      <span className="b">{item.kitchenStatus}</span>
+                      <span className="b">{kitchenStatusLabel(item.kitchenStatus)}</span>
+                      {canUpdate && item.kitchenStatus === 'QUEUED' && (
+                        <button type="button" className="btn" aria-label={`Pha ${item.productName}`} disabled={startItem.isPending} onClick={() => {
+                          setActionError('');
+                          startItem.mutate({ orderId: ticket.orderId, itemId: item.id });
+                        }}>Pha món này</button>
+                      )}
                     </li>
                   ))}
                 </ul>
                 <div className="row">
-                  {hasQueued && (
+                  {canUpdate && hasQueued && (
                     <button type="button" className="btn p grow" onClick={() => void handleStart(ticket.orderId)}>
                       Bắt đầu pha
                     </button>
                   )}
-                  {hasPreparing && (
+                  {canUpdate && hasPreparing && (
                     <button type="button" className="btn a grow" onClick={() => void handleReady(ticket.orderId)}>
                       Báo xong
                     </button>

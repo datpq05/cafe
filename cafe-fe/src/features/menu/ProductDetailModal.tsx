@@ -48,8 +48,8 @@ function ProductDetails({ product, onClose, onAdd, onRequireLogin }: Props) {
       <button type="button" className="btn" aria-pressed={favorited} onClick={() => void handleToggleFavorite()}>
         {favorited ? 'Đã thích' : 'Yêu thích'}
       </button>
-      <button type="button" className="btn a grow" disabled={amount === null} onClick={() => onAdd(line)}>
-        {amount === null ? (product.status === 'SOLD_OUT' ? 'Hết món' : 'Chưa mở bán') : `Thêm vào giỏ · ${formatVnd(amount)}`}
+      <button type="button" className="btn a grow" disabled={amount === null || product.availableForSale === false} onClick={() => onAdd(line)}>
+        {product.status === 'ACTIVE' && product.availableForSale === false ? 'Ngoài giờ bán' : amount === null ? (product.status === 'SOLD_OUT' ? 'Hết món' : 'Chưa mở bán') : `Thêm vào giỏ · ${formatVnd(amount)}`}
       </button>
     </div>}>
     <div className="col"><div className="h-40 rounded-[var(--radius-lg)] overflow-hidden"><ProductImage product={product} /></div>

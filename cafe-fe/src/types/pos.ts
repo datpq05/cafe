@@ -1,5 +1,31 @@
 import type { CustomerOrderResponse, KitchenStatus, OrderChannel, OrderSource, OrderStatus, PaymentStatus } from './customer';
 
+export interface PosCustomerCreateRequest {
+  fullName: string;
+  phone: string;
+  email?: string;
+}
+
+export interface PosAvailablePromotion {
+  id: number;
+  code: string | null;
+  name: string;
+  kind: string;
+  stackable: boolean;
+  estimatedDiscount: number;
+  best: boolean;
+}
+
+export interface PosApplyPromotionRequest {
+  code?: string;
+  promotionId?: number;
+}
+
+export interface PosUpdateItemRequest {
+  quantity?: number;
+  note?: string;
+}
+
 export type PaymentMethod = 'CASH' | 'BANK_QR' | 'CARD' | 'EWALLET';
 
 export interface CashShiftResponse {

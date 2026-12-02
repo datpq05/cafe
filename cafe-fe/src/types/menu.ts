@@ -17,6 +17,7 @@ export interface MenuProduct {
   imageUrl: string | null;
   badge: string | null;
   status: 'ACTIVE' | 'SOLD_OUT' | 'INACTIVE';
+  availableForSale?: boolean;
   categoryId: number;
   categoryName: string;
   variants: MenuVariant[];

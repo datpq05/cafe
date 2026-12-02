@@ -83,6 +83,11 @@ export const customerService = {
       (await http.get<CustomerOrderResponse[]>('/api/customer/orders', { headers, signal })).data);
   },
 
+  myOrder(id: number, signal?: AbortSignal): Promise<CustomerOrderResponse> {
+    return withCustomerAuth(async (headers) =>
+      (await http.get<CustomerOrderResponse>(`/api/customer/orders/${id}`, { headers, signal })).data);
+  },
+
   claimOrder(guestToken: string): Promise<CustomerOrderResponse> {
     return withCustomerAuth(async (headers) =>
       (await http.post<CustomerOrderResponse>('/api/customer/orders/claim', { guestToken }, { headers })).data);

@@ -1,14 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { BarChart } from '../../components/admin/BarChart';
 import { ErrorState, Skeleton } from '../../components/ui';
-import { adminService } from '../../services/admin.service';
+import { dashboardService } from '../../services/admin/dashboard.service';
+import { useSession } from '../../stores/session';
+import type { DashboardPeriod } from '../../types/admin-dashboard';
+import { paymentMethodLabel } from '../../utils/labels';
 import { formatVnd } from '../../utils/money';
 
 export function AdminDashboardPage() {
+  const [period, setPeriod] = useState<DashboardPeriod>('TODAY');
+  const canReport = useSession((s) => s.session?.employee.permissions.includes('REPORT_VIEW') ?? false);
   const query = useQuery({
-    queryKey: ['admin-dashboard'],
-    queryFn: ({ signal }) => adminService.dashboard(signal),
+    queryKey: ['admin-dashboard', period],
+    queryFn: ({ signal }) => dashboardService.get(period, signal),
   });
 
   if (query.isPending) {
@@ -42,14 +48,18 @@ export function AdminDashboardPage() {
     <>
       <div className="head">
         <div>
-          <h1>Tổng quan hôm nay ({d.businessDate})</h1>
+          <h1>Tổng quan</h1>
+        </div>
+        <div className="seg" role="group" aria-label="Kỳ báo cáo">
+          {([['TODAY', 'Hôm nay'], ['WEEK', 'Tuần'], ['MONTH', 'Tháng']] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={period === value} disabled={value !== 'TODAY' && !canReport} onClick={() => setPeriod(value)}>{label}</button>)}
         </div>
       </div>
 
       <div className="kpis">
         <div className="kpi">
-          <span className="mut">Doanh thu thuần trong ngày</span>
+          <span className="mut">Doanh thu thuần</span>
           <b>{formatVnd(d.revenue)}</b>
+          {d.revenueChangePercent != null && <span className="sm mut">{d.revenueChangePercent < 0 ? 'Giảm' : 'Tăng'} {Math.abs(d.revenueChangePercent)}% so với kỳ trước</span>}
         </div>
         <div className="kpi">
           <span className="mut">Tổng số đơn</span>
@@ -60,7 +70,16 @@ export function AdminDashboardPage() {
           <span className="mut">Trung bình mỗi đơn</span>
           <b>{formatVnd(d.averageOrderValue)}</b>
         </div>
+        <div className="kpi"><span className="mut">Đơn hủy</span><b>{d.cancelledOrders ?? 0}</b><span>{formatVnd(d.cancelledOrderValue ?? 0)}</span></div>
       </div>
+
+      <section className="card col">
+        <h2>Doanh thu theo kênh thanh toán</h2>
+        {!d.paymentRevenue?.length ? <p className="mut">Chưa có doanh thu thanh toán.</p> : d.paymentRevenue.map((p) => <div key={`${p.method}-${p.provider ?? ''}`} className="col g6">
+          <div className="sb"><span>{paymentMethodLabel(p.method)}{p.provider ? ` · ${p.provider}` : ''}</span><b>{formatVnd(p.revenue)}</b></div>
+          <div className="bar" role="meter" aria-label={`Tỷ trọng ${paymentMethodLabel(p.method)}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={d.revenue > 0 ? Math.max(0, Math.min(100, p.revenue / d.revenue * 100)) : 0}><span style={{ display: 'block', width: `${d.revenue > 0 ? Math.max(0, Math.min(100, p.revenue / d.revenue * 100)) : 0}%`, background: 'var(--color-accent)', height: 8 }} /></div>
+        </div>)}
+      </section>
 
       <div className="side">
         <section className="l card">

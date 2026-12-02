@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput, Pagination, Skeleton, Switch, Toast } from '../../components/ui';
 import { adminService } from '../../services/admin.service';
 import { posService } from '../../services/pos.service';
+import { crmService } from '../../services/admin/crm.service';
 import type { CashDirection, CashFund, SettingRow } from '../../types/admin';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
@@ -18,6 +19,11 @@ export function AdminCashbookPage() {
   const [note, setNote] = useState('');
   const [reverseId, setReverseId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
+  const [reviewPage, setReviewPage] = useState(0);
+  const review = useQuery({
+    queryKey: ['admin-payment-review', reviewPage],
+    queryFn: ({ signal }) => crmService.paymentReview(reviewPage, signal),
+  });
 
   const fundsQuery = useQuery({
     queryKey: ['admin-funds'],
@@ -57,6 +63,22 @@ export function AdminCashbookPage() {
         <button type="button" className="btn p" onClick={() => setCreateOpen(true)}>Lập phiếu thu chi</button>
       </div>
       {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
+      <section className="card col" aria-label="Thanh toán cần rà soát">
+        <h2>Thanh toán cần rà soát</h2>
+        {review.isPending ? <Skeleton title="Đang tải thanh toán cần rà soát" /> :
+          review.isError ? <ErrorState description={review.error.message} onRetry={() => void review.refetch()} /> :
+          !review.data.items.length ? <p>Không có thanh toán cần rà soát.</p> :
+          <>
+            <table className="grid-t">
+              <thead><tr><th>Thời gian</th><th>Cổng thanh toán</th><th>Mã giao dịch</th><th>Mã phản hồi</th><th>Chữ ký hợp lệ</th></tr></thead>
+              <tbody>{review.data.items.map((event) => <tr key={event.id}>
+                <td>{formatDateTime(event.createdAt)}</td><td>{event.provider}</td><td>{event.txnRef ?? '--'}</td>
+                <td>{event.responseCode ?? '--'}</td><td>{event.signatureValid ? 'Có' : 'Không'}</td>
+              </tr>)}</tbody>
+            </table>
+            <Pagination page={review.data.page} size={review.data.size} total={review.data.total} onPageChange={setReviewPage} />
+          </>}
+      </section>
 
       {fundsQuery.data && (
         <div className="kpis">
@@ -399,8 +421,16 @@ const SETTING_GROUPS: { title: string; keys: Record<string, string> }[] = [
       'payroll.overtime_percent': 'Hệ số tăng ca (%)',
       'payroll.insurance_employee_percent': 'Bảo hiểm người lao động (%)',
       'payroll.insurance_employer_percent': 'Bảo hiểm doanh nghiệp (%)',
+      'payroll.advance_request_max_vnd': 'Giới hạn mỗi yêu cầu tạm ứng (đồng)',
     },
   },
+  { title: 'Máy in và thiết bị', keys: {
+    'printer.receipt_name': 'Máy in hóa đơn',
+    'printer.paper_width_mm': 'Khổ giấy (mm)',
+    'printer.auto_print_on_payment': 'Tự in khi thanh toán',
+    'printer.kitchen_name': 'Máy in bếp',
+  } },
+  { title: 'Kho', keys: { 'inventory.stocktake_loss_limit_percent': 'Định mức hao hụt kiểm kho (%)' } },
 ];
 
 export function AdminSettingsPage() {
@@ -422,6 +452,7 @@ export function AdminSettingsPage() {
     if (type === 'INTEGER') parsed = Number(raw);
     else if (type === 'BOOLEAN') parsed = raw === 'true';
     else if (type === 'STRING_LIST') parsed = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    else if ((key === 'printer.receipt_name' || key === 'printer.kitchen_name') && !raw.trim()) parsed = null;
     try {
       await adminService.updateSettings({ [key]: parsed });
       setNotice(`Đã lưu cài đặt ${key}.`);

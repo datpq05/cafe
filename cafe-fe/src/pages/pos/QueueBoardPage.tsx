@@ -48,6 +48,9 @@ export function QueueBoardPage() {
             <b className="num" aria-label={`Số ${current}`} style={{ fontSize: 'clamp(120px, 18vw, 240px)', lineHeight: 1, color: 'var(--color-accent-on-dark)' }}>
               {current}
             </b>
+            {!!query.data?.servingDetails?.find((detail) => detail.queueNumber === current)?.itemNames.length && (
+              <p>{query.data.servingDetails.find((detail) => detail.queueNumber === current)?.itemNames.join(' · ')}</p>
+            )}
             {others.length > 0 && (
               <div className="row num" style={{ gap: 20, fontSize: 48, fontWeight: 700 }}>
                 {others.map((n) => (

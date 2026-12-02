@@ -65,6 +65,7 @@ export interface PublicOrderResponse {
 export interface PublicQueueResponse {
   serving: number[];
   preparing: number[];
+  servingDetails?: { queueNumber: number; itemNames: string[] }[];
 }
 
 export type PaymentProvider = 'VNPAY' | 'MOMO';

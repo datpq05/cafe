@@ -6,6 +6,24 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { adminService } from '../../services/admin.service';
 import { formatVnd } from '../../utils/money';
 
+function ExcelButton({ path, params, filename }: { path: string; params: Record<string, string>; filename: string }) {
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  async function download() {
+    setError('');
+    setLoading(true);
+    try {
+      await adminService.downloadExcel(path, params, filename);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xuất Excel.');
+    } finally {
+      setLoading(false);
+    }
+  }
+  return <div><button type="button" className="btn" disabled={loading} onClick={() => void download()}>Xuất Excel</button>
+    {error && <p role="alert">{error}</p>}</div>;
+}
+
 function daysAgoIso(days: number): string {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() - days);
@@ -34,13 +52,7 @@ export function AdminSalesReportPage() {
     <>
       <div className="head">
         <h1>Doanh thu</h1>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => void adminService.downloadExcel('/api/admin/reports/sales/excel', { from, to, groupBy }, `doanh-thu-${from}-${to}.xlsx`)}
-        >
-          Xuất Excel
-        </button>
+        <ExcelButton path="/api/admin/reports/sales/excel" params={{ from, to, groupBy }} filename={`doanh-thu-${from}-${to}.xlsx`} />
       </div>
 
       <div className="fg">
@@ -151,9 +163,7 @@ export function AdminProfitReportPage() {
             Tháng
             <input className="in" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
           </label>
-          <button type="button" className="btn" onClick={() => void adminService.downloadExcel('/api/admin/reports/profit/excel', { month }, `lai-lo-${month}.xlsx`)}>
-            Xuất Excel
-          </button>
+          <ExcelButton path="/api/admin/reports/profit/excel" params={{ month }} filename={`lai-lo-${month}.xlsx`} />
         </div>
       </div>
 
@@ -193,9 +203,7 @@ export function AdminProductsReportPage() {
     <>
       <div className="head">
         <h1>Hiệu quả món</h1>
-        <button type="button" className="btn" onClick={() => void adminService.downloadExcel('/api/admin/reports/products/excel', { from, to }, `hieu-qua-mon-${from}-${to}.xlsx`)}>
-          Xuất Excel
-        </button>
+        <ExcelButton path="/api/admin/reports/products/excel" params={{ from, to }} filename={`hieu-qua-mon-${from}-${to}.xlsx`} />
       </div>
       <div className="fg">
         <label className="f">

@@ -202,6 +202,7 @@ export function PosMainPage() {
           <label className="f">Ghi chú đơn
             <input className="in" value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          <p className="note">Khách hàng, hạng thành viên, điểm và mã ưu đãi được áp dụng ở màn Thu tiền sau khi tạo đơn.</p>
 
           <div className="sb">
             <b>Tạm tính</b>
