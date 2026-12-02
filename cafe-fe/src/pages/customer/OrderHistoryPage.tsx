@@ -9,8 +9,14 @@ import { useCustomerSession } from '../../stores/customerSession';
 import type { CustomerOrderResponse } from '../../types/customer';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
+import { orderStatusLabel, paymentStatusLabel } from '../../utils/labels';
 
 export function OrderHistoryPage() {
+  const customerId = useCustomerSession(s => s.session?.customer.id);
+  return <OrderHistoryContent key={customerId ?? 'guest'} />;
+}
+
+function OrderHistoryContent() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const add = useCart((s) => s.add);
@@ -25,11 +31,17 @@ export function OrderHistoryPage() {
   const [reviewComment, setReviewComment] = useState('');
   const [reviewError, setReviewError] = useState('');
   const [filter, setFilter] = useState<'ALL' | 'COMPLETED' | 'CANCELLED'>('ALL');
+  const [detailId, setDetailId] = useState<number | null>(null);
 
   const ordersQuery = useQuery({
-    queryKey: ['customer-orders'],
+    queryKey: ['customer-orders', session?.customer.id],
     queryFn: ({ signal }) => customerService.myOrders(signal),
     enabled: Boolean(session),
+  });
+  const detailQuery = useQuery({
+    queryKey: ['customer-order', session?.customer.id, detailId],
+    queryFn: ({ signal }) => customerService.myOrder(detailId!, signal),
+    enabled: Boolean(session) && detailId !== null,
   });
 
   if (!session) {
@@ -207,7 +219,7 @@ export function OrderHistoryPage() {
             <article key={order.id} className="card col g6">
               <div className="sb">
                 <b>Đơn {order.code}</b>
-                <span className={`b ${order.status === 'COMPLETED' ? 'g' : order.status === 'CANCELLED' ? 'r' : 'y'}`}>{order.status}</span>
+                <span className={`b ${order.status === 'COMPLETED' ? 'g' : order.status === 'CANCELLED' ? 'r' : 'y'}`}>{orderStatusLabel(order.status)}</span>
               </div>
               <span className="sm mut">{formatDateTime(order.createdAt)}</span>
               <ul className="col g4" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
@@ -220,6 +232,8 @@ export function OrderHistoryPage() {
               <div className="sb">
                 <b className="num">{formatVnd(order.total)}</b>
                 <div className="row">
+                  {order.guestToken && <Link className="btn s" to={`/orders/${order.guestToken}`}>Theo dõi</Link>}
+                  <button type="button" className="btn s" onClick={() => setDetailId(order.id)}>Chi tiết</button>
                   <button type="button" className="btn s" onClick={() => void handleReorder(order)}>Đặt lại</button>
                   {order.status === 'COMPLETED' && (
                     <button type="button" className="btn s" onClick={() => setReviewOrder(order)}>Đánh giá</button>
@@ -231,6 +245,24 @@ export function OrderHistoryPage() {
         )}
       </div>
 
+      {detailId !== null && (
+        <Modal open title="Chi tiết đơn hàng" onClose={() => setDetailId(null)}>
+          {detailQuery.isPending ? <Skeleton title="Đang tải chi tiết đơn hàng" /> :
+            detailQuery.isError ? <ErrorState title="Không tải được chi tiết đơn hàng" description={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} /> :
+            <div className="col g6">
+              <b>Đơn {detailQuery.data.code}</b>
+              <p>Trạng thái: {orderStatusLabel(detailQuery.data.status)}</p>
+              <p>Thanh toán: {paymentStatusLabel(detailQuery.data.paymentStatus)}</p>
+              {detailQuery.data.items.length ? <ul>{detailQuery.data.items.map((item) => (
+                <li key={item.id}>{item.quantity} × {item.productName} ({item.variantName}) · {formatVnd(item.lineTotal)}</li>
+              ))}</ul> : <p>Đơn hàng chưa có món.</p>}
+              <p>Tạm tính: {formatVnd(detailQuery.data.subtotal)}</p>
+              <p>Giảm giá: {formatVnd(detailQuery.data.discountAmount)}</p>
+              {detailQuery.data.pointsDiscount != null && <p>Giảm bằng điểm: {formatVnd(detailQuery.data.pointsDiscount)}</p>}
+              <b>Tổng cộng: {formatVnd(detailQuery.data.total)}</b>
+            </div>}
+        </Modal>
+      )}
       {reviewOrder && (
         <Modal
           open

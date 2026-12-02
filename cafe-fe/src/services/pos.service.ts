@@ -1,6 +1,6 @@
 import { http } from './http';
 import type { PageResponse } from '../types/api';
-import type { OrderChannel, OrderItemRequest, VnpayCreateResponse } from '../types/customer';
+import type { CustomerProfile, OrderChannel, OrderItemRequest, VnpayCreateResponse } from '../types/customer';
 import type {
   ApprovalResponse,
   CashShiftResponse,
@@ -9,13 +9,74 @@ import type {
   KitchenOrderResponse,
   PaymentMethod,
   PaymentResponse,
+  PosApplyPromotionRequest,
+  PosAvailablePromotion,
+  PosCustomerCreateRequest,
+  PosUpdateItemRequest,
   PosOrderResponse,
+  PosQuoteRequest,
+  PosQuoteResponse,
   ReservationResponse,
   SplitOrderResponse,
   TableStatusResponse,
 } from '../types/pos';
 
 export const posService = {
+  async quote(payload: PosQuoteRequest, signal?: AbortSignal): Promise<PosQuoteResponse> {
+    return (await http.post<PosQuoteResponse>('/api/public/quote', payload, { signal })).data;
+  },
+  async searchCustomers(q?: string, signal?: AbortSignal): Promise<CustomerProfile[]> {
+    return (await http.get<CustomerProfile[]>('/api/pos/customers', { params: { q }, signal })).data;
+  },
+
+  async createCustomer(payload: PosCustomerCreateRequest): Promise<CustomerProfile> {
+    return (await http.post<CustomerProfile>('/api/pos/customers', payload)).data;
+  },
+
+  async attachCustomer(orderId: number, customerId: number | null): Promise<PosOrderResponse> {
+    return (await http.put<PosOrderResponse>(`/api/pos/orders/${orderId}/customer`, { customerId })).data;
+  },
+
+  async redeemPoints(orderId: number, points: number): Promise<PosOrderResponse> {
+    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/points`, { points })).data;
+  },
+
+  async applyVoucher(orderId: number, code: string): Promise<PosOrderResponse> {
+    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/voucher`, { code })).data;
+  },
+
+  async availablePromotions(orderId: number, signal?: AbortSignal): Promise<PosAvailablePromotion[]> {
+    return (await http.get<PosAvailablePromotion[]>(`/api/pos/orders/${orderId}/promotions/available`, { signal })).data;
+  },
+
+  async applyPromotion(orderId: number, payload: PosApplyPromotionRequest = {}): Promise<PosOrderResponse> {
+    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/promotion`, payload)).data;
+  },
+
+  async removePromotion(orderId: number, promotionId?: number): Promise<PosOrderResponse> {
+    return (await http.delete<PosOrderResponse>(`/api/pos/orders/${orderId}/promotion`, { params: { promotionId } })).data;
+  },
+
+  async addItems(orderId: number, items: OrderItemRequest[], key: string): Promise<PosOrderResponse> {
+    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/items`, { items }, { headers: { 'Idempotency-Key': key } })).data;
+  },
+
+  async updateItem(orderId: number, itemId: number, payload: PosUpdateItemRequest): Promise<PosOrderResponse> {
+    return (await http.patch<PosOrderResponse>(`/api/pos/orders/${orderId}/items/${itemId}`, payload)).data;
+  },
+
+  async removeItem(orderId: number, itemId: number): Promise<PosOrderResponse> {
+    return (await http.delete<PosOrderResponse>(`/api/pos/orders/${orderId}/items/${itemId}`)).data;
+  },
+
+  async cancelItem(orderId: number, itemId: number, payload: { reason: string; approvalToken?: string }): Promise<PosOrderResponse> {
+    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/items/${itemId}/cancel`, payload)).data;
+  },
+
+  async startKitchenItem(orderId: number, itemId: number): Promise<PosOrderResponse> {
+    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/items/${itemId}/start`)).data;
+  },
+
   async currentCashShift(register = 'POS-1', signal?: AbortSignal): Promise<CashShiftResponse | null> {
     const res = await http.get<CashShiftResponse>('/api/pos/cash-shifts/current', { params: { register }, signal });
     return res.data ?? null;

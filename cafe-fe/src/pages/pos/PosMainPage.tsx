@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../components/ui';
@@ -6,6 +6,7 @@ import { useCategories, useProducts } from '../../features/menu/queries';
 import { posService } from '../../services/pos.service';
 import { usePosCart } from '../../stores/posCart';
 import type { MenuProduct } from '../../types/menu';
+import type { PosOptionGroup, PosQuoteRequest } from '../../types/pos';
 import { formatVnd } from '../../utils/money';
 
 export function PosMainPage() {
@@ -17,6 +18,9 @@ export function PosMainPage() {
   const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [selectedVariant, setSelectedVariant] = useState<number | null>(null);
+  const [selectedOptions, setSelectedOptions] = useState<number[]>([]);
+  const [selectionError, setSelectionError] = useState('');
 
   const {
     channel, tableId, note, lines, idempotencyKey,
@@ -37,11 +41,28 @@ export function PosMainPage() {
   const categoriesQuery = useCategories();
   const productsQuery = useProducts({ q: q.trim() || undefined, categoryId: categoryId || undefined, size: 50 });
 
-  const draftTotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+  const quotePayload: PosQuoteRequest = {
+    channel, pos: true,
+    items: lines.map(l => ({ variantId: l.variantId, quantity: l.quantity, optionValueIds: l.optionIds })),
+  };
+  const quoteKey = JSON.stringify(quotePayload);
+  const [debouncedQuote, setDebouncedQuote] = useState(quoteKey);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuote(quoteKey), 300);
+    return () => window.clearTimeout(timer);
+  }, [quoteKey]);
+  const quoteQuery = useQuery({
+    queryKey: ['pos-quote', debouncedQuote],
+    queryFn: ({ signal }) => posService.quote(JSON.parse(debouncedQuote) as PosQuoteRequest, signal),
+    enabled: lines.length > 0 && debouncedQuote === quoteKey,
+    retry: false,
+  });
+  const quote = lines.length && debouncedQuote === quoteKey && !quoteQuery.isError ? quoteQuery.data : undefined;
 
   function handleSelectProduct(product: MenuProduct) {
-    if (product.status !== 'ACTIVE' || !product.variants.length) return;
-    if (product.variants.length === 1) {
+    if (product.status !== 'ACTIVE' || product.availableForSale === false || !product.variants.length) return;
+    const groups = (product as MenuProduct & { optionGroups?: PosOptionGroup[] }).optionGroups ?? [];
+    if (product.variants.length === 1 && !groups.length) {
       const v = product.variants[0];
       addLine({
         productId: product.id,
@@ -54,6 +75,9 @@ export function PosMainPage() {
       });
       return;
     }
+    setSelectedVariant(product.variants.length === 1 ? product.variants[0].id : null);
+    setSelectedOptions(groups.flatMap(group => group.values.filter(value => value.default && value.available).map(value => value.id)));
+    setSelectionError('');
     setPickProduct(product);
   }
 
@@ -138,11 +162,12 @@ export function PosMainPage() {
               {productsQuery.data.items.map((p) => {
                 const soldOut = p.status !== 'ACTIVE';
                 return (
-                  <button key={p.id} type="button" className="tbl" disabled={soldOut} onClick={() => handleSelectProduct(p)}>
+                  <button key={p.id} type="button" className="tbl" disabled={soldOut || p.availableForSale === false || !p.variants.length} onClick={() => handleSelectProduct(p)}>
                     <span className="b7">{p.name}</span>
                     <span className="sb" style={{ width: '100%' }}>
                       <span className="num">{p.variants[0] ? formatVnd(p.variants[0].price) : '--'}</span>
-                      {soldOut && <span className="b r">Tạm hết</span>}
+                       {soldOut && <span className="b r">Tạm hết</span>}
+                       {!soldOut && p.availableForSale === false && <span className="b y">Ngoài giờ</span>}
                     </span>
                   </button>
                 );
@@ -186,14 +211,15 @@ export function PosMainPage() {
                 <div key={`${line.variantId}-${line.notes}-${idx}`} className="sb" style={{ padding: '9px 0', borderBottom: '1px solid var(--color-border)' }}>
                   <div className="grow">
                     <div className="b7">{line.productName} ({line.variantName})</div>
-                    <div className="sm mut">{formatVnd(line.unitPrice)}</div>
+                    {(line as typeof line & { optionDescription?: string }).optionDescription && <div className="sm mut">{(line as typeof line & { optionDescription?: string }).optionDescription}</div>}
+                    {quote?.items[idx] && <div className="sm mut">{formatVnd(quote.items[idx].unitPrice)}</div>}
                   </div>
                   <div className="row g4">
                     <button type="button" className="back" aria-label="Bớt món" onClick={() => setQuantity(idx, line.quantity - 1)}>−</button>
                     <span className="b7 num" style={{ minWidth: 18, textAlign: 'center' }}>{line.quantity}</span>
                     <button type="button" className="back" aria-label="Thêm món" onClick={() => setQuantity(idx, line.quantity + 1)}>+</button>
                   </div>
-                  <span className="b7 num r" style={{ minWidth: 78 }}>{formatVnd(line.unitPrice * line.quantity)}</span>
+                  <span className="b7 num r" style={{ minWidth: 78 }}>{quote?.items[idx] ? formatVnd(quote.items[idx].lineTotal) : '—'}</span>
                 </div>
               ))
             )}
@@ -202,11 +228,16 @@ export function PosMainPage() {
           <label className="f">Ghi chú đơn
             <input className="in" value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          <p className="note">Khách hàng, hạng thành viên, điểm và mã ưu đãi được áp dụng ở màn Thu tiền sau khi tạo đơn.</p>
 
           <div className="sb">
             <b>Tạm tính</b>
-            <b className="num" style={{ fontSize: 24 }}>{formatVnd(draftTotal)}</b>
+            <b className="num" style={{ fontSize: 24 }}>{!lines.length ? '—' : quote ? formatVnd(quote.subtotal) : '—'}</b>
           </div>
+          <div className="sb"><b>Tổng cộng</b><b className="num">{quote ? formatVnd(quote.total) : '—'}</b></div>
+          {lines.length > 0 && (debouncedQuote !== quoteKey || quoteQuery.isPending || quoteQuery.isFetching) && <p role="status">Đang báo giá...</p>}
+          {lines.length > 0 && debouncedQuote === quoteKey && quoteQuery.isError && <p role="alert">{quoteQuery.error.message}</p>}
+          {!!quote?.warnings?.length && <p role="status" className="note y">Cảnh báo nguyên liệu: {quote.warnings.join('; ')}</p>}
 
           {warnings.length > 0 && (
             <div role="status" className="note y">Cảnh báo nguyên liệu: {warnings.join('; ')}</div>
@@ -227,27 +258,49 @@ export function PosMainPage() {
 
       {pickProduct && (
         <Modal open title={`Chọn cỡ · ${pickProduct.name}`} onClose={() => setPickProduct(null)}>
+          <div className="col">
           <div className="flex flex-wrap gap-2">
             {pickProduct.variants.map((v) => (
               <Button
                 key={v.id}
                 variant="secondary"
-                onClick={() => {
-                  addLine({
-                    productId: pickProduct.id,
-                    variantId: v.id,
-                    productName: pickProduct.name,
-                    variantName: v.name,
-                    unitPrice: v.price,
-                    notes: '',
-                    optionIds: [],
-                  });
-                  setPickProduct(null);
-                }}
+                aria-pressed={selectedVariant === v.id}
+                onClick={() => setSelectedVariant(v.id)}
               >
                 {v.name} · {formatVnd(v.price)}
               </Button>
             ))}
+          </div>
+          {((pickProduct as MenuProduct & { optionGroups?: PosOptionGroup[] }).optionGroups ?? []).map(group => (
+            <fieldset key={group.id}>
+              <legend>{group.name} {group.required ? '(Bắt buộc)' : '(Tùy chọn)'} · chọn {group.minSelect}–{group.maxSelect}</legend>
+              {group.values.map(value => (
+                <label className="f" key={value.id}>
+                  <input type="checkbox" checked={selectedOptions.includes(value.id)} disabled={!value.available} onChange={e => {
+                    setSelectedOptions(current => e.target.checked ? [...current, value.id] : current.filter(id => id !== value.id));
+                    setSelectionError('');
+                  }} />
+                  {value.name} · {formatVnd(value.price)}{!value.available ? ' · Tạm hết' : ''}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+          {selectionError && <p role="alert">{selectionError}</p>}
+          <button type="button" className="btn p" onClick={() => {
+            const variant = pickProduct.variants.find(v => v.id === selectedVariant);
+            if (!variant) { setSelectionError('Vui lòng chọn cỡ.'); return; }
+            const groups = (pickProduct as MenuProduct & { optionGroups?: PosOptionGroup[] }).optionGroups ?? [];
+            const invalid = groups.find(group => {
+              const count = group.values.filter(value => selectedOptions.includes(value.id)).length;
+              return count < group.minSelect || count > group.maxSelect;
+            });
+            if (invalid) { setSelectionError(`${invalid.name}: chọn từ ${invalid.minSelect} đến ${invalid.maxSelect}.`); return; }
+            const optionDescription = groups.flatMap(group => group.values.filter(value => selectedOptions.includes(value.id)).map(value => `${group.name}: ${value.name}`)).join(', ');
+            const line = { productId: pickProduct.id, variantId: variant.id, productName: pickProduct.name, variantName: variant.name, unitPrice: variant.price, notes: '', optionIds: selectedOptions, optionDescription, quantity: 1 };
+            // Store's addLine merges by variant and note only; append to preserve distinct options.
+            usePosCart.setState(state => ({ lines: [...state.lines, line] }));
+            setPickProduct(null);
+          }}>Thêm vào đơn</button>
           </div>
         </Modal>
       )}

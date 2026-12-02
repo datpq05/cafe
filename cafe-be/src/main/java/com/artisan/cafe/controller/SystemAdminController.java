@@ -5,6 +5,7 @@ import com.artisan.cafe.dto.response.AuditLogResponse;
 import com.artisan.cafe.dto.response.PageResponse;
 import com.artisan.cafe.dto.response.SettingResponse;
 import com.artisan.cafe.service.SystemAdminService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,11 +26,13 @@ public class SystemAdminController {
     private final SystemAdminService service;
 
     @GetMapping("/settings")
+    @Operation(summary = "Lấy cài đặt hệ thống, máy in và định mức kiểm kho")
     public List<SettingResponse> listSettings() {
         return service.listSettings();
     }
 
     @PutMapping("/settings")
+    @Operation(summary = "Cập nhật cài đặt hệ thống, máy in và định mức kiểm kho")
     public List<SettingResponse> updateSettings(@Valid @RequestBody UpdateSettingsRequest request) {
         return service.updateSettings(request);
     }

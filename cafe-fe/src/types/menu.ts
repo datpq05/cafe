@@ -17,9 +17,11 @@ export interface MenuProduct {
   imageUrl: string | null;
   badge: string | null;
   status: 'ACTIVE' | 'SOLD_OUT' | 'INACTIVE';
+  availableForSale?: boolean;
   categoryId: number;
   categoryName: string;
   variants: MenuVariant[];
+  optionGroups?: MenuOptionGroup[];
 }
 export interface ProductFilters {
   categoryId?: number;
@@ -33,4 +35,32 @@ export interface CartLine {
   optionIds: number[];
   quantity: number;
   notes: string;
+  optionLabels?: string[];
+}
+
+export interface MenuOptionGroup {
+  id: number;
+  name: string;
+  kind: 'SUGAR' | 'ICE' | 'TEMPERATURE' | 'TOPPING' | 'OTHER';
+  required: boolean;
+  minSelect: number;
+  maxSelect: number;
+  values: {
+    id: number; groupId: number; name: string; price: number;
+    available: boolean; displayOrder: number; default?: boolean; isDefault?: boolean;
+  }[];
+}
+export interface CartQuoteRequest {
+  channel: 'TAKEAWAY' | 'DINE_IN';
+  items: { variantId: number; quantity: number; optionValueIds: number[]; note?: string }[];
+  promotionCode?: string;
+  points?: number;
+}
+export interface CartQuote {
+  items: { variantId: number; quantity: number; unitPrice: number; lineTotal: number }[];
+  subtotal: number;
+  promotionDiscount: number;
+  pointsDiscount: number;
+  total: number;
+  warnings: string[];
 }

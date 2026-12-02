@@ -1,4 +1,54 @@
-import type { CustomerOrderResponse, KitchenStatus, OrderChannel, OrderSource, OrderStatus, PaymentStatus } from './customer';
+import type { CustomerOrderResponse, KitchenStatus, OrderChannel, OrderItemRequest, OrderSource, OrderStatus, PaymentStatus } from './customer';
+
+export interface PosOptionGroup {
+  id: number;
+  name: string;
+  required: boolean;
+  minSelect: number;
+  maxSelect: number;
+  values: { id: number; name: string; price: number; available: boolean; default: boolean }[];
+}
+
+export interface PosQuoteRequest {
+  channel: OrderChannel;
+  pos: true;
+  items: OrderItemRequest[];
+}
+
+export interface PosQuoteResponse {
+  items: { variantId: number; quantity: number; unitPrice: number; lineTotal: number }[];
+  subtotal: number;
+  promotionDiscount: number;
+  pointsDiscount: number;
+  total: number;
+  warnings: string[];
+}
+
+export interface PosCustomerCreateRequest {
+  fullName: string;
+  phone: string;
+  email?: string;
+}
+
+export interface PosAvailablePromotion {
+  id: number;
+  code: string | null;
+  name: string;
+  kind: string;
+  stackable: boolean;
+  estimatedDiscount: number;
+  best: boolean;
+}
+
+export interface PosApplyPromotionRequest {
+  code?: string;
+  promotionId?: number;
+}
+
+export interface PosUpdateItemRequest {
+  quantity?: number;
+  note?: string;
+}
 
 export type PaymentMethod = 'CASH' | 'BANK_QR' | 'CARD' | 'EWALLET';
 
@@ -33,6 +83,8 @@ export interface OrderPaymentSummary {
 export interface PosOrderResponse extends CustomerOrderResponse {
   warnings?: string[];
   payments: OrderPaymentSummary[];
+  pickupAt?: string | null;
+  cupName?: string | null;
 }
 
 export interface KitchenItemResponse {
@@ -54,6 +106,8 @@ export interface KitchenOrderResponse {
   queueNumber: number | null;
   overdue: boolean;
   createdAt: string;
+  pickupAt?: string | null;
+  cupName?: string | null;
   items: KitchenItemResponse[];
 }
 
@@ -114,6 +168,8 @@ export interface InvoiceDiscountResponse {
 }
 
 export interface InvoiceResponse {
+  /** Chỉ sử dụng nếu backend bổ sung số còn phải thu đã đối soát. */
+  remainingAmount?: number;
   orderId: number;
   orderCode: string;
   businessDate: string;
@@ -210,4 +266,22 @@ export interface MePayslipItem {
   grossPay: number;
   netPay: number;
   confirmedAt: string | null;
+}
+export interface MySwapRequest {
+  id: number;
+  assignmentId: number;
+  workDate: string;
+  templateCode: string | null;
+  startsAt: string;
+  endsAt: string;
+  requestedBy: number;
+  requestedByName: string;
+  swapWith: number | null;
+  swapWithName: string | null;
+  status: string;
+  decidedBy: number | null;
+  createdAt: string;
+  canAccept: boolean;
+  canDecline: boolean;
+  canCancel: boolean;
 }

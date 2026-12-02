@@ -39,6 +39,14 @@ function restoreCustomerSession(): CustomerLoginResponse | null {
   return null;
 }
 
+function leaveTrackingPage() {
+  if (typeof window === 'undefined') return;
+  if (/^\/(?:orders|pay)\/[^/]+\/?$/.test(window.location.pathname)) {
+    window.history.replaceState(null, '', '/orders');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
+}
+
 interface CustomerSessionState {
   session: CustomerLoginResponse | null;
   qrTable: QrTableContext | null;
@@ -58,6 +66,10 @@ export const useCustomerSession = create<CustomerSessionState>((set, get) => ({
   lastGuestToken: typeof window !== 'undefined' ? readJson<string>(window.localStorage, LAST_GUEST_TOKEN_KEY) : null,
   pendingFavoriteProductId: typeof window !== 'undefined' ? readJson<number>(window.sessionStorage, PENDING_FAVORITE_KEY) : null,
   login: (session) => {
+    if (get().session && get().session?.customer.id !== session.customer.id) {
+      leaveTrackingPage();
+      get().setLastGuestToken(null);
+    }
     if (typeof window !== 'undefined') writeJson(window.localStorage, CUSTOMER_SESSION_KEY, session);
     set({ session });
   },
@@ -69,6 +81,8 @@ export const useCustomerSession = create<CustomerSessionState>((set, get) => ({
     set({ session: next });
   },
   logout: () => {
+    if (get().session) leaveTrackingPage();
+    get().setLastGuestToken(null);
     if (typeof window !== 'undefined') writeJson(window.localStorage, CUSTOMER_SESSION_KEY, null);
     set({ session: null });
   },

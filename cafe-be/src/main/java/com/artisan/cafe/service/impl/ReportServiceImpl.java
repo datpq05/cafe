@@ -1,5 +1,6 @@
 package com.artisan.cafe.service.impl;
 
+import com.artisan.cafe.common.enums.DashboardPeriod;
 import com.artisan.cafe.common.enums.ErrorCode;
 import com.artisan.cafe.common.enums.SalesGroupBy;
 import com.artisan.cafe.dto.response.AdminOrderSummaryResponse;
@@ -23,7 +24,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -36,8 +39,28 @@ public class ReportServiceImpl implements ReportService {
     private final ReportReader reader;
 
     @Override
-    public DashboardResponse dashboard() {
-        return reader.readDashboard();
+    @PreAuthorize("hasAuthority('REPORT_VIEW') or (hasAuthority('SHIFT_MANAGE') "
+            + "and #period == T(com.artisan.cafe.common.enums.DashboardPeriod).TODAY)")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public DashboardResponse dashboard(DashboardPeriod period) {
+        LocalDate today = reader.currentBusinessDate();
+        LocalDate from = today.minusDays(period.getDays() - 1L);
+        LocalDate previousFrom = from.minusDays(period.getDays());
+        DashboardResponse response = reader.readDashboard(from, today, previousFrom);
+        response.setPeriod(period);
+        response.setBusinessDate(today);
+        response.setFrom(from);
+        response.setTo(today);
+        response.setPreviousFrom(previousFrom);
+        response.setPreviousTo(from.minusDays(1));
+        long previousRevenue = response.getPreviousRevenue();
+        if (previousRevenue != 0) {
+            // Một chữ số thập phân HALF_UP; khi kỳ trước bằng 0, phần trăm không xác định (null).
+            BigDecimal previous = BigDecimal.valueOf(previousRevenue);
+            response.setRevenueChangePercent(BigDecimal.valueOf(response.getRevenue()).subtract(previous)
+                    .movePointRight(2).divide(previous, 1, RoundingMode.HALF_UP));
+        }
+        return response;
     }
 
     @Override

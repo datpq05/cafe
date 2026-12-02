@@ -55,6 +55,10 @@ export interface PublicOrderResponse {
   queueNumber: number | null;
   ordersAhead: number;
   pickupAt: string | null;
+  cupName?: string | null;
+  estimatedWaitMinutes?: number;
+  estimatedPoints?: number;
+  timeline?: { status: OrderStatus; changedAt: string }[];
   subtotal: number;
   discountAmount: number;
   total: number;
@@ -65,6 +69,7 @@ export interface PublicOrderResponse {
 export interface PublicQueueResponse {
   serving: number[];
   preparing: number[];
+  servingDetails?: { queueNumber: number; itemNames: string[] }[];
 }
 
 export type PaymentProvider = 'VNPAY' | 'MOMO';
@@ -104,6 +109,8 @@ export interface CustomerProfile {
   address: string | null;
   taxCode: string | null;
   companyName: string | null;
+  invoiceEmail?: string | null;
+  unreadNotificationCount?: number;
   pointsBalance: number;
   totalSpent: number;
   tierCode: string;
@@ -141,7 +148,11 @@ export interface CustomerOrderItemResponse {
 }
 
 export interface CustomerOrderResponse {
+  pointsDiscount?: number | null;
   id: number;
+  guestToken?: string | null;
+  cupName?: string | null;
+  pickupAt?: string | null;
   code: string;
   channel: OrderChannel;
   source: OrderSource;
@@ -175,6 +186,10 @@ export interface CustomerLoyaltyResponse {
   currentTier: MembershipTier;
   nextTier: MembershipTier | null;
   amountToNextTier: number;
+  tierQualificationBasis?: string;
+  tierProgressPercent?: number;
+  cheapestRewardPoints?: number | null;
+  pointsToCheapestReward?: number | null;
 }
 
 export interface PointsHistoryEntry {

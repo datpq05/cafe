@@ -1,19 +1,25 @@
 import { useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { EmptyState, Skeleton, Toast } from '../../components/ui';
 import { useCartPreview } from '../../features/menu/queries';
 import { ApiRequestError } from '../../services/http';
 import { publicOrderService } from '../../services/publicOrder.service';
-import { useCart } from '../../stores/cart';
+import { lineKey, useCart } from '../../stores/cart';
 import { useCustomerSession } from '../../stores/customerSession';
 import type { OrderChannel, PublicOrderResponse } from '../../types/customer';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
+import { quoteItems } from '../../features/menu/quote';
+import { formatDateTime } from '../../utils/datetime';
 
 export function CheckoutPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const createOrder = useMutation({ mutationFn: ({ payload, key }: {
+    payload: Parameters<typeof publicOrderService.createOrder>[0]; key: string;
+  }) => publicOrderService.createOrder(payload, key) });
   const { cartItems, clear } = useCart();
-  const { lines, subtotal } = useCartPreview();
   const { session, qrTable, setQrTable, setLastGuestToken } = useCustomerSession();
 
   const [channel, setChannel] = useState<OrderChannel>(qrTable ? 'DINE_IN' : 'TAKEAWAY');
@@ -27,105 +33,61 @@ export function CheckoutPage() {
 
   const [promoCode, setPromoCode] = useState('');
   const [pointsInput, setPointsInput] = useState('');
+  const [pickupAt, setPickupAt] = useState('');
+  const [cupName, setCupName] = useState('');
+  const points = session && pointsInput ? Number(pointsInput) : undefined;
+  const invalidPoints = points !== undefined && (!Number.isSafeInteger(points) || points <= 0);
+  const { lines, subtotal, quote, legacy } = useCartPreview(channel, promoCode.trim() || undefined, invalidPoints ? undefined : points);
   const [voucherCode, setVoucherCode] = useState('');
   const [discountError, setDiscountError] = useState('');
   const [discountNotice, setDiscountNotice] = useState('');
   const [applyingDiscount, setApplyingDiscount] = useState(false);
 
   const createKeyRef = useRef<string>(createIdempotencyKey());
+  const lastPayload = useRef('');
   const pendingQueries = lines.some((l) => l.query.isPending);
-  const unavailable = lines.some((l) => l.amount === null && !l.line.optionIds.length && !l.query.isPending);
+  const unavailable = lines.some(l => !l.query.isPending && (l.query.isError || l.product?.status !== 'ACTIVE' || l.product?.availableForSale === false || !l.product?.variants.some(v => v.id === l.line.variantId)));
 
   async function handleCreateOrder() {
-    if (!cartItems.length || unavailable) return;
+    if (!cartItems.length || unavailable || invalidPoints || (!legacy && !quote.ready)) return;
     setSubmitting(true);
     setErrorMsg('');
     setPriceChangedMsg('');
     try {
       const effectiveChannel: OrderChannel = channel === 'DINE_IN' && qrTable ? 'DINE_IN' : 'TAKEAWAY';
-      const order = await publicOrderService.createOrder(
-        {
-          channel: effectiveChannel,
-          qrToken: effectiveChannel === 'DINE_IN' ? qrTable?.qrToken : undefined,
-          guestName: guestName.trim() || undefined,
-          guestPhone: guestPhone.trim() || undefined,
-          note: note.trim() || undefined,
-          expectedTotal: subtotal ?? undefined,
-          items: cartItems.map((line) => ({
-            variantId: line.variantId,
-            quantity: line.quantity,
-            note: line.notes || undefined,
-            optionValueIds: line.optionIds,
-          })),
-        },
-        createKeyRef.current,
-      );
+      const payload = {
+        channel: effectiveChannel,
+        qrToken: effectiveChannel === 'DINE_IN' ? qrTable?.qrToken : undefined,
+        guestName: guestName.trim() || undefined,
+        guestPhone: guestPhone.trim() || undefined,
+        note: note.trim() || undefined,
+        expectedTotal: subtotal ?? undefined,
+        promotionCode: promoCode.trim() || undefined,
+        points,
+        pickupAt: effectiveChannel === 'TAKEAWAY' && pickupAt ? `${pickupAt}:00+07:00` : undefined,
+        cupName: effectiveChannel === 'TAKEAWAY' ? cupName.trim() || undefined : undefined,
+        items: quoteItems(cartItems),
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (lastPayload.current && lastPayload.current !== fingerprint) createKeyRef.current = createIdempotencyKey();
+      lastPayload.current = fingerprint;
+      const order = await createOrder.mutateAsync({ payload, key: createKeyRef.current });
       setLastGuestToken(order.guestToken);
       setCreatedOrder(order);
       clear();
+      void queryClient.invalidateQueries({ queryKey: ['public-quote'] });
+      void queryClient.invalidateQueries({ queryKey: ['customer'] });
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === 'PRICE_CHANGED') {
         setPriceChangedMsg(err.message || 'Giá món đã thay đổi trên hệ thống. Vui lòng kiểm tra lại và xác nhận đặt lại.');
         createKeyRef.current = createIdempotencyKey();
         await Promise.all(lines.map((l) => l.query.refetch()));
+        await quote.refetch();
       } else {
         setErrorMsg(err instanceof Error ? err.message : 'Không thể tạo đơn hàng.');
       }
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleApplyPromo() {
-    if (!createdOrder || !promoCode.trim()) return;
-    setApplyingDiscount(true);
-    setDiscountError('');
-    setDiscountNotice('');
-    try {
-      const updated = await publicOrderService.applyPromotion(createdOrder.guestToken, promoCode);
-      setCreatedOrder(updated);
-      setDiscountNotice('Đã áp mã khuyến mãi.');
-    } catch (err) {
-      setDiscountError(err instanceof Error ? err.message : 'Không áp dụng được mã khuyến mãi.');
-    } finally {
-      setApplyingDiscount(false);
-    }
-  }
-
-  async function handleRemovePromo() {
-    if (!createdOrder) return;
-    setApplyingDiscount(true);
-    setDiscountError('');
-    try {
-      const updated = await publicOrderService.removePromotion(createdOrder.guestToken);
-      setCreatedOrder(updated);
-      setPromoCode('');
-      setDiscountNotice('Đã gỡ mã khuyến mãi.');
-    } catch (err) {
-      setDiscountError(err instanceof Error ? err.message : 'Không gỡ được khuyến mãi.');
-    } finally {
-      setApplyingDiscount(false);
-    }
-  }
-
-  async function handleRedeemPoints() {
-    if (!createdOrder) return;
-    const pts = Number(pointsInput);
-    if (!Number.isSafeInteger(pts) || pts <= 0) {
-      setDiscountError('Số điểm muốn đổi phải là số nguyên dương.');
-      return;
-    }
-    setApplyingDiscount(true);
-    setDiscountError('');
-    setDiscountNotice('');
-    try {
-      const updated = await publicOrderService.redeemPoints(createdOrder.guestToken, pts);
-      setCreatedOrder(updated);
-      setDiscountNotice(`Đã đổi ${pts} điểm.`);
-    } catch (err) {
-      setDiscountError(err instanceof Error ? err.message : 'Không đổi được điểm.');
-    } finally {
-      setApplyingDiscount(false);
     }
   }
 
@@ -172,29 +134,9 @@ export function CheckoutPage() {
 
           <section className="card col">
             <h2>Ưu đãi & điểm thưởng</h2>
-            <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap' }}>
-              <label className="f grow">Mã khuyến mãi
-                <input className="in" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="VD: GIAM10" />
-              </label>
-              <button type="button" className="btn" disabled={applyingDiscount || !promoCode.trim()} onClick={() => void handleApplyPromo()}>
-                Áp mã
-              </button>
-              {createdOrder.discountAmount > 0 && (
-                <button type="button" className="btn" disabled={applyingDiscount} onClick={() => void handleRemovePromo()}>
-                  Gỡ mã
-                </button>
-              )}
-            </div>
+            <p className="mut">Mã ưu đãi và điểm đã được xác nhận khi đặt đơn.</p>
             {session && (
               <>
-                <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap' }}>
-                  <label className="f grow">Đổi điểm
-                    <input className="in" type="number" value={pointsInput} onChange={(e) => setPointsInput(e.target.value)} placeholder="Số điểm" />
-                  </label>
-                  <button type="button" className="btn" disabled={applyingDiscount} onClick={() => void handleRedeemPoints()}>
-                    Đổi điểm
-                  </button>
-                </div>
                 <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap' }}>
                   <label className="f grow">Mã phiếu quà (UUID)
                     <input className="in" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} />
@@ -215,7 +157,7 @@ export function CheckoutPage() {
             <b className="num" style={{ fontSize: 20 }}>{formatVnd(createdOrder.total)}</b>
           </div>
           <button type="button" className="btn a" onClick={() => void navigate(`/pay/${createdOrder.guestToken}`)}>
-            Thanh toán VNPAY · {formatVnd(createdOrder.total)}
+            Thanh toán MoMo / VNPAY · {formatVnd(createdOrder.total)}
           </button>
           {createdOrder.channel === 'DINE_IN' && (
             <button type="button" className="btn" onClick={() => void navigate(`/orders/${createdOrder.guestToken}`)}>
@@ -266,6 +208,32 @@ export function CheckoutPage() {
             <label className="f">Ghi chú đơn hàng
               <input className="in" value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
+            {channel === 'TAKEAWAY' && <>
+              <label className="f">Giờ lấy món (giờ Việt Nam)
+                <input className="in" type="datetime-local" value={pickupAt} onChange={e => setPickupAt(e.target.value)} />
+              </label>
+              <p className="mut sm">{pickupAt ? `Hẹn lấy: ${formatDateTime(`${pickupAt}:00+07:00`)}` : 'Để trống để lấy sớm nhất.'}</p>
+              <label className="f">Tên ghi trên ly
+                <input className="in" maxLength={100} value={cupName} onChange={e => setCupName(e.target.value)} />
+              </label>
+            </>}
+            <section className="card col">
+              <h2>Ưu đãi & điểm thưởng</h2>
+              <label className="f">Mã ưu đãi
+                <input className="in" maxLength={100} value={promoCode} onChange={e => setPromoCode(e.target.value)} placeholder="Nhập mã khuyến mãi" />
+              </label>
+              {session && <label className="f">Dùng X điểm
+                <input className="in" type="number" min={1} step={1} value={pointsInput} onChange={e => setPointsInput(e.target.value)} placeholder="Số điểm muốn dùng" />
+              </label>}
+              {invalidPoints && <p role="alert">Số điểm muốn dùng phải là số nguyên dương.</p>}
+              {quote.calculating && <p role="status">Đang tính tổng từ hệ thống…</p>}
+              {quote.error && !legacy && <p role="alert">{quote.error.message} <button type="button" className="btn" onClick={() => void quote.refetch()}>Thử lại</button></p>}
+              {quote.ready && <>
+                <div className="sb"><span>Tạm tính món</span><span>{formatVnd(quote.data!.subtotal)}</span></div>
+                <div className="sb"><span>Giảm mã ưu đãi</span><span>{formatVnd(quote.data!.promotionDiscount)}</span></div>
+                <div className="sb"><span>Giảm từ điểm</span><span>{formatVnd(quote.data!.pointsDiscount)}</span></div>
+              </>}
+            </section>
 
             <section className="card col">
               <h2>Món đã chọn</h2>
@@ -273,9 +241,10 @@ export function CheckoutPage() {
               {lines.map(({ line, product, amount }) => {
                 const variant = product?.variants.find((v) => v.id === line.variantId);
                 return (
-                  <div key={`${line.productId}-${line.variantId}-${line.notes}`} className="sb">
+                  <div key={lineKey(line)} className="sb">
                     <span>
                       {line.quantity} × {product?.name ?? `Món #${line.productId}`} {variant ? `(${variant.name})` : ''}
+                      {!!line.optionLabels?.length && <small className="mut block">{line.optionLabels.join(', ')}</small>}
                     </span>
                     <span className="num">{amount !== null ? formatVnd(amount) : 'Chờ xác nhận'}</span>
                   </div>
@@ -306,7 +275,7 @@ export function CheckoutPage() {
             <b className="num" style={{ fontSize: 20 }}>{subtotal !== null ? formatVnd(subtotal) : 'Chưa xác định'}</b>
           </div>
         )}
-        <button type="button" className="btn a" disabled={!hasCart || unavailable || submitting} onClick={() => void handleCreateOrder()}>
+        <button type="button" className="btn a" disabled={!hasCart || unavailable || invalidPoints || (!legacy && !quote.ready) || submitting} onClick={() => void handleCreateOrder()}>
           {submitting ? 'Đang tạo đơn...' : priceChangedMsg ? 'Xác nhận đặt theo giá mới' : 'Xác nhận đặt món'}
         </button>
       </div>

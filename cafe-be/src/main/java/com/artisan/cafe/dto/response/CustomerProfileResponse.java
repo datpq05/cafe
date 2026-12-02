@@ -17,6 +17,8 @@ public class CustomerProfileResponse {
     private String address;
     private String taxCode;
     private String companyName;
+    private String invoiceEmail;
+    private long unreadNotificationCount;
     private long pointsBalance;
     private long totalSpent;
     private String tierCode;

@@ -8,7 +8,7 @@ import { useCustomerSession } from '../../stores/customerSession';
 import type { OrderStatus } from '../../types/customer';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
-import { orderStatusLabel } from '../../utils/labels';
+import { kitchenStatusLabel, orderStatusLabel, paymentStatusLabel } from '../../utils/labels';
 
 const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'PENDING', label: 'Chờ xác nhận' },
@@ -31,7 +31,7 @@ export function OrderTrackingPage() {
   }, [guestToken, setLastGuestToken]);
 
   const query = useQuery({
-    queryKey: ['public-order-track', guestToken],
+    queryKey: ['public-order-track', session?.customer.id ?? null, guestToken],
     queryFn: ({ signal }) => publicOrderService.trackOrder(guestToken, signal),
     enabled: Boolean(guestToken),
     refetchInterval: (q) => {
@@ -106,6 +106,7 @@ export function OrderTrackingPage() {
             <span className="sm">Số gọi của bạn</span>
             <b className="num" style={{ fontSize: 52, lineHeight: 1.1 }}>{order.queueNumber ?? '--'}</b>
             {order.ordersAhead > 0 && <span>Còn {order.ordersAhead} đơn phía trước.</span>}
+            {order.estimatedWaitMinutes != null && <span>Thời gian chờ ước tính: {order.estimatedWaitMinutes} phút</span>}
           </section>
         ) : null}
 
@@ -117,9 +118,12 @@ export function OrderTrackingPage() {
           <div className="sb">
             <span>Thanh toán</span>
             <span className={`b ${order.paymentStatus === 'PAID' ? 'g' : 'y'}`}>
-              {order.paymentStatus === 'PAID' ? 'Đã thanh toán' : order.paymentStatus}
+              {paymentStatusLabel(order.paymentStatus)}
             </span>
           </div>
+          {order.pickupAt && <div>Giờ lấy món: {formatDateTime(order.pickupAt)}</div>}
+          {order.cupName && <div>Tên trên ly: {order.cupName}</div>}
+          {order.estimatedPoints != null && order.estimatedPoints > 0 && <div>Nhận {order.estimatedPoints} điểm khi hoàn thành và thanh toán</div>}
           <div className="sb mut sm">
             <span>Tạo lúc</span>
             <span>{formatDateTime(order.createdAt)}</span>
@@ -148,18 +152,20 @@ export function OrderTrackingPage() {
                     <b className={reached ? 'acc' : 'mut'}>{step.label}</b>
                   </span>
                   {idx === activeStep && <span className="b u">Hiện tại</span>}
+                  {order.timeline?.find((entry) => entry.status === step.status)?.changedAt && <time>{formatDateTime(order.timeline.find((entry) => entry.status === step.status)!.changedAt)}</time>}
                 </li>
               );
             })}
           </ol>
         )}
+        {cancelled && order.timeline && <ol className="card col" aria-label="Lịch sử trạng thái đơn hàng">{order.timeline.map((entry, index) => <li key={`${entry.status}-${index}`}>{orderStatusLabel(entry.status)} · {formatDateTime(entry.changedAt)}</li>)}</ol>}
 
         <section className="card col g6">
           <h2>Chi tiết món</h2>
           {order.items.map((item, idx) => (
             <div key={`${item.productName}-${idx}`} className="sb">
               <span>
-                {item.quantity} × {item.productName} ({item.variantName}) · <span className="mut sm">{item.kitchenStatus}</span>
+                {item.quantity} × {item.productName} ({item.variantName}) · <span className="mut sm">{kitchenStatusLabel(item.kitchenStatus)}</span>
               </span>
               <span className="num">{formatVnd(item.lineTotal)}</span>
             </div>
@@ -176,7 +182,7 @@ export function OrderTrackingPage() {
       {order.paymentStatus !== 'PAID' && !cancelled && (
         <div className="ft">
           <button type="button" className="btn a full" onClick={() => void navigate(`/pay/${order.guestToken}`)}>
-            Thanh toán VNPAY
+            Thanh toán MoMo / VNPAY
           </button>
         </div>
       )}

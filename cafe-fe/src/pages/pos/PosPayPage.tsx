@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   Button,
+  ConfirmDialog,
   ErrorState,
   Input,
   Modal,
@@ -17,6 +18,11 @@ import { publicOrderService } from '../../services/publicOrder.service';
 import type { PaymentProvider, VnpayCreateResponse } from '../../types/customer';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
+import { useSession } from '../../stores/session';
+import type { CustomerProfile } from '../../types/customer';
+import type { PosOrderResponse } from '../../types/pos';
+import { paymentStatusLabel } from '../../utils/labels';
+import { calculateChange } from '../../features/pos/change';
 
 type PayTab = 'CASH' | PaymentProvider;
 
@@ -39,6 +45,9 @@ export function PosPayPage() {
   const [discountReason, setDiscountReason] = useState('');
   const [pinError, setPinError] = useState('');
   const [printOpen, setPrintOpen] = useState(false);
+  const [benefitsOpen, setBenefitsOpen] = useState(false);
+  const [benefitsBusy, setBenefitsBusy] = useState(false);
+  const canEditBenefits = useSession((s) => s.session?.employee.permissions.includes('ORDER_CREATE') ?? false);
 
   const cashKeyRef = useRef(createIdempotencyKey());
   const gatewayKeyRef = useRef<Record<PaymentProvider, string>>({
@@ -58,6 +67,12 @@ export function PosPayPage() {
     queryKey: ['pos-cash-shift', 'POS-1'],
     queryFn: ({ signal }) => posService.currentCashShift('POS-1', signal),
     retry: false,
+  });
+  const invoiceQuery = useQuery({
+    queryKey: ['pos-invoice', orderId],
+    queryFn: ({ signal }) => posService.getInvoice(orderId, signal),
+    enabled: Number.isSafeInteger(orderId) && orderId > 0,
+    refetchInterval: gatewayInfo ? 3000 : false,
   });
 
   const gatewaysQuery = useQuery({
@@ -87,11 +102,11 @@ export function PosPayPage() {
       </div>
     );
   }
-
   const order = orderQuery.data;
-  const paidSoFar = order.payments.filter((p) => p.status === 'PAID').reduce((s, p) => s + p.amount, 0);
-  const remaining = Math.max(0, order.total - paidSoFar);
-  const changeDue = Math.max(0, tendered - remaining);
+  const paidSoFar = invoiceQuery.data?.netPaidTotal;
+  const hasRemaining = invoiceQuery.data?.remainingAmount != null;
+  const remaining = invoiceQuery.data?.remainingAmount ?? 0;
+  const changeDue = calculateChange(tendered, remaining);
   const gateways = gatewaysQuery.data ?? [];
   const gatewayAmount = gatewayAmountOverride ?? remaining;
 
@@ -118,7 +133,7 @@ export function PosPayPage() {
   }
 
   async function handleCashPay() {
-    if (payingRef.current || !validMoney || tendered < remaining || remaining <= 0) return;
+    if (!hasRemaining || benefitsBusy || payingRef.current || !validMoney || tendered < remaining || remaining <= 0) return;
     payingRef.current = true;
     setPaying(true);
     setPayError('');
@@ -130,6 +145,7 @@ export function PosPayPage() {
       );
       cashKeyRef.current = createIdempotencyKey();
       await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
+      await qc.invalidateQueries({ queryKey: ['pos-invoice', orderId] });
       setPrintOpen(true);
     } catch (err) {
       setPayError(err instanceof Error ? err.message : 'Thu tiền thất bại.');
@@ -140,7 +156,7 @@ export function PosPayPage() {
   }
 
   async function handleStartGateway(provider: PaymentProvider) {
-    if (payingRef.current || gatewayOutOfRange || !validGatewayAmount || gatewayAmount <= 0) return;
+    if (!hasRemaining || benefitsBusy || payingRef.current || gatewayOutOfRange || !validGatewayAmount || gatewayAmount <= 0) return;
     payingRef.current = true;
     setPaying(true);
     setPayError('');
@@ -171,6 +187,7 @@ export function PosPayPage() {
       const cancelled = await posService.cancelPayment(gatewayInfo.paymentId);
       setGatewayInfo(null);
       await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
+      await qc.invalidateQueries({ queryKey: ['pos-invoice', orderId] });
       if (cancelled.status === 'PAID') {
         void navigate(`/pos/orders/${orderId}`);
       }
@@ -202,6 +219,7 @@ export function PosPayPage() {
       });
       setDiscountOpen(false);
       await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
+      await qc.invalidateQueries({ queryKey: ['pos-invoice', orderId] });
     } catch (err) {
       setPinError(err instanceof Error ? err.message : 'Duyệt PIN giảm giá không thành công.');
     }
@@ -215,7 +233,7 @@ export function PosPayPage() {
         <div>
           <h1>Thu tiền đơn {order.code}</h1>
           <p className="mut">
-            <span className={`b ${order.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{order.paymentStatus}</span>
+            <span className={`b ${order.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{paymentStatusLabel(order.paymentStatus)}</span>
           </p>
         </div>
         <div className="row">
@@ -240,17 +258,29 @@ export function PosPayPage() {
             <span>Giảm giá</span>
             <span className="num ok">-{formatVnd(order.discountAmount)}</span>
           </div>
+          {canEditBenefits && (
+            <>
+              <button type="button" className="btn" disabled={benefitsBusy} aria-expanded={benefitsOpen} onClick={() => setBenefitsOpen(!benefitsOpen)}>
+                Khách hàng & ưu đãi
+              </button>
+              {benefitsOpen && (
+                <OrderBenefits order={order} onBusy={setBenefitsBusy}
+                  blocked={paying || !!gatewayInfo || order.paymentStatus === 'PENDING' || order.paymentStatus === 'PAID' || order.status === 'CANCELLED' || order.status === 'COMPLETED'} />
+              )}
+            </>
+          )}
           <div className="sb">
             <span>Đã thu</span>
-            <span className="num">{formatVnd(paidSoFar)}</span>
+            <span className="num">{paidSoFar == null ? '—' : formatVnd(paidSoFar)}</span>
           </div>
           <hr className="hr" />
           <div className="sb">
             <h2>Còn phải thu</h2>
-            <b className="num" style={{ fontSize: 34 }}>{formatVnd(remaining)}</b>
+            <b className="num" style={{ fontSize: 34 }}>{hasRemaining ? formatVnd(remaining) : '—'}</b>
           </div>
+          {invoiceQuery.isPending ? <p role="status">Đang tải số tiền thanh toán...</p> : invoiceQuery.isError ? <ErrorState description={invoiceQuery.error.message} onRetry={() => void invoiceQuery.refetch()} /> : !hasRemaining && <p role="alert">Máy chủ chưa cung cấp số tiền còn phải thu đã đối soát. Không thể thu tiền; vui lòng liên hệ quản trị viên.</p>}
           {order.paymentStatus !== 'PAID' && (
-            <button type="button" className="btn" onClick={() => setDiscountOpen(true)}>
+            <button type="button" className="btn" disabled={benefitsBusy} onClick={() => setDiscountOpen(true)}>
               Giảm giá tay (PIN)
             </button>
           )}
@@ -275,16 +305,16 @@ export function PosPayPage() {
                 <MoneyInput label="Tiền khách đưa" value={tendered} onChange={setTendered} onValidityChange={setValidMoney} />
                 <div className="sb">
                   <h2>Tiền thối lại</h2>
-                  <b className="num ok" style={{ fontSize: 34 }}>{formatVnd(changeDue)}</b>
+                  <b className="num ok" style={{ fontSize: 34 }}>{hasRemaining ? formatVnd(changeDue) : '—'}</b>
                 </div>
                 {payError && <p role="alert" className="bad">{payError}</p>}
                 <button
                   type="button"
                   className="btn a full"
-                  disabled={!shiftQuery.data || !validMoney || tendered < remaining || remaining <= 0 || paying}
+                  disabled={!hasRemaining || benefitsBusy || !shiftQuery.data || !validMoney || tendered < remaining || remaining <= 0 || paying}
                   onClick={() => void handleCashPay()}
                 >
-                  {paying ? 'Đang ghi nhận...' : `Xác nhận thu ${formatVnd(remaining)}`}
+                  {paying ? 'Đang ghi nhận...' : hasRemaining ? `Xác nhận thu ${formatVnd(remaining)}` : 'Xác nhận thu'}
                 </button>
               </div>
             ) : activeGateway ? (
@@ -322,7 +352,7 @@ export function PosPayPage() {
                       onChange={setGatewayAmountOverride}
                       onValidityChange={setValidGatewayAmount}
                     />
-                    {gatewayOutOfRange && (
+                    {hasRemaining && gatewayOutOfRange && (
                       <p role="alert" className="bad">
                         Số tiền qua {activeGateway.name} phải từ {formatVnd(activeGateway.minAmount)} đến{' '}
                         {formatVnd(Math.min(remaining, activeGateway.maxAmount))}.
@@ -332,7 +362,7 @@ export function PosPayPage() {
                     <button
                       type="button"
                       className="btn a full"
-                      disabled={paying || remaining <= 0 || !validGatewayAmount || gatewayOutOfRange}
+                      disabled={!hasRemaining || benefitsBusy || paying || remaining <= 0 || !validGatewayAmount || gatewayOutOfRange}
                       onClick={() => void handleStartGateway(activeGateway.provider)}
                     >
                       {paying ? `Đang tạo mã ${activeGateway.name}...` : `Tạo mã thanh toán ${activeGateway.name}`}
@@ -388,5 +418,158 @@ export function PosPayPage() {
         </Modal>
       )}
     </>
+  );
+}
+
+function OrderBenefits({ order, blocked, onBusy }: {
+  order: PosOrderResponse;
+  blocked: boolean;
+  onBusy: (busy: boolean) => void;
+}) {
+  const qc = useQueryClient();
+  const [phone, setPhone] = useState('');
+  const [search, setSearch] = useState('');
+  // Danh sách khách hiện như cũ; đóng lại sau khi đã gắn khách, mở lại khi tìm hoặc tạo khách.
+  const [showResults, setShowResults] = useState(true);
+  const [fullName, setFullName] = useState('');
+  const [code, setCode] = useState('');
+  const [voucher, setVoucher] = useState('');
+  const [points, setPoints] = useState('');
+  const [confirmation, setConfirmation] = useState<'points' | 'voucher' | 'promotion' | 'customer' | null>(null);
+  const customers = useQuery({
+    queryKey: ['pos-customers', search],
+    queryFn: ({ signal }) => posService.searchCustomers(search, signal),
+  });
+  const linkedCustomers = useQuery({
+    queryKey: ['pos-customers', ''],
+    queryFn: ({ signal }) => posService.searchCustomers('', signal),
+    enabled: order.customerId !== null,
+  });
+  const invoice = useQuery({
+    queryKey: ['pos-invoice', order.id],
+    queryFn: ({ signal }) => posService.getInvoice(order.id, signal),
+  });
+  const promotions = useQuery({
+    queryKey: ['pos-promotions', order.id],
+    queryFn: ({ signal }) => posService.availablePromotions(order.id, signal),
+    enabled: !blocked,
+  });
+  const action = useMutation({
+    mutationFn: (fn: () => Promise<unknown>) => fn(),
+    onMutate: () => onBusy(true),
+    onSuccess: async () => {
+      setConfirmation(null);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['pos-order', order.id] }),
+        qc.invalidateQueries({ queryKey: ['pos-orders'] }),
+        qc.invalidateQueries({ queryKey: ['pos-invoice', order.id] }),
+        qc.invalidateQueries({ queryKey: ['pos-promotions', order.id] }),
+        qc.invalidateQueries({ queryKey: ['pos-customers'] }),
+        qc.invalidateQueries({ queryKey: ['pos-tables'] }),
+      ]);
+    },
+    onSettled: () => onBusy(false),
+    onError: () => {
+      setConfirmation(null);
+      void qc.invalidateQueries({ queryKey: ['pos-order', order.id] });
+      void qc.invalidateQueries({ queryKey: ['pos-invoice', order.id] });
+    },
+  });
+  const disabled = blocked || action.isPending;
+  const customer = [...(customers.data ?? []), ...(linkedCustomers.data ?? [])].find(c => c.id === order.customerId)
+    ?? qc.getQueryData<CustomerProfile>(['pos-customer', order.customerId]);
+  const pointsUsed = invoice.data?.pointsUsed ?? 0;
+  const pointsValid = /^[1-9]\d*$/.test(points) && Number.isSafeInteger(Number(points));
+  const voucherValid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(voucher.trim());
+
+  function confirm() {
+    if (disabled) return;
+    if (confirmation === 'points') action.mutate(() => posService.redeemPoints(order.id, Number(points)));
+    if (confirmation === 'voucher') action.mutate(() => posService.applyVoucher(order.id, voucher.trim()));
+    if (confirmation === 'promotion') action.mutate(() => posService.removePromotion(order.id));
+    if (confirmation === 'customer') action.mutate(() => posService.attachCustomer(order.id, null));
+  }
+
+  return (
+    <div className="col">
+      {order.customerId ? (
+        <div className="opt">
+          <b>{customer?.fullName ?? `Khách #${order.customerId}`}</b>
+          {customer ? <span className="b">{customer.tierName} · {customer.pointsBalance} điểm</span>
+            : <span className="mut">Tìm SĐT khách để xem hạng và điểm.</span>}
+          <button type="button" className="btn" disabled={disabled || pointsUsed > 0} onClick={() => setConfirmation('customer')}>Gỡ khách</button>
+        </div>
+      ) : <p className="note">Khách vãng lai · Gắn khách để nhận ưu đãi hạng và đổi điểm.</p>}
+      {blocked && <p className="note y">Không thể đổi ưu đãi khi đơn đã kết thúc hoặc đang thanh toán.</p>}
+      {action.isError && <p role="alert" className="bad">{action.error.message}</p>}
+      {action.isPending && <p role="status">Đang cập nhật đơn...</p>}
+      {invoice.isPending ? <p role="status">Đang tải ưu đãi đã áp dụng...</p>
+        : invoice.isError ? <ErrorState description={invoice.error.message} onRetry={() => void invoice.refetch()} />
+          : <>
+            {invoice.data.discounts.filter(d => d.kind === 'TIER').map(d => (
+              <div className="sb" key={d.id}><span>Ưu đãi hạng{customer ? ` ${customer.tierName} ${customer.tierDiscountPercent}%` : ''}</span><span className="num ok">-{formatVnd(d.amount)}</span></div>
+            ))}
+            {pointsUsed > 0 && <div className="sb"><span>Đã đổi {pointsUsed} điểm</span><span className="num ok">-{formatVnd(invoice.data.pointsDiscount)}</span></div>}
+          </>}
+      <label className="f">Số điện thoại khách
+        <input className="in" type="tel" value={phone} onChange={e => setPhone(e.target.value)} />
+      </label>
+      <button type="button" className="btn" disabled={disabled || !phone.trim()} onClick={() => {
+        setShowResults(true);
+        if (search === phone.trim()) void customers.refetch();
+        else setSearch(phone.trim());
+      }}>Tìm khách</button>
+      {!showResults ? null : customers.isPending ? <p role="status">Đang tìm khách...</p>
+        : customers.isError ? <ErrorState description={customers.error.message} onRetry={() => void customers.refetch()} />
+          : !customers.data.length ? <p className="note">Không tìm thấy khách. Có thể tạo khách mới.</p>
+            : customers.data.map(c => (
+              <button type="button" className="btn" key={c.id} disabled={disabled || pointsUsed > 0} onClick={() => {
+                qc.setQueryData(['pos-customer', c.id], c);
+                action.mutate(() => posService.attachCustomer(order.id, c.id), { onSuccess: () => setShowResults(false) });
+              }}>Gắn {c.fullName} · {c.phone} · {c.tierName} · {c.pointsBalance} điểm</button>
+            ))}
+      <label className="f">Tên khách mới
+        <input className="in" value={fullName} onChange={e => setFullName(e.target.value)} />
+      </label>
+      <button type="button" className="btn" disabled={disabled || !fullName.trim() || !phone.trim()} onClick={() => action.mutate(async () => {
+        const created = await posService.createCustomer({ fullName: fullName.trim(), phone: phone.trim() });
+        qc.setQueryData(['pos-customer', created.id], created);
+        setSearch(phone.trim());
+        setShowResults(true);
+        setFullName('');
+      })}>Tạo khách</button>
+      <hr className="hr" />
+      <h3>Mã ưu đãi</h3>
+      <label className="f">Mã ưu đãi
+        <input className="in" value={code} onChange={e => setCode(e.target.value)} />
+      </label>
+      <div className="row">
+        <button type="button" className="btn" disabled={disabled || !code.trim()} onClick={() => action.mutate(() => posService.applyPromotion(order.id, { code: code.trim() }))}>Áp mã</button>
+        <button type="button" className="btn" disabled={disabled} onClick={() => action.mutate(() => posService.applyPromotion(order.id))}>Chọn ưu đãi tự động</button>
+        <button type="button" className="btn d" disabled={disabled} onClick={() => setConfirmation('promotion')}>Gỡ khuyến mãi</button>
+      </div>
+      {!blocked && (promotions.isPending ? <p role="status">Đang tải khuyến mãi...</p>
+        : promotions.isError ? <ErrorState description={promotions.error.message} onRetry={() => void promotions.refetch()} />
+          : !promotions.data.length ? <p className="note">Không có khuyến mãi phù hợp.</p>
+            : promotions.data.map(p => (
+              <button type="button" className="opt" key={p.id} disabled={disabled} onClick={() => action.mutate(() => posService.applyPromotion(order.id, { promotionId: p.id }))}>
+                Chọn {p.name} · giảm dự kiến {formatVnd(p.estimatedDiscount)}{p.best ? ' · Tốt nhất' : ''}{p.stackable ? ' · Dùng chung ưu đãi hạng' : ' · Không dùng chung ưu đãi hạng'}
+              </button>
+            )))}
+      <label className="f">Số điểm đổi
+        <input className="in" type="number" min="1" step="1" value={points} onChange={e => setPoints(e.target.value)} />
+      </label>
+      <p className="note">Chỉ đổi điểm một lần ngay trước thu tiền. Không thể gỡ điểm đã đổi trừ khi hủy đơn.</p>
+      <button type="button" className="btn" disabled={disabled || !order.customerId || !pointsValid || pointsUsed > 0 || !invoice.isSuccess} onClick={() => setConfirmation('points')}>Đổi điểm</button>
+      <label className="f">Mã phiếu quà
+        <input className="in" value={voucher} onChange={e => setVoucher(e.target.value)} placeholder="Mã UUID trên phiếu quà" />
+      </label>
+      <button type="button" className="btn" disabled={disabled || !order.customerId || !voucherValid} onClick={() => setConfirmation('voucher')}>Áp phiếu quà</button>
+      <ConfirmDialog open={confirmation !== null}
+        title={confirmation === 'points' ? 'Xác nhận đổi điểm' : confirmation === 'voucher' ? 'Sử dụng phiếu quà' : confirmation === 'customer' ? 'Gỡ khách khỏi đơn' : 'Gỡ khuyến mãi'}
+        description={confirmation === 'points' ? `Đổi ${points} điểm cho đơn này? Không thể gỡ điểm đã đổi.` : 'Xác nhận cập nhật ưu đãi trên đơn? Tổng tiền sẽ do máy chủ tính lại.'}
+        confirmLabel={confirmation === 'points' ? 'Xác nhận đổi điểm' : 'Xác nhận'}
+        loading={action.isPending} onConfirm={confirm} onCancel={() => { if (!action.isPending) setConfirmation(null); }} />
+    </div>
   );
 }

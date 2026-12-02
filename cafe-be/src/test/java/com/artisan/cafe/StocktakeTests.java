@@ -61,6 +61,100 @@ class StocktakeTests extends OrderTestBase {
     }
 
     @Test
+    void tiLeHaoHutLamTronHalfUpSoVoiNguongTruocKhiLamTronVaKhongChiaChoKhong() throws Exception {
+        long supplier = fixtures.supplier(Fixtures.unique("NCC-LOSS"));
+        long ingredient = fixtures.ingredient(Fixtures.unique("LOSS"), Fixtures.unique("Matcha"), "RAW", "g");
+        long empty = fixtures.ingredient(Fixtures.unique("EMPTY"), Fixtures.unique("Cacao"), "RAW", "g");
+        long fractional = fixtures.ingredient(Fixtures.unique("FRACTION"), Fixtures.unique("Bột"), "RAW", "g");
+        fixtures.receiveStock(managerId, supplier, ingredient, null, new BigDecimal("20000"), 1);
+
+        long atLimit = draftCount(ingredient, 19600);
+        mvc.perform(post("/api/admin/stock-documents/" + atLimit + "/submit")
+                        .header("Authorization", serverToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actualLossPercent").value(2))
+                .andExpect(jsonPath("$.overLossLimit").value(false));
+
+        // 401/20000 = 2,005%; làm tròn nửa lên (2,01%).
+        long half = draftCount(ingredient, 19599);
+        mvc.perform(post("/api/admin/stock-documents/" + half + "/submit")
+                        .header("Authorization", serverToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actualLossPercent").value(2.01))
+                .andExpect(jsonPath("$.overLossLimit").value(true));
+
+        fixtures.receiveStock(managerId, supplier, ingredient, null, new BigDecimal("30000"), 1);
+        long justOver = draftCount(ingredient, 48998);
+        mvc.perform(post("/api/admin/stock-documents/" + justOver + "/submit")
+                        .header("Authorization", serverToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actualLossPercent").value(2))
+                .andExpect(jsonPath("$.overLossLimit").value(true)); // 2,004% > 2% dù hiển thị 2,00.
+
+        long noValue = draftCount(empty, 0);
+        mvc.perform(post("/api/admin/stock-documents/" + noValue + "/submit")
+                        .header("Authorization", serverToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actualLossPercent").doesNotExist())
+                .andExpect(jsonPath("$.overLossLimit").doesNotExist());
+
+        fixtures.receiveStock(managerId, supplier, fractional, null, BigDecimal.ONE, 1);
+        fixtures.receiveStock(managerId, supplier, fractional, null, new BigDecimal("3"), 0);
+        long halfDong = draftCount(fractional, 2);
+        mvc.perform(post("/api/admin/stock-documents/" + halfDong + "/submit")
+                        .header("Authorization", serverToken))
+                .andExpect(status().isOk())
+                // Thiếu 2/4 của 1 VND: làm tròn 0,5 VND thành 1 VND trước khi tính %.
+                .andExpect(jsonPath("$.actualLossPercent").value(100));
+    }
+
+    private long draftCount(long ingredient, int quantity) throws Exception {
+        return tree(mvc.perform(post("/api/admin/stock-documents")
+                        .header("Authorization", serverToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("kind", "COUNT",
+                                "lines", List.of(Map.of("ingredientId", ingredient, "actualQuantity", quantity))))))
+                .andExpect(status().isCreated())).get("id").asLong();
+    }
+
+    @Test
+    void khoaSoDemSauGuiVaDieuChinhCoNhatKyKhongLoSnapshot() throws Exception {
+        long supplier = fixtures.supplier(Fixtures.unique("NCC-R1"));
+        long ingredient = fixtures.ingredient(Fixtures.unique("ING-R1"), Fixtures.unique("Kho"), "RAW", "g");
+        fixtures.receiveStock(managerId, supplier, ingredient, null, new BigDecimal("100"), 1);
+        long id = draftCount(ingredient, 90);
+        long line = count("SELECT id FROM stock_document_lines WHERE document_id = ?", id);
+        assertThat(count("SELECT count(*) FROM audit_log WHERE old_value::text LIKE '%system_quantity%'"
+                + " OR new_value::text LIKE '%system_quantity%'")).isZero();
+        mvc.perform(post("/api/admin/stock-documents/" + id + "/submit").header("Authorization", serverToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.lines[0].systemQuantity").value(100));
+        mvc.perform(put("/api/admin/stock-documents/" + id).header("Authorization", serverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("kind", "COUNT", "lines",
+                                List.of(Map.of("id", line, "ingredientId", ingredient, "actualQuantity", 100))))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STOCK_DOC_LOCKED"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> owner.sql(
+                "UPDATE stock_document_lines SET actual_quantity = 100 WHERE id = ?").param(line).update())
+                .hasMessageContaining("STOCK_DOC_LOCKED");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> owner.sql(
+                "UPDATE stock_documents SET status = 'DRAFT' WHERE id = ?").param(id).update())
+                .hasMessageContaining("STOCK_DOC_LOCKED");
+
+        var adjustment = Map.of("kind", "ADJUSTMENT", "reason", "Sửa sai kiểm kho",
+                "lines", List.of(Map.of("ingredientId", ingredient, "quantity", -10)));
+        long adjustmentId = tree(mvc.perform(post("/api/admin/stock-documents").header("Authorization", managerToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(adjustment))).andExpect(status().isCreated())).path("id").asLong();
+        mvc.perform(post("/api/admin/stock-documents/" + adjustmentId + "/post")
+                        .header("Authorization", managerToken).header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk());
+        assertThat(count("SELECT count(*) FROM audit_log WHERE module = 'stock_adjustment' AND employee_id = ? "
+                        + "AND old_value->>'on_hand' = '100.000' AND new_value->>'on_hand' = '90.000' "
+                        + "AND new_value->>'reason' = 'Sửa sai kiểm kho'", managerId)).isEqualTo(1);
+    }
+
+    @Test
     void kiemKhoLechThieuNguyenNhanTrungDongQuyenDuyetVaBanThemSauKhiDem() throws Exception {
         long supId = fixtures.supplier(Fixtures.unique("NCC-STK"));
         long ingId = fixtures.ingredient(Fixtures.unique("STK-ING"), Fixtures.unique("Matcha"), "RAW", "g");
@@ -89,9 +183,15 @@ class StocktakeTests extends OrderTestBase {
                                 "kind", "COUNT",
                                 "lines", List.of(Map.of("ingredientId", ingId, "actualQuantity", 900))))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.lines[0].systemQuantity").value(1000)));
+                .andExpect(jsonPath("$.lines[0].systemQuantity").doesNotExist())
+                .andExpect(jsonPath("$.actualLossPercent").doesNotExist())
+                .andExpect(jsonPath("$.overLossLimit").doesNotExist()));
         long countId = countDraft.get("id").asLong();
         long lineId = countDraft.get("lines").get(0).get("id").asLong();
+        mvc.perform(get("/api/admin/stock-documents/" + countId).header("Authorization", serverToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines[0].systemQuantity").doesNotExist())
+                .andExpect(jsonPath("$.actualLossPercent").doesNotExist());
 
         // Người không có STOCK_APPROVE tự duyệt -> 403
         mvc.perform(post("/api/admin/stock-documents/" + countId + "/post")
@@ -125,6 +225,14 @@ class StocktakeTests extends OrderTestBase {
                                 "lines", List.of(Map.of("id", lineId, "ingredientId", ingId,
                                         "actualQuantity", 900, "reason", "Rơi vãi khi pha"))))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines[0].systemQuantity").doesNotExist());
+
+        mvc.perform(post("/api/admin/stock-documents/" + countId + "/submit")
+                        .header("Authorization", serverToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actualLossPercent").value(10))
+                .andExpect(jsonPath("$.lossLimitPercent").value(2))
+                .andExpect(jsonPath("$.overLossLimit").value(true))
                 .andExpect(jsonPath("$.lines[0].systemQuantity").value(1000));
 
         // Chốt phiếu kiểm: chỉ trừ chênh lệch lúc đếm (-100g) -> tồn còn 800 - 100 = 700g
@@ -132,7 +240,8 @@ class StocktakeTests extends OrderTestBase {
                         .header("Authorization", managerToken)
                         .header("Idempotency-Key", UUID.randomUUID().toString()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("POSTED"));
+                .andExpect(jsonPath("$.status").value("POSTED"))
+                .andExpect(jsonPath("$.actualLossPercent").value(10));
 
         assertThat(owner.sql("SELECT on_hand FROM ingredients WHERE id = ?").param(ingId)
                 .query(BigDecimal.class).single()).isEqualByComparingTo("700.000");

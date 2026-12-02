@@ -16,7 +16,7 @@ const session = {
 };
 function CurrentPath() {
   const { pathname, search, hash } = useLocation();
-  return <><output>{pathname}{search}{hash}</output>
+  return <><output aria-label="Đường dẫn hiện tại">{pathname}{search}{hash}</output>
     <Link to="/checkout?step=2#address">Mở trang khách</Link><Link to="/unknown">Mở đường dẫn khác</Link></>;
 }
 function open(path: string) {
@@ -35,13 +35,13 @@ it('giữ đường dẫn đầy đủ rồi quay lại sau khi đăng nhập', 
   }));
   const destination = '/pos/orders?status=READY#list';
   open(destination);
-  expect(screen.getByRole('status').textContent).toBe(`/pos/login?returnTo=${encodeURIComponent(destination)}`);
+  expect(screen.getByRole('status', { name: 'Đường dẫn hiện tại' }).textContent).toBe(`/pos/login?returnTo=${encodeURIComponent(destination)}`);
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('Tên đăng nhập'), 'nv1');
   await user.type(screen.getByLabelText('Mật khẩu'), 'test-only');
   await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
   await screen.findByRole('heading', { name: 'Đơn hàng' });
-  expect(screen.getByRole('status').textContent).toBe(destination);
+  expect(screen.getByRole('status', { name: 'Đường dẫn hiện tại' }).textContent).toBe(destination);
   expect(sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBe(session.accessToken);
 });
 
@@ -82,7 +82,7 @@ it('hết phiên trong lúc gọi API: về đăng nhập, giữ đường dẫn
   useCart.getState().add(items[0]);
   open('/pos/orders');
   await act(async () => { await expect(api.get('/api/auth/me')).rejects.toMatchObject({ status: 401 }); });
-  expect(screen.getByRole('status').textContent).toBe('/pos/login?returnTo=%2Fpos%2Forders');
+  expect(screen.getByRole('status', { name: 'Đường dẫn hiện tại' }).textContent).toBe('/pos/login?returnTo=%2Fpos%2Forders');
   expect(useSession.getState().session).toBeNull();
   expect(sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY)).toBeNull();
   expect(useCart.getState().cartItems).toEqual(items);
@@ -91,7 +91,7 @@ it('hết phiên trong lúc gọi API: về đăng nhập, giữ đường dẫn
 it.each(['https://evil.com', '//evil.com'])('bỏ qua returnTo ngoài origin: %s', (target) => {
   useSession.getState().start(session);
   open('/pos/login?returnTo=' + encodeURIComponent(target));
-  expect(screen.getByRole('status').textContent).toBe('/pos');
+  expect(screen.getByRole('status', { name: 'Đường dẫn hiện tại' }).textContent).toBe('/pos');
 });
 it('hiện mục lương và mở bảng lương khi có PAYROLL_VIEW', () => {
   useSession.getState().start({ ...session, employee: { ...session.employee, permissions: ['PAYROLL_VIEW'] } });
@@ -124,8 +124,8 @@ it.each([['Mở trang khách', '/checkout?step=2#address'], ['Mở đường d�
     respond(new HttpResponse(null, { status: 401 }));
     await expect(request).rejects.toMatchObject({ status: 401 });
   });
-  expect(screen.getByRole('status').textContent).toBe(`/pos/login?returnTo=${encodeURIComponent(destination)}`);
+  expect(screen.getByRole('status', { name: 'Đường dẫn hiện tại' }).textContent).toBe(`/pos/login?returnTo=${encodeURIComponent(destination)}`);
   expect(useCart.getState().cartItems).toEqual(items);
   await act(() => useSession.getState().start(session));
-  expect(screen.getByRole('status').textContent).toBe(destination);
+  expect(screen.getByRole('status', { name: 'Đường dẫn hiện tại' }).textContent).toBe(destination);
 });

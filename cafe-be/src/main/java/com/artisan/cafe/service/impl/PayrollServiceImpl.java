@@ -12,6 +12,7 @@ import com.artisan.cafe.dto.response.PayrollDetailResponse;
 import com.artisan.cafe.dto.response.PayrollPeriodResponse;
 import com.artisan.cafe.dto.response.PayslipResponse;
 import com.artisan.cafe.dto.response.PendingAttendanceWarningResponse;
+import com.artisan.cafe.dto.response.SendPayslipsResponse;
 import com.artisan.cafe.exception.AppException;
 import com.artisan.cafe.exception.NotFoundException;
 import com.artisan.cafe.model.Employee;
@@ -254,6 +255,12 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     @Override
+    @PreAuthorize("hasAuthority('PAYROLL_FINALIZE')")
+    public void requireAdvanceAccess() {
+        // Kiểm quyền cả khi phát lại kết quả đã lưu theo Idempotency-Key.
+    }
+
+    @Override
     @Transactional
     @PreAuthorize("hasAuthority('PAYROLL_FINALIZE')")
     public CashTransactionEntry createAdvance(long employeeId, CreateAdvanceRequest request) {
@@ -274,6 +281,18 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('PAYROLL_FINALIZE')")
+    public SendPayslipsResponse sendPayslips(long periodId) {
+        PayrollPeriod period = periods.findForUpdate(periodId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy kỳ lương"));
+        if (PayrollStatus.DRAFT.name().equals(period.getStatus())) {
+            throw new AppException(ErrorCode.PAYROLL_LOCKED, "Chỉ gửi phiếu của kỳ lương đã chốt");
+        }
+        return new SendPayslipsResponse(reader.sendPayslips(periodId));
+    }
+
+    @Override
     public List<PayslipResponse> myPayslips(long employeeId) {
         return reader.payslipsForEmployee(employeeId);
     }
@@ -281,8 +300,8 @@ public class PayrollServiceImpl implements PayrollService {
     @Override
     @Transactional
     public PayslipResponse confirmMyPayslip(long employeeId, long payslipId) {
-        payslips.findById(payslipId)
-                .filter(ps -> ps.getEmployeeId().equals(employeeId))
+        reader.findPayslipById(payslipId)
+                .filter(ps -> ps.getEmployeeId().equals(employeeId) && ps.getSentAt() != null)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy phiếu lương"));
         reader.confirmPayslip(payslipId);
         return reader.findPayslipById(payslipId).orElseThrow();

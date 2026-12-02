@@ -81,6 +81,7 @@ public class InvoiceServiceImpl implements InvoiceService {
         response.setPaidTotal(paidTotal);
         response.setRefundedTotal(refundedTotal);
         response.setNetPaidTotal(paidTotal - refundedTotal);
+        response.setRemainingAmount(Math.max(0, Math.subtractExact(order.getTotal(), paidTotal)));
         return response;
     }
 

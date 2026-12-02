@@ -1,6 +1,7 @@
 package com.artisan.cafe;
 
 import java.io.ByteArrayInputStream;
+import java.util.UUID;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -143,6 +144,9 @@ class PayrollTests extends IntegrationTestBase {
                 .andExpect(jsonPath("$.payslips[?(@.employeeId==" + t3Id + ")].bonus").value(50000));
 
         // 4. Chốt khi còn công OPEN -> 409 ATTENDANCE_PENDING
+        mvc.perform(post("/api/admin/payrolls/" + periodId + "/payslips/send").header("Authorization", chu))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PAYROLL_LOCKED"));
         mvc.perform(post("/api/admin/payrolls/" + periodId + "/finalize").header("Authorization", chu))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ATTENDANCE_PENDING"));
@@ -162,9 +166,27 @@ class PayrollTests extends IntegrationTestBase {
                 .andReturn().getResponse().getContentAsString();
         long totalNetPay = json.readTree(finalRes).get("period").get("totalNetPay").asLong();
 
-        // 5. Nhân viên xem & xác nhận phiếu của mình; phiếu người khác -> 404
+        // 5. Chỉ công bố phiếu đã chốt; nhân viên chỉ xem và xác nhận phiếu của mình sau khi gửi.
+        String sendPath = "/api/admin/payrolls/" + periodId + "/payslips/send";
+        mvc.perform(post(sendPath).header("Authorization", quanLy))
+                .andExpect(status().isForbidden());
         mvc.perform(get("/api/me/payslips").header("Authorization", pr02Token))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(post("/api/me/payslips/" + t3SlipId + "/confirm").header("Authorization", pr02Token))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(sendPath).header("Authorization", chu))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sentCount").value(2));
+        mvc.perform(post(sendPath).header("Authorization", chu))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sentCount").value(0));
+        mvc.perform(get("/api/me/payslips").header("Authorization", pr02Token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].sentAt").isNotEmpty());
+        assertThat(ownerValue("SELECT count(*) FROM audit_log WHERE module = 'payslips' AND record_id = '"
+                + t3SlipId + "' AND new_value ->> 'sent_at' IS NOT NULL")).isEqualTo("1");
         mvc.perform(post("/api/me/payslips/" + t2SlipId + "/confirm").header("Authorization", pr02Token))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/me/payslips/" + t3SlipId + "/confirm").header("Authorization", pr02Token))
@@ -198,6 +220,7 @@ class PayrollTests extends IntegrationTestBase {
         // 8. API tạm ứng của chủ quán
         mvc.perform(post("/api/admin/employees/" + t3Id + "/advances")
                         .header("Authorization", chu)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fund\": \"BANK\", \"amount\": 150000, \"note\": \"Tạm ứng thử\"}"))
                 .andExpect(status().isCreated())

@@ -17,22 +17,22 @@ export function LoyaltyPage() {
   const [redeemingId, setRedeemingId] = useState<number | null>(null);
 
   const loyaltyQuery = useQuery({
-    queryKey: ['customer-loyalty'],
+    queryKey: ['customer-loyalty', session?.customer.id],
     queryFn: ({ signal }) => customerService.loyalty(signal),
     enabled: Boolean(session),
   });
   const rewardsQuery = useQuery({
-    queryKey: ['customer-rewards'],
+    queryKey: ['customer-rewards', session?.customer.id],
     queryFn: ({ signal }) => customerService.rewards(signal),
     enabled: Boolean(session),
   });
   const vouchersQuery = useQuery({
-    queryKey: ['customer-vouchers'],
+    queryKey: ['customer-vouchers', session?.customer.id],
     queryFn: ({ signal }) => customerService.vouchers(signal),
     enabled: Boolean(session),
   });
   const historyQuery = useQuery({
-    queryKey: ['customer-loyalty-history'],
+    queryKey: ['customer-loyalty-history', session?.customer.id],
     queryFn: ({ signal }) => customerService.pointsHistory(signal),
     enabled: Boolean(session),
   });
@@ -104,11 +104,13 @@ export function LoyaltyPage() {
             <b style={{ fontSize: 36 }}>{loyalty.pointsBalance} điểm</b>
             <span className="b">{loyalty.currentTier.name}</span>
           </div>
+          {loyalty.tierProgressPercent != null && <div className="bar" role="progressbar" aria-label="Tiến độ hạng thành viên" aria-valuemin={0} aria-valuemax={100} aria-valuenow={loyalty.tierProgressPercent}><i style={{ width: `${loyalty.tierProgressPercent}%` }} /></div>}
           <span className="sm">
             {loyalty.nextTier
               ? `Còn ${formatVnd(loyalty.amountToNextTier)} để lên hạng ${loyalty.nextTier.name}`
               : 'Bạn đang ở hạng cao nhất'}
           </span>
+          {loyalty.pointsToCheapestReward != null && <span className="sm">{loyalty.pointsToCheapestReward === 0 ? 'Bạn đã đủ điểm đổi quà' : `Còn ${loyalty.pointsToCheapestReward} điểm để đổi quà`}</span>}
         </section>
 
         <Tabs

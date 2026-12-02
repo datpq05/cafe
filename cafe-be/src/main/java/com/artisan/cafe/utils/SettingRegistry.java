@@ -31,6 +31,12 @@ public final class SettingRegistry {
             Map.entry("payroll.insurance_employee_percent", SettingSpec.nullableInteger(0, 100)),
             Map.entry("payroll.insurance_employer_percent", SettingSpec.nullableInteger(0, 100)),
             Map.entry("payroll.overtime_percent", SettingSpec.integer(100, 500)),
+            Map.entry("payroll.advance_request_max_vnd", SettingSpec.integer(0, Long.MAX_VALUE)),
+            Map.entry("printer.receipt_name", SettingSpec.nullableText(120)),
+            Map.entry("printer.kitchen_name", SettingSpec.nullableText(120)),
+            Map.entry("printer.paper_width_mm", SettingSpec.integer(58, 80)),
+            Map.entry("printer.auto_print_on_payment", SettingSpec.bool()),
+            Map.entry("inventory.stocktake_loss_limit_percent", SettingSpec.integer(0, 100)),
             Map.entry("attendance.grace_minutes", SettingSpec.integer(0, 60)),
             Map.entry("attendance.early_minutes", SettingSpec.integer(0, 240)),
             Map.entry("attendance.allowed_ips", SettingSpec.stringList())
@@ -86,6 +92,10 @@ public final class SettingRegistry {
             return new SettingSpec(ValueType.TEXT, 1L, maxLen, false);
         }
 
+        static SettingSpec nullableText(long maxLen) {
+            return new SettingSpec(ValueType.TEXT, 1L, maxLen, true);
+        }
+
         static SettingSpec time() {
             return new SettingSpec(ValueType.TIME, null, null, false);
         }
@@ -135,6 +145,9 @@ public final class SettingRegistry {
                                 "Cài đặt " + key + " phải là số nguyên");
                     }
                     long num = ((Number) raw).longValue();
+                    if ("printer.paper_width_mm".equals(key) && num != 58 && num != 80) {
+                        throw new AppException(ErrorCode.INVALID_INPUT, "Khổ giấy phải là 58 hoặc 80 mm");
+                    }
                     if (num < min || num > max) {
                         throw new AppException(ErrorCode.INVALID_INPUT,
                                 "Cài đặt " + key + " phải nằm trong [" + min + ", " + max + "]");

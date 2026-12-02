@@ -22,6 +22,9 @@ public interface OrderService {
 
     OrderResponse get(long id);
 
+    /** Chỉ dùng nội bộ cho kết quả cập nhật pha chế; không ánh xạ endpoint đọc POS. */
+    OrderResponse getForKitchen(long id);
+
     /** Gọi thêm món (D03): vào chính đơn nếu còn sửa được, ngược lại tạo đơn mới cùng bàn trỏ về đơn cũ. */
     OrderResponse addItems(long orderId, AddOrderItemsRequest request);
 

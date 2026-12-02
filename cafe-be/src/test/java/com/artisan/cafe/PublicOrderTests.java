@@ -313,6 +313,22 @@ class PublicOrderTests extends OrderTestBase {
                 .get("guestToken").asString();
     }
 
+    @Test
+    void tokenCuKhongDuocPhatLaiSauKhiGanKhach() throws Exception {
+        String token = qrOrder(newTable());
+        long id = idByToken(token);
+        UUID key = UUID.randomUUID();
+        var body = more(line(latteM, 1));
+        addItems(token, body, key).andExpect(status().isCreated());
+        long customer = owner.sql("INSERT INTO customers(full_name,phone) VALUES (?,?) RETURNING id")
+                .params("Khách QR", "09" + String.format("%08d",
+                        java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000_000)))
+                .query(Long.class).single();
+        owner.sql("UPDATE orders SET customer_id = ? WHERE id = ?").params(customer, id).update();
+        addItems(token, body, key).andExpect(status().isNotFound());
+        assertThat(count("SELECT count(*) FROM order_items WHERE order_id = ?", id)).isEqualTo(2);
+    }
+
     long idByToken(String token) {
         return owner.sql("SELECT id FROM orders WHERE guest_token = ?::uuid").param(token).query(Long.class).single();
     }
@@ -494,7 +510,7 @@ class PublicOrderTests extends OrderTestBase {
         String token = qrOrder(newTable());
         long parent = idByToken(token);
         pay(parent);
-        JsonNode child = tree(send("/api/pos/orders/" + parent + "/items", cashier, more(line(latteM, 1)), null)
+        JsonNode child = tree(send("/api/pos/orders/" + parent + "/items", cashier, more(line(latteM, 1)), UUID.randomUUID())
                 .andExpect(status().isCreated()));
         long childId = child.get("id").asLong();
         assertThat(orderValue(childId, "source")).isEqualTo("POS");

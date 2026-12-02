@@ -1,5 +1,6 @@
 package com.artisan.cafe.service;
 
+import com.artisan.cafe.common.enums.DashboardPeriod;
 import com.artisan.cafe.common.enums.SalesGroupBy;
 import com.artisan.cafe.dto.response.AdminOrderSummaryResponse;
 import com.artisan.cafe.dto.response.CustomerReportResponse;
@@ -11,7 +12,7 @@ import java.time.LocalDate;
 
 public interface ReportService {
 
-    DashboardResponse dashboard();
+    DashboardResponse dashboard(DashboardPeriod period);
 
     PageResponse<AdminOrderSummaryResponse> listOrders(LocalDate from, LocalDate to, String channel,
                                                        String status, String paymentStatus, int page, int size);

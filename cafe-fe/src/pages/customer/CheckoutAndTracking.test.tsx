@@ -126,7 +126,7 @@ it('xử lý PRICE_CHANGED khi đặt món, ẩn trả tại quầy với TAKEAW
   await user.click(screen.getByRole('button', { name: 'Xác nhận đặt theo giá mới' }));
   expect(await screen.findByText(/Xác nhận & Thanh toán đơn A1001/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Trả tại quầy sau/ })).toBeNull();
-  expect(screen.getByRole('button', { name: /Thanh toán VNPAY/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Thanh toán MoMo \/ VNPAY/ })).toBeTruthy();
 
   // Trang return không được hiển thị "Đã thanh toán" khi server trả PENDING dù URL có status=PAID
   renderAt(`/pay/return?status=PAID&guestToken=${guestToken}`);

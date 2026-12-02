@@ -17,6 +17,7 @@ public interface InvoiceMapper {
     @Mapping(target = "paidTotal", ignore = true)
     @Mapping(target = "refundedTotal", ignore = true)
     @Mapping(target = "netPaidTotal", ignore = true)
+    @Mapping(target = "remainingAmount", ignore = true)
     @Mapping(target = "items", ignore = true)
     @Mapping(target = "discounts", ignore = true)
     @Mapping(target = "payments", ignore = true)

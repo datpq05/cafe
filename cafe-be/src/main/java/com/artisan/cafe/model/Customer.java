@@ -33,6 +33,7 @@ public class Customer {
     private String address;
     private String taxCode;
     private String companyName;
+    private String invoiceEmail;
     @Column(insertable = false, updatable = false)
     private long pointsBalance;
     @Column(insertable = false, updatable = false)

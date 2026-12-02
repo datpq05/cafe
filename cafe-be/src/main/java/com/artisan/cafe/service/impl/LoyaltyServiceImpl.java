@@ -24,6 +24,7 @@ import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.OtpAttempts;
 import com.artisan.cafe.repository.RewardRepository;
 import com.artisan.cafe.service.LoyaltyService;
+import com.artisan.cafe.utils.CustomerCanvasRules;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -65,6 +66,12 @@ public class LoyaltyServiceImpl implements LoyaltyService {
         res.setCurrentTier(current);
         res.setNextTier(next);
         res.setAmountToNextTier(next == null ? 0L : Math.max(0L, next.getMinSpent() - c.getTotalSpent()));
+        res.setTierProgressPercent(CustomerCanvasRules.progress(c.getTotalSpent(),
+                current == null ? 0L : current.getMinSpent(), next == null ? null : next.getMinSpent()));
+        rewards.findAllByIsActiveTrueOrderByPointsCostAscIdAsc().stream().findFirst().ifPresent(reward -> {
+            res.setCheapestRewardPoints(reward.getPointsCost());
+            res.setPointsToCheapestReward(Math.max(0L, reward.getPointsCost() - c.getPointsBalance()));
+        });
         return res;
     }
 

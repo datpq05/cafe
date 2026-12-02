@@ -40,7 +40,7 @@ public class SecurityConfig {
                                 "/api/public/queue", "/api/public/payment-gateways",
                                 "/api/public/vnpay/ipn", "/api/public/vnpay/return",
                                 "/api/public/momo/return").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/public/orders", "/api/public/orders/*/items",
+                        .requestMatchers(HttpMethod.POST, "/api/public/quote", "/api/public/orders", "/api/public/orders/*/items",
                                 "/api/public/orders/*/vnpay", "/api/public/orders/*/momo",
                                 "/api/public/momo/ipn",
                                 "/api/public/orders/*/promotion", "/api/public/orders/*/points",
@@ -93,7 +93,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/admin/payrolls",
                                 "/api/admin/payrolls/*/calculate",
                                 "/api/admin/payrolls/*/finalize",
-                                "/api/admin/payrolls/*/pay")
+                                "/api/admin/payrolls/*/pay",
+                                "/api/admin/payrolls/*/payslips/send")
+                        .hasAuthority("PAYROLL_FINALIZE")
+                        .requestMatchers("/api/admin/advance-requests", "/api/admin/advance-requests/**")
                         .hasAuthority("PAYROLL_FINALIZE")
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/payslips/*").hasAuthority("PAYROLL_FINALIZE")
                         .requestMatchers("/api/admin/employees", "/api/admin/employees/**",
@@ -133,7 +136,7 @@ public class SecurityConfig {
                                 "/api/admin/suppliers", "/api/admin/suppliers/**")
                         .hasAuthority("STOCK_MANAGE")
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders", "/api/pos/orders/*")
-                        .hasAnyAuthority("ORDER_CREATE", "KITCHEN_UPDATE")
+                        .hasAuthority("ORDER_CREATE")
                         .requestMatchers(HttpMethod.POST, "/api/pos/orders", "/api/pos/orders/*/items",
                                 "/api/pos/orders/*/confirm", "/api/pos/orders/*/complete")
                         .hasAuthority("ORDER_CREATE")

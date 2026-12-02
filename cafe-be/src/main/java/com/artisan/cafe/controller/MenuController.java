@@ -5,6 +5,7 @@ import com.artisan.cafe.dto.response.CategoryResponse;
 import com.artisan.cafe.dto.response.PageResponse;
 import com.artisan.cafe.dto.response.ProductResponse;
 import com.artisan.cafe.service.MenuService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ public class MenuController {
     }
 
     @GetMapping("/menu/products")
+    @Operation(summary = "Danh sách món kèm tùy chọn và khả năng bán theo khung giờ")
     public PageResponse<ProductResponse> products(@RequestParam(required = false) Long categoryId,
                                                   @RequestParam(required = false) String q,
                                                   @RequestParam(defaultValue = "0") int page,
@@ -37,6 +39,7 @@ public class MenuController {
     }
 
     @GetMapping("/menu/products/{id}")
+    @Operation(summary = "Chi tiết món kèm nhóm tùy chọn và khả năng bán theo khung giờ")
     public ProductResponse product(@PathVariable long id) {
         return service.product(id);
     }

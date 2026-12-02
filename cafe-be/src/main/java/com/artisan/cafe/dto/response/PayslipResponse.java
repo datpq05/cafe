@@ -31,5 +31,6 @@ public class PayslipResponse {
     private long employerInsurance;
     private long grossPay;
     private long netPay;
+    private OffsetDateTime sentAt;
     private OffsetDateTime confirmedAt;
 }

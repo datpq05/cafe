@@ -16,3 +16,11 @@ export const paymentStatusLabel = pick(PAYMENT_STATUS);
 export const employmentTypeLabel = pick(EMPLOYMENT_TYPE);
 export const employeeStatusLabel = pick(EMPLOYEE_STATUS);
 export const payrollStatusLabel = pick(PAYROLL_STATUS);
+
+export const kitchenStatusLabel = pick({
+  QUEUED: 'Chờ pha', PREPARING: 'Đang pha', READY: 'Sẵn sàng', SERVED: 'Đã giao', CANCELLED: 'Đã hủy',
+});
+
+export const paymentMethodLabel = pick({ CASH: 'Tiền mặt', BANK_QR: 'Chuyển khoản QR', CARD: 'Thẻ', EWALLET: 'Ví điện tử' });
+export const recipeChannelLabel = pick({ ALL: 'Tất cả', DINE_IN: 'Tại chỗ', TAKEAWAY: 'Mang đi' });
+export const swapStatusLabel = pick({ REQUESTED: 'Chờ phản hồi', ACCEPTED: 'Chờ quản lý duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy' });

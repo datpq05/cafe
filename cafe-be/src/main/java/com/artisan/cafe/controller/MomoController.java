@@ -14,6 +14,7 @@ import com.artisan.cafe.service.PaymentGateway.GatewayNotification;
 import com.artisan.cafe.service.PaymentGateway.GatewayQueryResult;
 import com.artisan.cafe.service.PaymentGateway.QueryCommand;
 import com.artisan.cafe.service.PaymentService;
+import com.artisan.cafe.service.PublicOrderService;
 import com.artisan.cafe.service.impl.PaymentGatewayRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -41,6 +42,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class MomoController {
 
     private final PaymentService payments;
+    private final PublicOrderService publicOrders;
     private final PaymentGatewayRegistry registry;
     private final GatewayResultService gatewayResults;
     private final IdempotencyService idempotency;
@@ -65,7 +67,7 @@ public class MomoController {
     @PostMapping("/api/public/orders/{guestToken}/momo")
     public ResponseEntity<?> createPublic(IdempotencyRequest key, @PathVariable UUID guestToken,
                                           HttpServletRequest http) throws Throwable {
-        return idempotency.execute(key, () -> { },
+        return idempotency.execute(key, () -> publicOrders.requireGuestToken(guestToken),
                 () -> ResponseEntity.status(HttpStatus.CREATED)
                         .body(payments.createPublicMomo(guestToken, http.getRemoteAddr())));
     }

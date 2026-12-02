@@ -7,8 +7,10 @@ import type { PaymentProvider } from '../../types/customer';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
 import { paymentStatusLabel } from '../../utils/labels';
+import { useCustomerSession } from '../../stores/customerSession';
 
 export function PayPage() {
+  const customerId = useCustomerSession(s => s.session?.customer.id);
   const { guestToken = '' } = useParams();
   const navigate = useNavigate();
   const keyByProviderRef = useRef<Record<PaymentProvider, string>>({
@@ -21,7 +23,7 @@ export function PayPage() {
   const [paymentUrl, setPaymentUrl] = useState('');
 
   const orderQuery = useQuery({
-    queryKey: ['public-order', guestToken],
+    queryKey: ['public-order', customerId ?? null, guestToken],
     queryFn: ({ signal }) => publicOrderService.trackOrder(guestToken, signal),
     enabled: Boolean(guestToken),
   });

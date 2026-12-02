@@ -41,7 +41,7 @@ public final class DiscountCalculator {
         }
 
         long raw = switch (promo.kind()) {
-            case PERCENT -> promo.value() == null ? 0L : (base * promo.value()) / 100L;
+            case PERCENT -> promo.value() == null ? 0L : percent(base, promo.value());
             case FIXED -> promo.value() == null ? 0L : promo.value();
             case BUY_X_GET_Y -> buyXGetY(promo, applicable);
             case FREE_TOPPING -> freeTopping(promo, applicable);
@@ -78,7 +78,7 @@ public final class DiscountCalculator {
         unitPrices.sort(Comparator.naturalOrder());
         long sum = 0L;
         for (int i = 0; i < freeUnits; i++) {
-            sum += (unitPrices.get(i) * discountPct) / 100L;
+            sum += percent(unitPrices.get(i), discountPct);
         }
         return sum;
     }
@@ -294,6 +294,12 @@ public final class DiscountCalculator {
         return val instanceof Number n ? n.longValue() : null;
     }
 
+    /** Phần trăm không âm làm tròn xuống đồng; nhân bằng BigInteger trước khi chia. */
+    private static long percent(long amount, long pct) {
+        return java.math.BigInteger.valueOf(amount).multiply(java.math.BigInteger.valueOf(pct))
+                .divide(java.math.BigInteger.valueOf(100)).longValueExact();
+    }
+
     private static final class UnitEntry {
         private final long variantId;
         private final long productId;
@@ -417,11 +423,11 @@ public final class DiscountCalculator {
         }
 
         public long unitTotal() {
-            return basePrice + optionsPrice;
+            return Math.addExact(basePrice, optionsPrice);
         }
 
         public long lineTotal() {
-            return quantity * unitTotal();
+            return Math.multiplyExact(quantity, unitTotal());
         }
 
         public List<Long> toppingUnitPrices() {

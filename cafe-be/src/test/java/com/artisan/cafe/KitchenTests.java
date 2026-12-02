@@ -135,7 +135,7 @@ class KitchenTests extends OrderTestBase {
         assertThat(deductions(id)).isEqualTo(1);
 
         send("/api/pos/orders/" + id + "/items", cashier,
-                java.util.Map.of("items", List.of(line(brewVariant, 3))), null).andExpect(status().isCreated());
+                java.util.Map.of("items", List.of(line(brewVariant, 3))), java.util.UUID.randomUUID()).andExpect(status().isCreated());
         long late = owner.sql("SELECT max(id) FROM order_items WHERE order_id = ?").param(id).query(Long.class).single();
         assertThat(owner.sql("SELECT kitchen_status FROM order_items WHERE id = ?").param(late)
                 .query(String.class).single()).isEqualTo("QUEUED");
@@ -237,7 +237,7 @@ class KitchenTests extends OrderTestBase {
         action(id, "confirm", cashier).andExpect(status().isOk());
         action(id, "start", barista).andExpect(status().isOk());
         send("/api/pos/orders/" + id + "/items", cashier,
-                java.util.Map.of("items", List.of(line(brewVariant, 1))), null).andExpect(status().isCreated());
+                java.util.Map.of("items", List.of(line(brewVariant, 1))), java.util.UUID.randomUUID()).andExpect(status().isCreated());
         long late = owner.sql("SELECT max(id) FROM order_items WHERE order_id = ?").param(id).query(Long.class).single();
         var pool = Executors.newFixedThreadPool(2);
         var go = new CountDownLatch(1);

@@ -164,12 +164,14 @@ class CustomerAuthTests extends IntegrationTestBase {
                 .andExpect(jsonPath("$.id").isNumber())
                 .andReturn().getResponse().getContentAsString();
         long orderId = json.readTree(claimRes).get("id").asLong();
+        assertThat(json.readTree(claimRes).path("guestToken").asString()).isNotEqualTo(guestToken);
 
-        // Đã gắn khách rồi thì không nhận lại được
+        // Token cũ hết hiệu lực khi nhận đơn.
         mvc.perform(post("/api/customer/orders/claim").header("Authorization", tokenB)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"guestToken\": \"" + guestToken + "\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/public/orders/" + guestToken)).andExpect(status().isNotFound());
 
         // Khách B xem đơn của Khách A -> 404
         mvc.perform(get("/api/customer/orders/" + orderId).header("Authorization", tokenB))

@@ -1,26 +1,32 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { EmptyState, ErrorState, Input, Modal, PinDialog, Skeleton, Tabs, type PinSubmitPayload } from '../../components/ui';
+import { ConfirmDialog, EmptyState, ErrorState, Input, Modal, PinDialog, Skeleton, Tabs, type PinSubmitPayload } from '../../components/ui';
 import { ApiRequestError } from '../../services/http';
 import { posService } from '../../services/pos.service';
 import { useSession } from '../../stores/session';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
+import { kitchenStatusLabel, orderStatusLabel, paymentStatusLabel } from '../../utils/labels';
+import type { PosOrderResponse } from '../../types/pos';
+import type { CustomerOrderItemResponse } from '../../types/customer';
+import { menuService } from '../../services/menu.service';
+import { beginPendingWrite, completePendingWrite, pendingWrites } from '../../utils/pendingWrite';
 
 export function PosOrdersPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const permissions = useSession((s) => s.session?.employee.permissions ?? []);
-  const canCreate = permissions.includes('ORDER_CREATE');
-  const canPay = permissions.includes('ORDER_PAYMENT');
+  const canCreate = useSession((s) => s.session?.employee.permissions.includes('ORDER_CREATE') ?? false);
+  const canPay = useSession((s) => s.session?.employee.permissions.includes('ORDER_PAYMENT') ?? false);
 
   const [statusFilter, setStatusFilter] = useState('');
   const [actionError, setActionError] = useState('');
   const [cancelOrderId, setCancelOrderId] = useState<number | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const [pinError, setPinError] = useState('');
+  const [cancelStage, setCancelStage] = useState<'reason' | 'confirm' | 'pin'>('reason');
+  const [cancelling, setCancelling] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ['pos-orders', statusFilter],
@@ -53,17 +59,19 @@ export function PosOrdersPage() {
   }
 
   async function handleCancelWithPin(pinPayload: PinSubmitPayload) {
+    if (cancelling) return;
     if (!cancelOrderId || !cancelReason.trim()) {
       setPinError('Vui lòng nhập lý do hủy đơn.');
       return;
     }
     setPinError('');
+    setCancelling(true);
     try {
       const approval = await posService.approvePin({
         employeeCode: pinPayload.employeeCode ?? '',
         pin: pinPayload.pin,
         permission: 'ORDER_CANCEL',
-        target: `Hủy đơn #${cancelOrderId}`,
+        target: `order:${cancelOrderId}`,
       });
       await posService.cancelOrder(cancelOrderId, {
         reason: cancelReason.trim(),
@@ -72,8 +80,11 @@ export function PosOrdersPage() {
       setCancelOrderId(null);
       setCancelReason('');
       await qc.invalidateQueries({ queryKey: ['pos-orders'] });
+      await qc.invalidateQueries({ queryKey: ['pos-order', cancelOrderId] });
     } catch (err) {
       setPinError(err instanceof Error ? err.message : 'Không hủy được đơn.');
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -116,13 +127,15 @@ export function PosOrdersPage() {
                 <div className="sb">
                   <Link className="b7 underline" to={`/pos/orders/${o.id}`}>{o.code}</Link>
                   <div className="row g4">
-                    <span className={`b ${o.status === 'COMPLETED' ? 'g' : 'u'}`}>{o.status}</span>
-                    <span className={`b ${o.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{o.paymentStatus}</span>
+                    <span className={`b ${o.status === 'COMPLETED' ? 'g' : 'u'}`}>{orderStatusLabel(o.status)}</span>
+                    <span className={`b ${o.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{paymentStatusLabel(o.paymentStatus)}</span>
                   </div>
                 </div>
                 <span className="sm mut">
                   {o.channel === 'DINE_IN' ? `Bàn ${o.tableCode ?? ''}` : `Mang đi #${o.queueNumber ?? '--'}`} · {formatDateTime(o.createdAt)}
                 </span>
+                {o.pickupAt && <span className="sm mut">Giờ lấy: {formatDateTime(o.pickupAt)}</span>}
+                {o.cupName && <span className="sm mut">Tên trên ly: {o.cupName}</span>}
                 <span className="b7 num">{formatVnd(o.total)}</span>
                 <div className="row">
                   {canConfirm && (
@@ -140,8 +153,10 @@ export function PosOrdersPage() {
                       Thu tiền
                     </button>
                   )}
-                  {o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
-                    <button type="button" className="btn s d" onClick={() => setCancelOrderId(o.id)}>
+                  {canCreate && o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
+                    <button type="button" className="btn s d" onClick={() => {
+                      setCancelOrderId(o.id); setCancelStage('reason'); setCancelReason(''); setPinError('');
+                    }}>
                       Hủy đơn
                     </button>
                   )}
@@ -152,33 +167,182 @@ export function PosOrdersPage() {
         </div>
       )}
 
-      {detailQuery.data && (
-        <section className="card col g6">
-          <h2>Chi tiết {detailQuery.data.code}</h2>
-          {detailQuery.data.items.map((item) => (
-            <div key={item.id} className="sb">
-              <span>{item.quantity} × {item.productName} ({item.variantName})</span>
-              <span className="num">{formatVnd(item.lineTotal)}</span>
-            </div>
-          ))}
-        </section>
-      )}
+      {selectedId !== null && (detailQuery.isPending ? <Skeleton title="Đang tải chi tiết đơn" />
+        : detailQuery.isError ? <ErrorState description={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} />
+          : detailQuery.data && <OrderItems key={detailQuery.data.id} order={detailQuery.data} canCreate={canCreate} canPay={canPay} />)}
 
       <PinDialog
-        open={cancelOrderId !== null}
+        open={cancelOrderId !== null && cancelStage === 'pin'}
         requireEmployeeCode
         title="Duyệt hủy đơn"
         description="Món đã pha cần mã nhân viên và PIN quản lý có quyền ORDER_CANCEL."
         error={pinError}
-        onCancel={() => setCancelOrderId(null)}
+        loading={cancelling}
+        onCancel={() => { if (!cancelling) setCancelOrderId(null); }}
         onSubmit={(p) => void handleCancelWithPin(p)}
       />
 
-      {cancelOrderId !== null && (
+      {cancelOrderId !== null && cancelStage === 'reason' && (
         <Modal open title={`Lý do hủy đơn #${cancelOrderId}`} onClose={() => setCancelOrderId(null)}>
           <Input label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
+          <button type="button" className="btn d" disabled={!cancelReason.trim()} onClick={() => setCancelStage('confirm')}>Tiếp tục hủy đơn</button>
         </Modal>
       )}
+      <ConfirmDialog open={cancelOrderId !== null && cancelStage === 'confirm'} title="Xác nhận hủy đơn"
+        description={`Hủy đơn #${cancelOrderId} với lý do: ${cancelReason}?`}
+        variant="danger" onCancel={() => setCancelOrderId(null)} onConfirm={() => setCancelStage('pin')} />
     </>
+  );
+}
+
+function OrderItems({ order, canCreate, canPay }: { order: PosOrderResponse; canCreate: boolean; canPay: boolean }) {
+  const qc = useQueryClient();
+  const actorId = useSession(s => s.session?.employee.id);
+  const [pendingAdd, setPendingAdd] = useState(() => pendingWrites('add-items', actorId ?? 0, order.id).length > 0);
+  const navigate = useNavigate();
+  const [editor, setEditor] = useState<CustomerOrderItemResponse | 'add' | null>(null);
+  const [quantity, setQuantity] = useState('1');
+  const [note, setNote] = useState('');
+  const [variantId, setVariantId] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [remove, setRemove] = useState<CustomerOrderItemResponse | null>(null);
+  const [cancel, setCancel] = useState<CustomerOrderItemResponse | null>(null);
+  const [reason, setReason] = useState('');
+  const [cancelStep, setCancelStep] = useState<'reason' | 'confirm' | 'pin'>('reason');
+  const active = order.status !== 'CANCELLED' && order.status !== 'COMPLETED';
+  const unpaid = order.paymentStatus === 'UNPAID' || order.paymentStatus === 'FAILED';
+  const editable = canCreate && active && unpaid && order.status !== 'READY';
+  const canAdd = canCreate && active && (order.channel === 'DINE_IN' || (unpaid && order.status !== 'READY'));
+  const products = useQuery({
+    queryKey: ['menu', 'pos-add-items', keyword],
+    queryFn: ({ signal }) => menuService.products({ q: keyword.trim() || undefined, size: 50 }, signal),
+    enabled: editor === 'add',
+  });
+  const action = useMutation({
+    mutationFn: (fn: () => Promise<PosOrderResponse>) => fn(),
+    onSuccess: async updated => {
+      setEditor(null);
+      setRemove(null);
+      setCancel(null);
+      qc.setQueryData(['pos-order', updated.id], updated);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['pos-order', order.id] }),
+        qc.invalidateQueries({ queryKey: ['pos-orders'] }),
+        qc.invalidateQueries({ queryKey: ['pos-kitchen'] }),
+        qc.invalidateQueries({ queryKey: ['pos-tables'] }),
+        qc.invalidateQueries({ queryKey: ['pos-invoice'] }),
+        qc.invalidateQueries({ queryKey: ['pos-promotions'] }),
+      ]);
+      if (updated.id !== order.id) void navigate(`/pos/orders/${updated.id}`);
+    },
+    onError: () => {
+      setRemove(null);
+      void qc.invalidateQueries({ queryKey: ['pos-order', order.id] });
+    },
+  });
+  function openEditor(item: CustomerOrderItemResponse | 'add') {
+    action.reset();
+    setQuantity(item === 'add' ? '1' : String(item.quantity));
+    setNote(item === 'add' ? '' : item.note ?? '');
+    setVariantId('');
+    setEditor(item);
+  }
+  function cancelWithPin(payload: PinSubmitPayload) {
+    if (!cancel || action.isPending) return;
+    action.mutate(async () => {
+      const approval = await posService.approvePin({
+        employeeCode: payload.employeeCode ?? '', pin: payload.pin,
+        permission: 'ORDER_CANCEL', target: `order-item:${cancel.id}`,
+      });
+      return posService.cancelItem(order.id, cancel.id, { reason: reason.trim(), approvalToken: approval.approvalToken });
+    });
+  }
+  const error = action.isError ? <p role="alert" className="bad">{action.error.message}</p> : null;
+  return (
+    <section className="card col">
+      <div className="sb">
+        <h2>Chi tiết {order.code}</h2>
+        <div className="row">
+          {canAdd && <button type="button" className="btn" disabled={action.isPending} onClick={() => openEditor('add')}>Gọi thêm món</button>}
+          {canPay && active && unpaid && <Link className="btn" to={`/pos/pay/${order.id}`}>Khách / Mã ưu đãi / Thu tiền</Link>}
+          {canCreate && active && unpaid && <Link className="btn" to={`/pos/split/${order.id}`}>Tách đơn</Link>}
+        </div>
+      </div>
+      {!editor && !cancel && error}
+      {order.pickupAt && <p className="note">Giờ lấy: {formatDateTime(order.pickupAt)}</p>}
+      {order.cupName && <p className="note">Tên trên ly: {order.cupName}</p>}
+      {order.warnings?.length ? <p role="status" className="note y">{order.warnings.join('; ')}</p> : null}
+      {!order.items.length && <p className="note">Đơn chưa có món.</p>}
+      {order.items.map(item => (
+        <div key={item.id} className="sb">
+          <div className="col g4">
+            <span>{item.quantity} × {item.productName} ({item.variantName})</span>
+            <span className="mut">{item.note}</span>
+            <span className="b">{kitchenStatusLabel(item.kitchenStatus)}</span>
+          </div>
+          <div className="row">
+            <span className="num">{formatVnd(item.lineTotal)}</span>
+            {editable && item.kitchenStatus === 'QUEUED' && <>
+              <button type="button" className="btn" aria-label={`Sửa ${item.productName}`} disabled={action.isPending} onClick={() => openEditor(item)}>Sửa / Ghi chú</button>
+              <button type="button" className="btn d" aria-label={`Xóa ${item.productName}`} disabled={action.isPending} onClick={() => { action.reset(); setRemove(item); }}>Xóa</button>
+            </>}
+            {canCreate && active && item.kitchenStatus !== 'CANCELLED' && item.kitchenStatus !== 'QUEUED' &&
+              <button type="button" className="btn d" aria-label={`Hủy ${item.productName}`} disabled={action.isPending} onClick={() => {
+                action.reset(); setReason(''); setCancelStep('reason'); setCancel(item);
+              }}>Hủy món (PIN)</button>}
+          </div>
+        </div>
+      ))}
+      <Modal open={editor !== null} title={editor === 'add' ? 'Gọi thêm món' : 'Sửa món'} loading={action.isPending} onClose={() => { if (!action.isPending) setEditor(null); }}>
+        <form className="col" onSubmit={e => {
+          e.preventDefault();
+          if (action.isPending || !editor) return;
+          if (editor === 'add') action.mutate(async () => {
+            if (!actorId) throw new Error('Vui lòng đăng nhập lại.');
+            const items = [{ variantId: Number(variantId), quantity: Number(quantity), note, optionValueIds: [] }];
+            const entry = beginPendingWrite('add-items', actorId, order.id, { items });
+            setPendingAdd(true);
+            const result = await posService.addItems(order.id, items, entry.key);
+            completePendingWrite(entry.key);
+            setPendingAdd(pendingWrites('add-items', actorId, order.id).length > 0);
+            return result;
+          });
+          else action.mutate(() => posService.updateItem(order.id, editor.id, { quantity: Number(quantity), note }));
+        }}>
+          {editor === 'add' && <>
+            {pendingAdd && <p role="status" className="note y">Có lần gọi món đang chờ đối soát. Nhập lại đúng nội dung để thử lại bằng khóa cũ; không gọi món thay thế trước khi đối soát.</p>}
+            {order.channel === 'DINE_IN' && (!unpaid || order.status === 'READY') && <p className="note">Máy chủ sẽ tạo đơn gọi thêm cùng bàn.</p>}
+            <label className="f">Tìm món<input className="in" value={keyword} onChange={e => setKeyword(e.target.value)} /></label>
+            {products.isPending ? <p role="status">Đang tải thực đơn...</p>
+              : products.isError ? <ErrorState description={products.error.message} onRetry={() => void products.refetch()} />
+                : !products.data.items.length ? <p className="note">Không có món phù hợp.</p> : null}
+            <label className="f">Món và cỡ
+              <select className="in" required value={variantId} onChange={e => setVariantId(e.target.value)}>
+                <option value="">Chọn món</option>
+                {products.data?.items.filter(p => p.status === 'ACTIVE').flatMap(p => p.variants.map(v => (
+                  <option key={v.id} value={v.id}>{p.name} · {v.name} · {formatVnd(v.price)}</option>
+                )))}
+              </select>
+            </label>
+          </>}
+          <label className="f">Số lượng món<input className="in" type="number" required min="1" max="999" step="1" value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
+          <label className="f">Ghi chú món<input className="in" maxLength={500} value={note} onChange={e => setNote(e.target.value)} /></label>
+          {error}
+          <button type="submit" className="btn p" disabled={action.isPending || (editor === 'add' && !variantId)}>{editor === 'add' ? 'Thêm vào đơn' : 'Lưu món'}</button>
+        </form>
+      </Modal>
+      <ConfirmDialog open={remove !== null} title={`Xóa ${remove?.productName ?? ''}`} description="Xóa món chưa pha khỏi đơn? Tổng tiền và ưu đãi sẽ được tính lại."
+        variant="danger" loading={action.isPending} onCancel={() => { if (!action.isPending) setRemove(null); }}
+        onConfirm={() => { if (remove && !action.isPending) action.mutate(() => posService.removeItem(order.id, remove.id)); }} />
+      <Modal open={cancel !== null && cancelStep === 'reason'} title="Hủy món đã gửi pha chế" onClose={() => setCancel(null)}>
+        <label className="f">Lý do hủy món<input className="in" maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>
+        <button type="button" className="btn d" disabled={!reason.trim()} onClick={() => setCancelStep('confirm')}>Tiếp tục hủy món</button>
+      </Modal>
+      <ConfirmDialog open={cancel !== null && cancelStep === 'confirm'} title={`Hủy ${cancel?.productName ?? ''}`} description={`Lý do: ${reason}. Cần PIN quản lý để duyệt hủy món đã pha.`}
+        variant="danger" onCancel={() => setCancel(null)} onConfirm={() => setCancelStep('pin')} />
+      <PinDialog open={cancel !== null && cancelStep === 'pin'} requireEmployeeCode title="Duyệt hủy món"
+        error={action.isError ? action.error.message : ''} loading={action.isPending}
+        onCancel={() => { if (!action.isPending) setCancel(null); }} onSubmit={cancelWithPin} />
+    </section>
   );
 }

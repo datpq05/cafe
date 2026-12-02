@@ -63,10 +63,12 @@ export const customerService = {
     fullName: string;
     phone?: string | null;
     email?: string | null;
+    avatarUrl?: string | null;
     birthday?: string | null;
     address?: string | null;
     taxCode?: string | null;
     companyName?: string | null;
+    invoiceEmail?: string | null;
   }): Promise<CustomerProfile> {
     return withCustomerAuth(async (headers) =>
       (await http.patch<CustomerProfile>('/api/customer/me', payload, { headers })).data);
@@ -81,6 +83,11 @@ export const customerService = {
   myOrders(signal?: AbortSignal): Promise<CustomerOrderResponse[]> {
     return withCustomerAuth(async (headers) =>
       (await http.get<CustomerOrderResponse[]>('/api/customer/orders', { headers, signal })).data);
+  },
+
+  myOrder(id: number, signal?: AbortSignal): Promise<CustomerOrderResponse> {
+    return withCustomerAuth(async (headers) =>
+      (await http.get<CustomerOrderResponse>(`/api/customer/orders/${id}`, { headers, signal })).data);
   },
 
   claimOrder(guestToken: string): Promise<CustomerOrderResponse> {

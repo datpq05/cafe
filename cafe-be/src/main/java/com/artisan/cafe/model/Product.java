@@ -22,6 +22,9 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
@@ -49,8 +52,13 @@ public class Product {
     private boolean sellDineIn = true;
     private boolean sellTakeaway = true;
     private boolean autoSoldOut = true;
+    // Dùng LocalTime trực tiếp qua JDBC để giữ độ chính xác microsecond của PostgreSQL.
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     private LocalTime availableFrom;
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     private LocalTime availableTo;
+    @Formula("product_sale_window_open(available_from, available_to, (now() at time zone 'Asia/Ho_Chi_Minh')::time)")
+    private boolean saleWindowOpen;
     @Column(insertable = false, updatable = false)
     private OffsetDateTime createdAt;
     @Column(insertable = false, updatable = false)
