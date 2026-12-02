@@ -25,6 +25,7 @@ import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.OtpAttempts;
 import com.artisan.cafe.service.CustomerService;
 import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -97,6 +98,7 @@ public class CustomerServiceImpl implements CustomerService {
             }
         }
         c.setPasswordHash(encoder.encode(request.getNewPassword()));
+        c.setPasswordChangedAt(OffsetDateTime.now());
         customers.saveAndFlush(c);
     }
 

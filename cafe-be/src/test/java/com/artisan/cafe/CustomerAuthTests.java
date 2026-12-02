@@ -145,10 +145,12 @@ class CustomerAuthTests extends IntegrationTestBase {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"newPassword\": \"khach-hang-123\"}"))
                 .andExpect(status().isOk());
+        assertThat(ownerValue("SELECT password_changed_at IS NOT NULL FROM customers WHERE id = " + idA)).isEqualTo("t");
 
-        mvc.perform(post("/api/customer/auth/login").contentType(MediaType.APPLICATION_JSON)
+        String newLogin = mvc.perform(post("/api/customer/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"phone\": \"" + phoneA + "\", \"password\": \"khach-hang-123\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        tokenA = "Bearer " + json.readTree(newLogin).get("accessToken").asString();
 
         // Khách vãng lai đặt đơn web chưa gán khách -> nhận đơn bằng guestToken
         long variantId = Long.parseLong(ownerValue(

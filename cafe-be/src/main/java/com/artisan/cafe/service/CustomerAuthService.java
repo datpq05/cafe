@@ -13,9 +13,15 @@ import com.artisan.cafe.dto.response.OtpSentResponse;
 
 public interface CustomerAuthService {
 
+    record PendingActivation(long id, String phone, String email, String code, String ip) {}
+
     CodeSentResponse register(CustomerRegisterRequest request);
 
     CodeSentResponse sendActivationCode(String phone, String email);
+
+    PendingActivation prepareActivationCode(String phone, String email);
+
+    CodeSentResponse deliverActivationCode(PendingActivation pending);
 
     CustomerLoginResponse verifyRegistration(CustomerRegisterVerifyRequest request);
 
