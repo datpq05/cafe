@@ -1,7 +1,20 @@
 import { createRoutesFromElements, Route, useRoutes } from 'react-router';
 import { SessionExpiryListener } from './SessionExpiryListener';
+import { CheckoutPage } from '../pages/customer/CheckoutPage';
+import { CustomerLoginPage } from '../pages/customer/CustomerLoginPage';
+import { FavoritesPage } from '../pages/customer/FavoritesPage';
+import { HomePage } from '../pages/customer/HomePage';
+import { LoyaltyPage } from '../pages/customer/LoyaltyPage';
 import { MenuPage } from '../pages/customer/MenuPage';
+import { NotificationsPage } from '../pages/customer/NotificationsPage';
+import { OrderHistoryPage } from '../pages/customer/OrderHistoryPage';
+import { OrderTrackingPage } from '../pages/customer/OrderTrackingPage';
+import { PayPage } from '../pages/customer/PayPage';
+import { PayReturnPage } from '../pages/customer/PayReturnPage';
 import { ProductPage } from '../pages/customer/ProductPage';
+import { ProfilePage } from '../pages/customer/ProfilePage';
+import { QrTablePage } from '../pages/customer/QrTablePage';
+import { QueuePage } from '../pages/customer/QueuePage';
 import { CartContents } from '../features/menu/CartContents';
 import { DevUiPage } from '../pages/DevUiPage';
 import { LoginPage } from '../pages/pos/LoginPage';
@@ -20,17 +33,26 @@ function staffRoute({ path, label, permission }: Omit<StaffPage, 'group'>) {
 const routes = createRoutesFromElements(<>
     <Route path="/pos/login" element={<LoginPage />} />
     <Route element={<CustomerLayout />}>
-      <Route index element={<MenuPage />} />
+      <Route index element={<HomePage />} />
       <Route path="menu" element={<MenuPage />}>
         <Route path=":id" element={<ProductPage />} />
       </Route>
+      <Route path="t/:qrToken" element={<QrTablePage />} />
       <Route path="cart" element={<main className="mx-auto grid max-w-lg gap-4 p-4"><h1>Giỏ hàng</h1><CartContents /></main>} />
-      {Object.entries({ login: 'Đăng nhập khách hàng', orders: 'Đơn hàng', loyalty: 'Tích điểm', profile: 'Tài khoản',
-        checkout: 'Thanh toán', favorites: 'Yêu thích', notifications: 'Thông báo', queue: 'Hàng chờ',
-        'orders/:id': 'Chi tiết đơn hàng', 't/:qrToken': 'Gọi món tại bàn',
-      }).map(([path, label]) => <Route key={path} path={path} element={<Section title={label} />} />)}
+      <Route path="checkout" element={<CheckoutPage />} />
+      <Route path="pay/:guestToken" element={<PayPage />} />
+      <Route path="pay/return" element={<PayReturnPage />} />
+      <Route path="payment-result" element={<PayReturnPage />} />
+      <Route path="orders/:guestToken" element={<OrderTrackingPage />} />
+      <Route path="orders" element={<OrderHistoryPage />} />
+      <Route path="queue" element={<QueuePage />} />
+      <Route path="login" element={<CustomerLoginPage />} />
+      <Route path="loyalty" element={<LoyaltyPage />} />
+      <Route path="profile" element={<ProfilePage />} />
+      <Route path="favorites" element={<FavoritesPage />} />
+      <Route path="notifications" element={<NotificationsPage />} />
     </Route>
-    <Route path="queue-board" element={<Section title="Bảng gọi số" />} />
+    <Route path="queue-board" element={<QueuePage />} />
     <Route element={<StaffGuard />}>
       <Route element={<PosLayout />}>
         {posPages.map(staffRoute)}
