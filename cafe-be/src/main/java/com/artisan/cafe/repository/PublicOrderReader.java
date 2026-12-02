@@ -1,7 +1,9 @@
 package com.artisan.cafe.repository;
 
 import com.artisan.cafe.dto.response.PublicQueueResponse;
+import com.artisan.cafe.dto.response.PublicQueueResponse.ServingOrder;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,12 +30,34 @@ public class PublicOrderReader {
 
     /** Chỉ số gọi của đơn mang đi hôm nay: READY là đang gọi, CONFIRMED và PREPARING là đang pha. */
     public PublicQueueResponse queue() {
-        return new PublicQueueResponse(numbers(List.of("READY")), numbers(List.of("CONFIRMED", "PREPARING")));
-    }
-
-    private List<Integer> numbers(List<String> statuses) {
-        return jdbc.sql("SELECT queue_number FROM orders WHERE channel = 'TAKEAWAY' AND business_date = business_date()"
-                        + " AND queue_number IS NOT NULL AND status IN (:statuses) ORDER BY queue_number")
-                .param("statuses", statuses).query(Integer.class).list();
+        return jdbc.sql("""
+                        SELECT o.queue_number, o.status,
+                               CASE WHEN o.status = 'READY' THEN ARRAY(
+                                   SELECT CASE WHEN char_length(i.product_name) > 40
+                                               THEN left(i.product_name, 39) || '…' ELSE i.product_name END
+                                   FROM order_items i
+                                   WHERE i.order_id = o.id AND i.kitchen_status <> 'CANCELLED'
+                                   GROUP BY i.product_name ORDER BY min(i.id)
+                                   LIMIT 3
+                               ) END AS item_names
+                        FROM orders o
+                        WHERE o.channel = 'TAKEAWAY' AND o.business_date = business_date()
+                          AND o.status IN ('READY', 'CONFIRMED', 'PREPARING')
+                        ORDER BY o.queue_number""")
+                .query(rs -> {
+                    List<Integer> serving = new ArrayList<>();
+                    List<Integer> preparing = new ArrayList<>();
+                    List<ServingOrder> details = new ArrayList<>();
+                    while (rs.next()) {
+                        int number = rs.getInt("queue_number");
+                        if ("READY".equals(rs.getString("status"))) {
+                            serving.add(number);
+                            details.add(new ServingOrder(number, List.of((String[]) rs.getArray("item_names").getArray())));
+                        } else {
+                            preparing.add(number);
+                        }
+                    }
+                    return new PublicQueueResponse(serving, preparing, details);
+                });
     }
 }

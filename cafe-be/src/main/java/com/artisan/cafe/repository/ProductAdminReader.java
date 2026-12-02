@@ -112,8 +112,8 @@ public class ProductAdminReader {
             return Map.of();
         }
         List<IngredientCostRow> rows = jdbc.sql("""
-                SELECT id, code, name, unit, unit_cost
-                FROM v_stock_status
+                SELECT id, code, name, unit, last_unit_cost
+                FROM ingredients
                 WHERE id IN (:ids)
                 """)
                 .param("ids", ingredientIds)
@@ -122,7 +122,7 @@ public class ProductAdminReader {
                         row.getString("code"),
                         row.getString("name"),
                         row.getString("unit"),
-                        row.getBigDecimal("unit_cost")))
+                        row.getBigDecimal("last_unit_cost")))
                 .list();
         Map<Long, IngredientCostRow> map = new LinkedHashMap<>();
         rows.forEach(r -> map.put(r.getId(), r));
@@ -235,7 +235,7 @@ public class ProductAdminReader {
         private final String code;
         private final String name;
         private final String unit;
-        private final BigDecimal unitCost;
+        private final BigDecimal lastUnitCost;
     }
 
     @Getter

@@ -3,6 +3,7 @@ package com.artisan.cafe.dto.request;
 import com.artisan.cafe.common.enums.ProductBadge;
 import com.artisan.cafe.common.enums.ProductStatus;
 import com.artisan.cafe.common.enums.Station;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -42,7 +43,9 @@ public class ProductAdminRequest {
     private Boolean sellDineIn = Boolean.TRUE;
     private Boolean sellTakeaway = Boolean.TRUE;
     private Boolean autoSoldOut = Boolean.TRUE;
+    @Schema(type = "string", example = "08:00:00", description = "Giờ bắt đầu tại quán, bao gồm; bỏ cả hai đầu để bán cả ngày")
     private LocalTime availableFrom;
+    @Schema(type = "string", example = "12:00:00", description = "Giờ kết thúc tại quán, bao gồm và không trước giờ bắt đầu")
     private LocalTime availableTo;
     private OffsetDateTime updatedAt;
 

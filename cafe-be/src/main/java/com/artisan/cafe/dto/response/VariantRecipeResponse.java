@@ -1,5 +1,6 @@
 package com.artisan.cafe.dto.response;
 
+import java.math.BigDecimal;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,5 +16,9 @@ public class VariantRecipeResponse {
     private long price;
     private long dineInCost;
     private long takeawayCost;
+    private BigDecimal dineInCostPercent;
+    private BigDecimal takeawayCostPercent;
+    private long dineInGrossProfit;
+    private long takeawayGrossProfit;
     private List<RecipeItemResponse> items;
 }

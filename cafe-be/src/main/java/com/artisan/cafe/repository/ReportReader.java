@@ -1,9 +1,12 @@
 package com.artisan.cafe.repository;
 
+import com.artisan.cafe.common.enums.PaymentMethod;
+import com.artisan.cafe.common.enums.PaymentProvider;
 import com.artisan.cafe.dto.response.AdminOrderSummaryResponse;
 import com.artisan.cafe.dto.response.CustomerReportResponse.CustomerReportRowResponse;
 import com.artisan.cafe.dto.response.DashboardResponse;
 import com.artisan.cafe.dto.response.DashboardResponse.HourlyOrderPoint;
+import com.artisan.cafe.dto.response.DashboardResponse.PaymentRevenuePoint;
 import com.artisan.cafe.dto.response.DashboardResponse.PendingTasksSummary;
 import com.artisan.cafe.dto.response.DashboardResponse.TopProductPoint;
 import com.artisan.cafe.dto.response.ProductReportRowResponse;
@@ -27,35 +30,56 @@ public class ReportReader {
 
     private final JdbcClient jdbc;
 
-    public DashboardResponse readDashboard() {
+    public LocalDate currentBusinessDate() {
+        return jdbc.sql("SELECT business_date()").query(LocalDate.class).single();
+    }
+
+    public DashboardResponse readDashboard(LocalDate from, LocalDate to, LocalDate previousFrom) {
         DashboardResponse res = jdbc.sql("""
-                        SELECT business_date() AS business_date,
-                               coalesce(d.net_revenue, 0)::bigint AS revenue,
-                               coalesce(d.orders, 0)::bigint AS order_count,
-                               coalesce(d.dine_in_orders, 0)::bigint AS dine_in_orders,
-                               coalesce(d.takeaway_orders, 0)::bigint AS takeaway_orders
-                        FROM (SELECT 1) one
-                        LEFT JOIN v_daily_sales d ON d.business_date = business_date()""")
+                        SELECT coalesce(sum(net_revenue) FILTER (WHERE business_date >= :fromDate), 0) AS revenue,
+                               coalesce(sum(net_revenue) FILTER (WHERE business_date < :fromDate), 0) AS previous_revenue,
+                               coalesce(sum(orders) FILTER (WHERE business_date >= :fromDate), 0) AS order_count,
+                               coalesce(sum(dine_in_orders) FILTER (WHERE business_date >= :fromDate), 0) AS dine_in_orders,
+                               coalesce(sum(takeaway_orders) FILTER (WHERE business_date >= :fromDate), 0) AS takeaway_orders
+                        FROM v_daily_sales
+                        WHERE business_date BETWEEN :previousFrom AND :toDate""")
+                .param("fromDate", from).param("toDate", to).param("previousFrom", previousFrom)
                 .query((rs, rowNum) -> {
                     DashboardResponse r = new DashboardResponse();
-                    r.setBusinessDate(rs.getObject("business_date", LocalDate.class));
                     long revenue = rs.getLong("revenue");
                     long orderCount = rs.getLong("order_count");
                     r.setRevenue(revenue);
+                    r.setPreviousRevenue(rs.getLong("previous_revenue"));
                     r.setOrderCount(orderCount);
                     r.setDineInOrders(rs.getLong("dine_in_orders"));
                     r.setTakeawayOrders(rs.getLong("takeaway_orders"));
+                    // Chia nguyên VND, bỏ phần lẻ như dashboard cũ.
                     r.setAverageOrderValue(orderCount > 0 ? revenue / orderCount : 0L);
                     return r;
                 })
                 .single();
 
+        jdbc.sql("""
+                        SELECT count(*) AS cancelled_orders, coalesce(sum(o.total), 0) AS cancelled_value
+                        FROM order_status_history h JOIN orders o ON o.id = h.order_id
+                        WHERE h.new_status = 'CANCELLED'
+                          AND h.changed_at >= (CAST(:fromDate AS timestamp) AT TIME ZONE 'Asia/Ho_Chi_Minh')
+                          AND h.changed_at < (CAST(:endDate AS timestamp) AT TIME ZONE 'Asia/Ho_Chi_Minh')""")
+                .param("fromDate", from).param("endDate", to.plusDays(1))
+                .query(rs -> {
+                    res.setCancelledOrders(rs.getLong("cancelled_orders"));
+                    res.setCancelledOrderValue(rs.getLong("cancelled_value"));
+                });
+        res.setPaymentRevenue(dashboardPaymentRevenue(from, to));
+
         List<HourlyOrderPoint> hourly = jdbc.sql("""
-                        SELECT h.hour, coalesce(v.orders, 0)::bigint AS orders
+                        SELECT h.hour, coalesce(sum(v.orders), 0)::bigint AS orders
                         FROM generate_series(0, 23) h(hour)
                         LEFT JOIN v_hourly_orders v
-                          ON v.business_date = business_date() AND v.hour = h.hour
+                          ON v.business_date BETWEEN :fromDate AND :toDate AND v.hour = h.hour
+                        GROUP BY h.hour
                         ORDER BY h.hour""")
+                .param("fromDate", from).param("toDate", to)
                 .query((rs, rowNum) -> {
                     HourlyOrderPoint pt = new HourlyOrderPoint();
                     pt.setHour(rs.getInt("hour"));
@@ -69,10 +93,11 @@ public class ReportReader {
                         SELECT product_id, name, sum(quantity)::bigint AS quantity,
                                sum(gross_sales)::bigint AS gross_sales
                         FROM v_product_performance
-                        WHERE business_date = business_date()
+                        WHERE business_date BETWEEN :fromDate AND :toDate
                         GROUP BY product_id, name
                         ORDER BY quantity DESC, gross_sales DESC, product_id
                         LIMIT 5""")
+                .param("fromDate", from).param("toDate", to)
                 .query((rs, rowNum) -> {
                     TopProductPoint pt = new TopProductPoint();
                     pt.setProductId(rs.getLong("product_id"));
@@ -102,6 +127,29 @@ public class ReportReader {
                 .single();
         res.setPendingTasks(pending);
         return res;
+    }
+
+    private List<PaymentRevenuePoint> dashboardPaymentRevenue(LocalDate from, LocalDate to) {
+        return jdbc.sql("""
+                        SELECT p.method, p.provider, sum(p.amount - coalesce(r.amount, 0)) AS revenue
+                        FROM v_order_revenue o JOIN payments p ON p.order_id = o.order_id
+                        LEFT JOIN LATERAL (
+                            SELECT sum(amount) AS amount FROM payment_refunds WHERE payment_id = p.id
+                        ) r ON true
+                        WHERE o.business_date BETWEEN :fromDate AND :toDate
+                          AND p.status IN ('PAID', 'REFUNDED')
+                        GROUP BY p.method, p.provider
+                        ORDER BY p.method, p.provider""")
+                .param("fromDate", from).param("toDate", to)
+                .query((rs, rowNum) -> {
+                    PaymentRevenuePoint point = new PaymentRevenuePoint();
+                    point.setMethod(PaymentMethod.valueOf(rs.getString("method")));
+                    String provider = rs.getString("provider");
+                    point.setProvider(provider == null ? null : PaymentProvider.valueOf(provider));
+                    point.setRevenue(rs.getLong("revenue"));
+                    return point;
+                })
+                .list();
     }
 
     public List<AdminOrderSummaryResponse> listOrders(LocalDate from, LocalDate to, String channel,

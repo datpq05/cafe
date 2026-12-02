@@ -8,6 +8,7 @@ import com.artisan.cafe.dto.response.PublicQueueResponse;
 import com.artisan.cafe.dto.response.PublicTableResponse;
 import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.PublicOrderService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -57,6 +58,7 @@ public class PublicOrderController {
     }
 
     @GetMapping("/queue")
+    @Operation(summary = "Số chờ và tên món rút gọn của các số đang mời")
     public PublicQueueResponse queue() {
         return service.queue();
     }

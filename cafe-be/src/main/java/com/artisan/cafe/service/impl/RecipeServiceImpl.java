@@ -21,10 +21,11 @@ import com.artisan.cafe.repository.ProductAdminReader;
 import com.artisan.cafe.repository.ProductAdminReader.IngredientCostRow;
 import com.artisan.cafe.repository.ProductAdminReader.OptionRecipeInput;
 import com.artisan.cafe.repository.ProductAdminReader.OptionScaleInput;
-import com.artisan.cafe.repository.ProductAdminReader.VariantCostRow;
 import com.artisan.cafe.repository.ProductVariantRepository;
 import com.artisan.cafe.repository.RecipeItemRepository;
 import com.artisan.cafe.service.RecipeService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -132,34 +133,42 @@ public class RecipeServiceImpl implements RecipeService {
         Set<Long> ingIds = new HashSet<>();
         rows.forEach(r -> ingIds.add(r.getIngredientId()));
         Map<Long, IngredientCostRow> ings = reader.findIngredients(ingIds);
-        VariantCostRow costs = reader.findVariantCosts(List.of(variant.getId())).get(variant.getId());
-
         VariantRecipeResponse res = new VariantRecipeResponse();
         res.setVariantId(variant.getId());
         res.setProductId(variant.getProduct().getId());
         res.setProductName(variant.getProduct().getName());
         res.setVariantName(variant.getName());
         res.setPrice(variant.getPrice());
-        res.setDineInCost(costs == null ? 0 : costs.getDineInCost());
-        res.setTakeawayCost(costs == null ? 0 : costs.getTakeawayCost());
-
         List<RecipeItemResponse> itemDtos = new ArrayList<>(rows.size());
+        long dineInCost = 0;
+        long takeawayCost = 0;
         for (RecipeItem r : rows) {
             IngredientCostRow ing = ings.get(r.getIngredientId());
-            RecipeItemResponse dto = new RecipeItemResponse();
-            dto.setId(r.getId());
-            dto.setIngredientId(r.getIngredientId());
-            if (ing != null) {
-                dto.setIngredientCode(ing.getCode());
-                dto.setIngredientName(ing.getName());
-                dto.setUnit(ing.getUnit());
+            // Nhân ở độ chính xác gốc; làm tròn HALF_UP từng dòng về VND rồi cộng các dòng áp dụng.
+            long lineCost = r.getQuantity().multiply(ing.getLastUnitCost())
+                    .setScale(0, RoundingMode.HALF_UP).longValueExact();
+            itemDtos.add(mapper.toRecipeItem(r, ing, lineCost));
+            if (r.getAppliesTo() != RecipeAppliesTo.TAKEAWAY) {
+                dineInCost = Math.addExact(dineInCost, lineCost);
             }
-            dto.setQuantity(r.getQuantity());
-            dto.setAppliesTo(r.getAppliesTo());
-            itemDtos.add(dto);
+            if (r.getAppliesTo() != RecipeAppliesTo.DINE_IN) {
+                takeawayCost = Math.addExact(takeawayCost, lineCost);
+            }
         }
         res.setItems(itemDtos);
+        res.setDineInCost(dineInCost);
+        res.setTakeawayCost(takeawayCost);
+        res.setDineInCostPercent(costPercent(dineInCost, variant.getPrice()));
+        res.setTakeawayCostPercent(costPercent(takeawayCost, variant.getPrice()));
+        res.setDineInGrossProfit(variant.getPrice() - dineInCost);
+        res.setTakeawayGrossProfit(variant.getPrice() - takeawayCost);
         return res;
+    }
+
+    private static BigDecimal costPercent(long cost, long price) {
+        // Một chữ số thập phân HALF_UP; giá bán 0 không có tỷ lệ vốn xác định.
+        return price == 0 ? null : BigDecimal.valueOf(cost).movePointRight(2)
+                .divide(BigDecimal.valueOf(price), 1, RoundingMode.HALF_UP);
     }
 
     private OptionValueRecipeResponse buildOptionResponse(OptionValue value) {

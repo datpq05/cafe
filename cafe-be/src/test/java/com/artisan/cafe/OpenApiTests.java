@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OpenApiTests extends IntegrationTestBase {
 
     private static final List<String> PATHS = List.of(
+            "/api/menu/products", "/api/menu/products/{id}",
             "/api/pos/approvals",
             "/api/pos/tables", "/api/pos/tables/{id}/clean",
             "/api/pos/reservations", "/api/pos/reservations/{id}",
@@ -106,6 +107,19 @@ class OpenApiTests extends IntegrationTestBase {
         String body = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         for (String path : PATHS) {
             assertThat(body).as(path).contains("\"" + path + "\"");
+        }
+    }
+
+    @Test
+    void taiLieuApiMoTaCacTruongMoiCuaB1() throws Exception {
+        var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(api.at("/paths/~1api~1admin~1dashboard/get/parameters/0/name").asString()).isEqualTo("period");
+        assertThat(api.at("/paths/~1api~1admin~1dashboard/get/parameters/0/schema/default").asString()).isEqualTo("TODAY");
+        for (String property : List.of("DashboardResponse/paymentRevenue", "ProductAdminRequest/availableFrom",
+                "ProductResponse/availableForSale", "RecipeItemResponse/lineCost", "PublicQueueResponse/servingDetails")) {
+            String[] parts = property.split("/");
+            assertThat(api.at("/components/schemas/" + parts[0] + "/properties").has(parts[1])).as(property).isTrue();
         }
     }
 }

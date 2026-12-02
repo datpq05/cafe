@@ -16,4 +16,7 @@ public class RecipeItemResponse {
     private String unit;
     private BigDecimal quantity;
     private RecipeAppliesTo appliesTo;
+    /** Đơn giá nhập gần nhất tính theo đơn vị kho; có thể lẻ dưới 1 VND. */
+    private BigDecimal lastUnitCost;
+    private long lineCost;
 }
