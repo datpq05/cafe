@@ -101,4 +101,9 @@
   --accent-orange: var(--color-accent);
   --text-primary: var(--color-text);
   --text-muted: var(--color-text-muted);
+
+  /* Names used across pages before the tokens were consolidated */
+  --color-muted: var(--color-text-muted);
+  --color-surface-muted: var(--color-pill);
+  --color-warning: var(--color-warning-text);
 }
