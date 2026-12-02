@@ -131,6 +131,21 @@ class OpenApiTests extends IntegrationTestBase {
     }
 
     @Test
+    void taiLieuApiTamUngBatBuocKhoaVaMoTaPhieuChi() throws Exception {
+        var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        var advance = api.at("/paths/~1api~1admin~1employees~1{id}~1advances/post");
+        var header = advance.path("parameters").valueStream()
+                .filter(parameter -> "Idempotency-Key".equals(parameter.path("name").asString()))
+                .findFirst().orElseThrow();
+        assertThat(header.path("in").asString()).isEqualTo("header");
+        assertThat(header.path("required").asBoolean()).isTrue();
+        assertThat(header.at("/schema/type").asString()).isEqualTo("string");
+        assertThat(header.at("/schema/format").asString()).isEqualTo("uuid");
+        assertThat(advance.at("/responses/201").toString()).contains("CashTransactionEntry");
+    }
+
+    @Test
     void taiLieuApiMoTaCacTruongMoiCuaB1() throws Exception {
         var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
