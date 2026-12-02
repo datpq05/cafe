@@ -49,3 +49,14 @@
 .animate-pulse-subtle {
   animation: pulse-subtle 2s infinite ease-in-out;
 }
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+  .receipt-80mm {
+    width: 72mm;
+    max-width: 72mm;
+  }
+}
