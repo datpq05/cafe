@@ -19,6 +19,7 @@ import com.artisan.cafe.model.Order;
 import com.artisan.cafe.model.OrderItem;
 import com.artisan.cafe.model.OrderItemOption;
 import com.artisan.cafe.repository.CustomerRepository;
+import com.artisan.cafe.repository.CustomerNotificationReader;
 import com.artisan.cafe.repository.OrderItemRepository;
 import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.OtpAttempts;
@@ -49,12 +50,14 @@ public class CustomerServiceImpl implements CustomerService {
     private final PasswordEncoder encoder;
     private final JdbcClient jdbc;
     private final EntityManager em;
+    private final CustomerNotificationReader notificationReader;
 
     @Override
     public CustomerProfileResponse me(long customerId) {
         Customer c = customers.findById(customerId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
         CustomerProfileResponse profile = customerMapper.toProfile(c);
+        profile.setUnreadNotificationCount(notificationReader.unreadCount(customerId));
         otpAttempts.enrichProfileTier(profile);
         return profile;
     }
@@ -72,8 +75,12 @@ public class CustomerServiceImpl implements CustomerService {
         c.setAddress(blankToNull(request.getAddress()));
         c.setTaxCode(blankToNull(request.getTaxCode()));
         c.setCompanyName(blankToNull(request.getCompanyName()));
+        if (request.getInvoiceEmail() != null) {
+            c.setInvoiceEmail(blankToNull(request.getInvoiceEmail()));
+        }
         customers.saveAndFlush(c);
         CustomerProfileResponse profile = customerMapper.toProfile(c);
+        profile.setUnreadNotificationCount(notificationReader.unreadCount(customerId));
         otpAttempts.enrichProfileTier(profile);
         return profile;
     }
@@ -184,6 +191,7 @@ public class CustomerServiceImpl implements CustomerService {
 
     private OrderResponse toOrderResponse(Order order) {
         OrderResponse res = orderMapper.toResponse(order);
+        res.setGuestToken(order.getGuestToken());
         res.setItems(orderMapper.toItems(items.findByOrder(order.getId())));
         return res;
     }

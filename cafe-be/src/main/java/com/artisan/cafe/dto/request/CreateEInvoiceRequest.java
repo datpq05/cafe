@@ -11,4 +11,5 @@ public class CreateEInvoiceRequest {
 
     @Email
     private String buyerEmail;
+    private String buyerAddress;
 }

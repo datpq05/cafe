@@ -16,6 +16,8 @@ public class KitchenOrderResponse {
     private OrderChannel channel;
     private String tableCode;
     private Integer queueNumber;
+    private String cupName;
+    private OffsetDateTime pickupAt;
     private boolean overdue;
     private OffsetDateTime createdAt;
     private List<KitchenItemResponse> items = new ArrayList<>();

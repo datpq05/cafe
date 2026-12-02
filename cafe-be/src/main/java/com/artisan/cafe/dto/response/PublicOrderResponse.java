@@ -11,7 +11,7 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Chỉ gồm thông tin khách được xem; không có mã nội bộ của nhân viên hay lịch sử xử lý. */
+/** Chỉ gồm thông tin khách được xem; timeline không chứa mã hoặc danh tính người xử lý. */
 @Getter
 @Setter
 public class PublicOrderResponse {
@@ -26,6 +26,10 @@ public class PublicOrderResponse {
     private Integer queueNumber;
     private long ordersAhead;
     private OffsetDateTime pickupAt;
+    private String cupName;
+    private long estimatedWaitMinutes;
+    private long estimatedPoints;
+    private List<TrackingStepResponse> timeline = new ArrayList<>();
     private long subtotal;
     private long discountAmount;
     private long total;

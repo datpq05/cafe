@@ -97,6 +97,8 @@ public class KitchenServiceImpl implements KitchenService {
                 g.setChannel(row.getChannel());
                 g.setTableCode(row.getTableCode());
                 g.setQueueNumber(row.getQueueNumber());
+                g.setCupName(row.getCupName());
+                g.setPickupAt(row.getPickupAt());
                 g.setCreatedAt(row.getCreatedAt());
                 return g;
             });

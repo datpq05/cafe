@@ -18,6 +18,7 @@ public class EInvoiceResponse {
     private String buyerName;
     private String buyerTaxCode;
     private String buyerEmail;
+    private String buyerAddress;
     private long amount;
     private String errorMessage;
     private OffsetDateTime issuedAt;

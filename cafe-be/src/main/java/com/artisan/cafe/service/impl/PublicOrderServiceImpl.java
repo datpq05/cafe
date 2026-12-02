@@ -24,13 +24,16 @@ import com.artisan.cafe.repository.CafeTableRepository;
 import com.artisan.cafe.repository.CustomerRepository;
 import com.artisan.cafe.repository.OrderItemRepository;
 import com.artisan.cafe.repository.OrderRepository;
+import com.artisan.cafe.repository.OrderStatusHistoryRepository;
 import com.artisan.cafe.repository.PublicOrderReader;
 import com.artisan.cafe.repository.SettingReader;
 import com.artisan.cafe.service.OrderDiscountService;
 import com.artisan.cafe.service.PublicOrderService;
 import com.artisan.cafe.utils.DiscountCalculator.OrderLineInput;
+import com.artisan.cafe.utils.CustomerCanvasRules;
 import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -60,6 +63,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     private final PublicOrderRateLimiter limiter;
     private final OrderDiscountService discounts;
     private final EntityManager em;
+    private final OrderStatusHistoryRepository history;
 
     @Override
     @PreAuthorize("!#request.pos or hasAuthority('ORDER_CREATE')")
@@ -111,10 +115,15 @@ public class PublicOrderServiceImpl implements PublicOrderService {
         CafeTable table = resolveTable(request);
         OrderSource source = table == null ? OrderSource.WEB : OrderSource.QR;
         requireChannelOpen(request.getChannel());
-        if (request.getPickupAt() != null
-                && (request.getChannel() != OrderChannel.TAKEAWAY
-                || request.getPickupAt().isBefore(OffsetDateTime.now().minusMinutes(1)))) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Giờ lấy hàng không hợp lệ");
+        if (request.getPickupAt() != null) {
+            if (request.getChannel() != OrderChannel.TAKEAWAY) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Giờ lấy món chỉ dùng cho đơn mang đi");
+            }
+            CustomerCanvasRules.validatePickup(request.getPickupAt(), OffsetDateTime.now(),
+                    LocalTime.parse(settings.text("store.open_time")
+                            .orElseThrow(() -> new AppException(ErrorCode.SETTING_MISSING, "Thiếu giờ mở cửa"))),
+                    LocalTime.parse(settings.text("store.close_time")
+                            .orElseThrow(() -> new AppException(ErrorCode.SETTING_MISSING, "Thiếu giờ đóng cửa"))));
         }
 
         List<OrderItem> lines = buildAvailable(request.getItems(), request.getChannel());
@@ -128,6 +137,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
         order.setGuestPhone(OrderItemAssembler.blankToNull(request.getGuestPhone()));
         order.setNote(OrderItemAssembler.blankToNull(request.getNote()));
         order.setPickupAt(request.getPickupAt());
+        order.setCupName(OrderItemAssembler.blankToNull(request.getCupName()));
         orders.saveAndFlush(order);
         em.refresh(order);
 
@@ -221,8 +231,17 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     private PublicOrderResponse view(Order order) {
         PublicOrderResponse response = mapper.toPublic(order);
         response.setItems(mapper.toPublicItems(items.findByOrder(order.getId())));
-        boolean waiting = order.getStatus() == OrderStatus.CONFIRMED || order.getStatus() == OrderStatus.PREPARING;
+        boolean waiting = order.getStatus() == OrderStatus.PENDING
+                || order.getStatus() == OrderStatus.CONFIRMED || order.getStatus() == OrderStatus.PREPARING;
         response.setOrdersAhead(waiting ? reader.ordersAhead(order.getId(), order.getBusinessDate()) : 0);
+        long prepMinutes = settings.longValue("order.prep_minutes")
+                .filter(v -> v > 0).orElseThrow(() -> new AppException(ErrorCode.SETTING_MISSING, "Thiếu thời gian pha"));
+        response.setEstimatedWaitMinutes(Math.multiplyExact(response.getOrdersAhead(), prepMinutes));
+        long perPoint = settings.longValue("loyalty.vnd_per_point")
+                .orElseThrow(() -> new AppException(ErrorCode.SETTING_MISSING, "Thiếu quy tắc tích điểm"));
+        response.setEstimatedPoints(order.getStatus() == OrderStatus.CANCELLED || order.getCustomerId() == null ? 0
+                : CustomerCanvasRules.estimatedPoints(order.getTotal(), perPoint));
+        response.setTimeline(mapper.toTrackingSteps(history.findByOrderIdOrderByIdAsc(order.getId())));
         return response;
     }
 }
