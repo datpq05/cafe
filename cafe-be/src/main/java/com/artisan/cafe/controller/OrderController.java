@@ -18,6 +18,7 @@ import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.OrderService;
 import com.artisan.cafe.service.OrderSplitService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +47,7 @@ public class OrderController {
 
     /** Bắt buộc header Idempotency-Key. */
     @PostMapping
+    @Operation(summary = "Tạo đơn POS; có thể áp mã ưu đãi và đổi điểm ngay khi tạo")
     public ResponseEntity<?> create(IdempotencyRequest key, @Valid @RequestBody CreateOrderRequest request)
             throws Throwable {
         return idempotency.execute(key, service::requireCreate,

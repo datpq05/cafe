@@ -3,6 +3,7 @@ package com.artisan.cafe.mapper;
 import com.artisan.cafe.dto.response.OrderItemOptionResponse;
 import com.artisan.cafe.dto.response.OrderItemResponse;
 import com.artisan.cafe.dto.response.OrderPaymentResponse;
+import com.artisan.cafe.dto.response.OrderQuoteResponse;
 import com.artisan.cafe.dto.response.OrderResponse;
 import com.artisan.cafe.dto.response.OrderStatusHistoryResponse;
 import com.artisan.cafe.dto.response.PublicOrderItemOptionResponse;
@@ -14,12 +15,21 @@ import com.artisan.cafe.model.OrderItem;
 import com.artisan.cafe.model.OrderItemOption;
 import com.artisan.cafe.model.OrderStatusHistory;
 import com.artisan.cafe.repository.OrderPaymentReader.PaymentRow;
+import com.artisan.cafe.utils.DiscountCalculator.OrderLineInput;
 import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 @Mapper
 public interface OrderMapper {
+
+    @Mapping(target = "variantId", expression = "java(line.variantId())")
+    @Mapping(target = "quantity", expression = "java(line.quantity())")
+    @Mapping(target = "unitPrice", expression = "java(line.unitTotal())")
+    @Mapping(target = "lineTotal", expression = "java(line.lineTotal())")
+    OrderQuoteResponse.Line toQuoteLine(OrderLineInput line);
+
+    List<OrderQuoteResponse.Line> toQuoteLines(List<OrderLineInput> lines);
 
     @Mapping(target = "tableId", source = "table.id")
     @Mapping(target = "tableCode", source = "table.code")

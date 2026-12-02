@@ -7,7 +7,6 @@ import com.artisan.cafe.common.enums.OrderStatus;
 import com.artisan.cafe.common.enums.PaymentStatus;
 import com.artisan.cafe.dto.request.AddOrderItemsRequest;
 import com.artisan.cafe.dto.request.CreateOrderRequest;
-import com.artisan.cafe.dto.request.OrderItemRequest;
 import com.artisan.cafe.dto.request.UpdateOrderItemRequest;
 import com.artisan.cafe.dto.response.OrderResponse;
 import com.artisan.cafe.dto.response.OrderSummaryResponse;
@@ -19,7 +18,6 @@ import com.artisan.cafe.model.CafeTable;
 import com.artisan.cafe.model.Order;
 import com.artisan.cafe.model.OrderItem;
 import com.artisan.cafe.repository.CafeTableRepository;
-import com.artisan.cafe.repository.OrderCatalogReader;
 import com.artisan.cafe.repository.OrderItemRepository;
 import com.artisan.cafe.repository.OrderPaymentReader;
 import com.artisan.cafe.repository.OrderRepository;
@@ -54,7 +52,6 @@ public class OrderServiceImpl implements OrderService {
     private final OrderItemRepository items;
     private final OrderStatusHistoryRepository histories;
     private final CafeTableRepository tables;
-    private final OrderCatalogReader catalog;
     private final OrderPaymentReader payments;
     private final OrderItemAssembler assembler;
     private final OrderWorkflow workflow;
@@ -75,7 +72,7 @@ public class OrderServiceImpl implements OrderService {
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public OrderResponse create(CreateOrderRequest request) {
         CafeTable table = resolveTable(request);
-        List<OrderItem> lines = assembler.build(request.getItems());
+        List<OrderItem> lines = assembler.build(request.getItems(), request.getChannel());
 
         Order order = new Order();
         order.setChannel(request.getChannel());
@@ -89,8 +86,9 @@ public class OrderServiceImpl implements OrderService {
         em.refresh(order);
 
         followUp.attach(order, lines);
+        discounts.applyCheckoutDiscounts(order, request.getPromotionCode(), request.getPoints());
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());
-        return view(order, stockWarnings(order, request.getItems()));
+        return view(order, assembler.stockWarnings(request.getItems(), order.getChannel()));
     }
 
     @Override
@@ -136,8 +134,8 @@ public class OrderServiceImpl implements OrderService {
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public OrderResponse addItems(long orderId, AddOrderItemsRequest request) {
         Order order = lock(orderId);
-        Order target = followUp.addTo(order, OrderSource.POS, () -> assembler.build(request.getItems()));
-        List<String> warnings = new ArrayList<>(stockWarnings(target, request.getItems()));
+        Order target = followUp.addTo(order, OrderSource.POS, () -> assembler.build(request.getItems(), order.getChannel()));
+        List<String> warnings = new ArrayList<>(assembler.stockWarnings(request.getItems(), target.getChannel()));
         warnings.addAll(discounts.refreshRulePromotions(target.getId()));
         em.refresh(target);
         return view(target, warnings);
@@ -218,11 +216,6 @@ public class OrderServiceImpl implements OrderService {
             throw new AppException(ErrorCode.TABLE_UNAVAILABLE, "Bàn đã ngừng sử dụng");
         }
         return table;
-    }
-
-    private List<String> stockWarnings(Order order, List<OrderItemRequest> lines) {
-        return catalog.productsOutOfStock(lines.stream().map(OrderItemRequest::getVariantId).distinct().toList(),
-                order.getChannel().name());
     }
 
     private Order lock(long id) {
