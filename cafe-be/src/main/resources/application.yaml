@@ -48,6 +48,7 @@ app:
   customer:
     fe-url: ${CAFE_FE_URL:http://localhost:5173}
     mail-from: ${MAIL_FROM:no-reply@artisan.local}
+    otp-max-per-ip-hour: ${CAFE_OTP_MAX_PER_IP_HOUR:20}
   jwt:
     secret: ${CAFE_JWT_SECRET} # tối thiểu 32 byte
     issuer: cafe-be

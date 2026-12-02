@@ -141,4 +141,28 @@ class CustomerRegistrationTests extends IntegrationTestBase {
         assertThat(customers.findByPhone("0977000007")).isEmpty();
         assertThat(ownerValue("SELECT consumed_at IS NOT NULL FROM otp_codes WHERE phone='0977000007'")).isEqualTo("t");
     }
+
+    @Test
+    void failedResendKeepsPreviouslyDeliveredCodeValid() throws Exception {
+        String phone = "0977000088", email = "resend-failure@example.com";
+        send("/api/customer/auth/register", register(phone, email), 202);
+        String otp = code();
+        doThrow(new IllegalStateException("SMTP")).when(mail).send(anyString(), anyString(), anyString(), anyString());
+        send("/api/customer/auth/register", register(phone, email), 502);
+        send("/api/customer/auth/register/verify", """
+                {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp), 200);
+    }
+
+    @Test
+    void limitsTwentyCodesPerIpAcrossDifferentPhonesAndEmails() throws Exception {
+        for (int i = 0; i < 21; i++) {
+            String phone = "0968%06d".formatted(i);
+            String email = "ip-limit-%d@example.com".formatted(i);
+            var result = mvc.perform(post("/api/customer/auth/register")
+                    .with(request -> { request.setRemoteAddr("192.0.2.123"); return request; })
+                    .contentType(MediaType.APPLICATION_JSON).content(register(phone, email)));
+            if (i < 20) result.andExpect(status().isAccepted());
+            else result.andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("OTP_RATE_LIMITED"));
+        }
+    }
 }

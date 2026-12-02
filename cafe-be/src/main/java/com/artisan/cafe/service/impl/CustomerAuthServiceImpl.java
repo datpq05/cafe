@@ -65,6 +65,8 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     private final TransactionTemplate transactions;
     @Value("${app.customer.fe-url:http://localhost:5173}")
     private String feUrl;
+    @Value("${app.customer.otp-max-per-ip-hour:20}")
+    private int otpMaxPerIpHour;
 
     public CustomerAuthServiceImpl(CustomerRepository customers, OtpAttempts otpAttempts,
                                    CustomerMapper mapper, PasswordEncoder encoder,
@@ -176,12 +178,14 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     private void sendEmailOtp(String phone, String email, OtpPurpose purpose, String name, String passwordHash) {
         String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
         String hash = encoder.encode(code);
+        String ip = RequestIp.current();
         Long id = transactions.execute(status -> {
-            otpAttempts.lockEmailOtpLimits(phone, email);
-            if (otpAttempts.countRecentOtps(phone) >= 5 || otpAttempts.countRecentOtpsForEmail(email) >= 5)
+            otpAttempts.lockEmailOtpLimits(phone, email, ip);
+            if (otpAttempts.countRecentOtps(phone) >= 5 || otpAttempts.countRecentOtpsForEmail(email) >= 5
+                    || otpAttempts.countRecentOtpsForIp(ip) >= otpMaxPerIpHour)
                 throw new AppException(ErrorCode.OTP_RATE_LIMITED, "Bạn đã yêu cầu mã quá số lần cho phép, hãy thử lại sau 10 phút");
-            return otpAttempts.saveEmailOtp(phone, email, hash, purpose.name(),
-                    OffsetDateTime.now().plusSeconds(OTP_EXPIRES_SECONDS), RequestIp.current(), name, passwordHash);
+            return otpAttempts.saveEmailOtp(phone, email, "PENDING:" + hash, purpose.name(),
+                    OffsetDateTime.now().plusSeconds(OTP_EXPIRES_SECONDS), ip, name, passwordHash);
         });
         try {
             mailSender.send(email, CustomerEmailTemplates.subject(purpose.name()),
@@ -191,6 +195,10 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
             transactions.executeWithoutResult(status -> otpAttempts.invalidateOtp(id));
             throw new AppException(ErrorCode.EMAIL_SEND_FAILED, "Chưa gửi được email, thử lại sau");
         }
+        transactions.executeWithoutResult(status -> {
+            otpAttempts.lockEmailOtpLimits(phone, email, ip);
+            otpAttempts.publishEmailOtp(id, phone, purpose.name());
+        });
     }
 
     private static String normalizeEmail(String email) {
@@ -220,7 +228,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         }
         String otp = "%06d".formatted(RANDOM.nextInt(1_000_000));
         otpAttempts.saveOtp(phone, encoder.encode(otp), purpose.name(),
-                OffsetDateTime.now().plusSeconds(OTP_EXPIRES_SECONDS), RequestIp.current());
+                OffsetDateTime.now().plusSeconds(OTP_EXPIRES_SECONDS), RequestIp.current(), otpMaxPerIpHour);
         if (env.acceptsProfiles(Profiles.of("dev"))) {
             log.info("OTP [{}] cho {}: {}", purpose.name(), phone, otp);
         }

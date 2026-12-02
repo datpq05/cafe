@@ -33,12 +33,20 @@ public class OtpAttempts {
                 .param("email", email).query(Long.class).single();
     }
 
-    public void lockEmailOtpLimits(String phone, String email) {
+    public long countRecentOtpsForIp(String ip) {
+        return jdbc.sql("""
+                SELECT count(*) FROM otp_codes
+                WHERE request_ip = nullif(:ip, '')::inet AND created_at >= now() - interval '1 hour'""")
+                .param("ip", ip).query(Long.class).single();
+    }
+
+    public void lockEmailOtpLimits(String phone, String email, String ip) {
         jdbc.sql("""
                 SELECT pg_advisory_xact_lock(hashtextextended(key, 0))
-                FROM (SELECT unnest(ARRAY[cast(:phoneKey AS text), cast(:emailKey AS text)]) AS key
+                FROM (SELECT unnest(ARRAY[cast(:phoneKey AS text), cast(:emailKey AS text), cast(:ipKey AS text)]) AS key
                       ORDER BY key) keys""")
                 .param("phoneKey", "otp-phone:" + phone).param("emailKey", "otp-email:" + email)
+                .param("ipKey", "otp-ip:" + ip)
                 .query((rs, row) -> 1).list();
     }
 
@@ -56,9 +64,32 @@ public class OtpAttempts {
 
     public void invalidateOtp(long id) {
         jdbc.sql("""
-                UPDATE otp_codes SET consumed_at = clock_timestamp(), registration_password_hash = NULL
+                UPDATE otp_codes SET consumed_at = clock_timestamp(), registration_password_hash = NULL,
+                                     code_hash = 'FAILED:' || substring(code_hash from 9)
                 WHERE id = :id AND consumed_at IS NULL""")
                 .param("id", id).update();
+    }
+
+    public void publishEmailOtp(long id, String phone, String purpose) {
+        jdbc.sql("""
+                UPDATE otp_codes SET consumed_at = clock_timestamp(), registration_password_hash = NULL
+                WHERE phone = :phone AND purpose = :purpose AND id < :id AND consumed_at IS NULL
+                  AND code_hash NOT LIKE 'PENDING:%' AND code_hash NOT LIKE 'FAILED:%'""")
+                .param("phone", phone).param("purpose", purpose).param("id", id).update();
+        jdbc.sql("""
+                UPDATE otp_codes SET code_hash = substring(code_hash from 9),
+                    consumed_at = CASE WHEN EXISTS (
+                        SELECT 1 FROM otp_codes newer WHERE newer.phone = :phone AND newer.purpose = :purpose
+                          AND newer.id > :id AND newer.code_hash NOT LIKE 'PENDING:%'
+                          AND newer.code_hash NOT LIKE 'FAILED:%'
+                    ) THEN clock_timestamp() ELSE NULL END,
+                    registration_password_hash = CASE WHEN EXISTS (
+                        SELECT 1 FROM otp_codes newer WHERE newer.phone = :phone AND newer.purpose = :purpose
+                          AND newer.id > :id AND newer.code_hash NOT LIKE 'PENDING:%'
+                          AND newer.code_hash NOT LIKE 'FAILED:%'
+                    ) THEN NULL ELSE registration_password_hash END
+                WHERE id = :id AND code_hash LIKE 'PENDING:%'""")
+                .param("id", id).param("phone", phone).param("purpose", purpose).update();
     }
 
     public Optional<RegistrationOtp> registrationDetails(long id) {
@@ -70,7 +101,12 @@ public class OtpAttempts {
     public record RegistrationOtp(String email, String name, String passwordHash) {}
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void saveOtp(String phone, String codeHash, String purpose, OffsetDateTime expiresAt, String ip) {
+    public void saveOtp(String phone, String codeHash, String purpose, OffsetDateTime expiresAt, String ip, int maxPerIp) {
+        lockEmailOtpLimits(phone, "", ip);
+        if (countRecentOtps(phone) >= 3 || countRecentOtpsForIp(ip) >= maxPerIp) {
+            throw new com.artisan.cafe.exception.AppException(com.artisan.cafe.common.enums.ErrorCode.OTP_RATE_LIMITED,
+                    "Bạn đã yêu cầu OTP quá số lần cho phép");
+        }
         jdbc.sql("""
                         INSERT INTO otp_codes (phone, code_hash, purpose, expires_at, request_ip)
                         VALUES (:phone, :hash, :purpose, :expiresAt, nullif(:ip, '')::inet)""")
@@ -87,6 +123,7 @@ public class OtpAttempts {
                 SELECT id, code_hash, attempts, expires_at, consumed_at
                 FROM otp_codes
                 WHERE id = (SELECT id FROM otp_codes WHERE phone = :phone
+                AND code_hash NOT LIKE 'PENDING:%' AND code_hash NOT LIKE 'FAILED:%'
                 """);
         if (purpose != null) {
             sql.append(" AND purpose = :purpose");

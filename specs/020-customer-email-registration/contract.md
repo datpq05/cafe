@@ -52,7 +52,9 @@ gửi mã qua email sau commit; lỗi gửi được ghi nhận nội bộ.
 200 khi thành công; 400 `OTP_INVALID` khi mã sai, hết hạn, đã dùng, hoặc email đã đổi.
 
 Mã email có hiệu lực 10 phút, tối đa 5 lần nhập sai, tối đa 5 mã trong 10 phút
-theo số điện thoại hoặc email. Chỉ mã gần nhất của từng mục đích có hiệu lực.
+theo số điện thoại hoặc email, và mặc định tối đa 20 mã mỗi giờ theo IP
+(`CAFE_OTP_MAX_PER_IP_HOUR`). Chỉ mã gửi thành công gần nhất của từng mục đích có hiệu lực;
+gửi thất bại không vô hiệu mã cũ. Các lần gửi thất bại vẫn tính vào hạn mức.
 Không có phép tính tiền hoặc quy tắc làm tròn trong các API này.
 
 ## API POS — quyền ORDER_CREATE
