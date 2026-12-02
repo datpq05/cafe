@@ -8,6 +8,9 @@ import org.springframework.http.HttpStatus;
 @AllArgsConstructor
 public enum ErrorCode {
     INVALID_INPUT(HttpStatus.BAD_REQUEST),
+    MEDIA_INVALID(HttpStatus.BAD_REQUEST),
+    MEDIA_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE),
+    MEDIA_UPLOAD_FAILED(HttpStatus.BAD_GATEWAY),
     PAYLOAD_TOO_LARGE(HttpStatus.PAYLOAD_TOO_LARGE),
     IDEMPOTENCY_MISMATCH(HttpStatus.CONFLICT),
     IDEMPOTENCY_IN_PROGRESS(HttpStatus.CONFLICT),

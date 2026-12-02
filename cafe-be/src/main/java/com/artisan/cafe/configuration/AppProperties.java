@@ -22,8 +22,17 @@ public class AppProperties {
     private Cors cors = new Cors();
     private String devPassword;
     private String mediaDir = "./data/media";
+    private Media media = new Media();
     private Vnpay vnpay = new Vnpay();
     private Momo momo = new Momo();
+
+    @Getter
+    @Setter
+    public static class Media {
+        private String cloudinaryUrl = "";
+        private String cloudinaryFolder = "artisan-cafe";
+        private long maxBytes = 5242880;
+    }
 
     @Getter
     @Setter

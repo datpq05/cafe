@@ -15,6 +15,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import jakarta.servlet.http.HttpServletRequest;
 
 @Slf4j
 @RestControllerAdvice
@@ -22,6 +24,14 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class GlobalExceptionHandler {
 
     private final DbErrorTranslator dbErrors;
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiError> uploadTooLarge(HttpServletRequest request) {
+        if ("/api/admin/media".equals(request.getRequestURI())) {
+            return status(HttpStatus.PAYLOAD_TOO_LARGE, "MEDIA_TOO_LARGE", "Ảnh vượt quá giới hạn cho phép");
+        }
+        return status(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "Tệp vượt quá giới hạn cho phép");
+    }
 
     @ExceptionHandler(AppException.class)
     ResponseEntity<ApiError> applicationError(AppException e) {
