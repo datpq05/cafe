@@ -17,12 +17,22 @@ import { QrTablePage } from '../pages/customer/QrTablePage';
 import { QueuePage } from '../pages/customer/QueuePage';
 import { CartContents } from '../features/menu/CartContents';
 import { DevUiPage } from '../pages/DevUiPage';
+import { CloseShiftPage } from '../pages/pos/CloseShiftPage';
+import { InvoicesPage } from '../pages/pos/InvoicesPage';
+import { KitchenPage } from '../pages/pos/KitchenPage';
 import { LoginPage } from '../pages/pos/LoginPage';
+import { MyShiftPage } from '../pages/pos/MyShiftPage';
+import { OpenShiftPage } from '../pages/pos/OpenShiftPage';
+import { PosMainPage } from '../pages/pos/PosMainPage';
+import { PosOrdersPage } from '../pages/pos/PosOrdersPage';
+import { PosPayPage } from '../pages/pos/PosPayPage';
+import { SplitBillPage } from '../pages/pos/SplitBillPage';
+import { TablesPage } from '../pages/pos/TablesPage';
 import { StatusPage } from '../pages/StatusPages';
 import { AdminLayout, PosLayout } from '../layouts/StaffLayouts';
 import { CustomerLayout } from '../layouts/CustomerLayout';
 import { StaffGuard } from './guards';
-import { adminPages, posPages, type StaffPage } from './navigation';
+import { adminPages, type StaffPage } from './navigation';
 
 function Section({ title }: { title: string }) {
   return <section className="grid gap-3 p-6"><h1>{title}</h1><p>Chức năng đang được phát triển.</p></section>;
@@ -55,9 +65,17 @@ const routes = createRoutesFromElements(<>
     <Route path="queue-board" element={<QueuePage />} />
     <Route element={<StaffGuard />}>
       <Route element={<PosLayout />}>
-        {posPages.map(staffRoute)}
-        {staffRoute({ path: '/pos/orders/:id', label: 'Chi tiết đơn hàng', permission: 'ORDER_CREATE' })}
-        <Route path="me" element={<Section title="Thông tin nhân viên" />} />
+        <Route path="/pos" element={<StaffGuard permission="ORDER_CREATE"><PosMainPage /></StaffGuard>} />
+        <Route path="/pos/open-shift" element={<StaffGuard permission="CASH_SHIFT"><OpenShiftPage /></StaffGuard>} />
+        <Route path="/pos/pay/:id" element={<StaffGuard permission="ORDER_PAYMENT"><PosPayPage /></StaffGuard>} />
+        <Route path="/pos/split/:id" element={<StaffGuard permission="ORDER_CREATE"><SplitBillPage /></StaffGuard>} />
+        <Route path="/pos/tables" element={<StaffGuard permission="ORDER_CREATE"><TablesPage /></StaffGuard>} />
+        <Route path="/pos/orders" element={<StaffGuard permission="ORDER_CREATE"><PosOrdersPage /></StaffGuard>} />
+        <Route path="/pos/orders/:id" element={<StaffGuard permission="ORDER_CREATE"><PosOrdersPage /></StaffGuard>} />
+        <Route path="/pos/kitchen" element={<StaffGuard permission="KITCHEN_UPDATE"><KitchenPage /></StaffGuard>} />
+        <Route path="/pos/invoices" element={<StaffGuard permission="ORDER_PAYMENT"><InvoicesPage /></StaffGuard>} />
+        <Route path="/pos/close-shift" element={<StaffGuard permission="CASH_SHIFT"><CloseShiftPage /></StaffGuard>} />
+        <Route path="me" element={<MyShiftPage />} />
       </Route>
       <Route element={<AdminLayout />}>
         {staffRoute({ path: '/admin/dashboard', label: 'Tổng quan', permission: 'SHIFT_MANAGE' })}
