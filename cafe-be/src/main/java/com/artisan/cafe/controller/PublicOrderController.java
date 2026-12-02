@@ -1,14 +1,17 @@
 package com.artisan.cafe.controller;
 
 import com.artisan.cafe.configuration.IdempotencyRequest;
+import com.artisan.cafe.dto.request.OrderQuoteRequest;
 import com.artisan.cafe.dto.request.PublicAddItemsRequest;
 import com.artisan.cafe.dto.request.PublicCreateOrderRequest;
 import com.artisan.cafe.dto.response.PublicOrderResponse;
+import com.artisan.cafe.dto.response.OrderQuoteResponse;
 import com.artisan.cafe.dto.response.PublicQueueResponse;
 import com.artisan.cafe.dto.response.PublicTableResponse;
 import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.PublicOrderService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -30,6 +33,14 @@ public class PublicOrderController {
     private final PublicOrderService service;
     private final IdempotencyService idempotency;
 
+    @PostMapping("/quote")
+    @Operation(summary = "Báo giá giỏ món trước khi tạo đơn",
+            description = "Công khai. Gửi JWT khách để đổi điểm, hoặc JWT có ORDER_CREATE khi pos=true.")
+    @SecurityRequirements
+    public OrderQuoteResponse quote(@Valid @RequestBody OrderQuoteRequest request) {
+        return service.quote(request);
+    }
+
     @GetMapping("/tables/{qrToken}")
     public PublicTableResponse table(@PathVariable UUID qrToken) {
         return service.table(qrToken);
@@ -37,6 +48,7 @@ public class PublicOrderController {
 
     /** Bắt buộc header Idempotency-Key; khách ẩn danh được xác định bằng IP. */
     @PostMapping("/orders")
+    @Operation(summary = "Tạo đơn web/QR; có thể áp mã ưu đãi và đổi điểm ngay khi tạo")
     public ResponseEntity<?> create(IdempotencyRequest key, HttpServletRequest http,
                                     @Valid @RequestBody PublicCreateOrderRequest request) throws Throwable {
         return idempotency.execute(key, () -> { },

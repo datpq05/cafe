@@ -22,4 +22,5 @@ public class ProductResponse {
     private Long categoryId;
     private String categoryName;
     private List<VariantResponse> variants;
+    private List<MenuOptionGroupResponse> optionGroups = List.of();
 }

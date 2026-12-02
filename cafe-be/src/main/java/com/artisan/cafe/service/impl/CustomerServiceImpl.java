@@ -146,7 +146,7 @@ public class CustomerServiceImpl implements CustomerService {
             req.setOptionValueIds(src.getOptions().stream().map(OrderItemOption::getOptionValueId).toList());
             requests.add(req);
         }
-        List<OrderItem> newLines = assembler.build(requests);
+        List<OrderItem> newLines = assembler.build(requests, OrderChannel.TAKEAWAY);
 
         Order newOrder = new Order();
         newOrder.setChannel(OrderChannel.TAKEAWAY);

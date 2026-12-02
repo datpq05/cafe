@@ -7,9 +7,11 @@ import com.artisan.cafe.common.enums.OrderStatus;
 import com.artisan.cafe.configuration.CurrentUser;
 import com.artisan.cafe.configuration.PublicOrderRateLimiter;
 import com.artisan.cafe.dto.request.OrderItemRequest;
+import com.artisan.cafe.dto.request.OrderQuoteRequest;
 import com.artisan.cafe.dto.request.PublicCreateOrderRequest;
 import com.artisan.cafe.dto.request.PublicAddItemsRequest;
 import com.artisan.cafe.dto.response.PublicOrderResponse;
+import com.artisan.cafe.dto.response.OrderQuoteResponse;
 import com.artisan.cafe.dto.response.PublicQueueResponse;
 import com.artisan.cafe.dto.response.PublicTableResponse;
 import com.artisan.cafe.exception.AppException;
@@ -19,19 +21,22 @@ import com.artisan.cafe.model.CafeTable;
 import com.artisan.cafe.model.Order;
 import com.artisan.cafe.model.OrderItem;
 import com.artisan.cafe.repository.CafeTableRepository;
-import com.artisan.cafe.repository.OrderCatalogReader;
+import com.artisan.cafe.repository.CustomerRepository;
 import com.artisan.cafe.repository.OrderItemRepository;
 import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.PublicOrderReader;
 import com.artisan.cafe.repository.SettingReader;
 import com.artisan.cafe.service.OrderDiscountService;
 import com.artisan.cafe.service.PublicOrderService;
+import com.artisan.cafe.utils.DiscountCalculator.OrderLineInput;
 import jakarta.persistence.EntityManager;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -45,7 +50,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     private final OrderRepository orders;
     private final OrderItemRepository items;
     private final CafeTableRepository tables;
-    private final OrderCatalogReader catalog;
+    private final CustomerRepository customers;
     private final PublicOrderReader reader;
     private final SettingReader settings;
     private final OrderItemAssembler assembler;
@@ -55,6 +60,43 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     private final PublicOrderRateLimiter limiter;
     private final OrderDiscountService discounts;
     private final EntityManager em;
+
+    @Override
+    @PreAuthorize("!#request.pos or hasAuthority('ORDER_CREATE')")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public OrderQuoteResponse quote(OrderQuoteRequest request) {
+        OrderChannel channel = request.getChannel();
+        Long customerId = CurrentUser.customerId().orElse(null);
+        if (request.isPos()) {
+            customerId = request.getCustomerId();
+            if (customerId != null && !customers.existsById(customerId)) {
+                throw new NotFoundException("Không tìm thấy khách hàng");
+            }
+        } else {
+            if (request.getCustomerId() != null) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Chỉ POS được chọn khách hàng");
+            }
+            requireChannelOpen(channel);
+            if (request.getItems().size() > 20) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Tối đa 20 dòng món");
+            }
+            requirePublicQuantities(request.getItems());
+        }
+
+        List<OrderLineInput> lines = assembler.resolve(request.getItems(), channel);
+        List<String> warnings = List.of();
+        if (request.isPos()) {
+            warnings = assembler.stockWarnings(request.getItems(), channel);
+        } else {
+            assembler.requireInStock(request.getItems(), channel);
+        }
+        long subtotal = lines.stream().mapToLong(OrderLineInput::lineTotal).sum();
+        long promo = discounts.quotePromotion(request.getPromotionCode(), channel, customerId, lines);
+        long points = request.getPoints() == null ? 0L
+                : discounts.quotePoints(customerId, request.getPoints(), subtotal - promo);
+        return new OrderQuoteResponse(mapper.toQuoteLines(lines), subtotal, promo, points,
+                subtotal - promo - points, warnings);
+    }
 
     @Override
     public PublicTableResponse table(UUID qrToken) {
@@ -90,6 +132,7 @@ public class PublicOrderServiceImpl implements PublicOrderService {
         em.refresh(order);
 
         followUp.attach(order, lines);
+        discounts.applyCheckoutDiscounts(order, request.getPromotionCode(), request.getPoints());
 
         if (request.getExpectedTotal() != null && request.getExpectedTotal() != order.getTotal()) {
             throw new AppException(ErrorCode.PRICE_CHANGED,
@@ -129,6 +172,10 @@ public class PublicOrderServiceImpl implements PublicOrderService {
         if (!limiter.tryAcquire(ip)) {
             throw new AppException(ErrorCode.TOO_MANY_REQUESTS, "Bạn đặt quá nhiều đơn, vui lòng thử lại sau ít phút");
         }
+        requirePublicQuantities(lines);
+    }
+
+    private static void requirePublicQuantities(List<OrderItemRequest> lines) {
         for (OrderItemRequest line : lines) {
             if (line.getQuantity() > MAX_UNITS_PER_LINE) {
                 throw new AppException(ErrorCode.INVALID_INPUT, "Mỗi dòng món tối đa " + MAX_UNITS_PER_LINE + " phần");
@@ -138,12 +185,8 @@ public class PublicOrderServiceImpl implements PublicOrderService {
 
     /** D05: web và QR từ chối món thiếu nguyên liệu. */
     private List<OrderItem> buildAvailable(List<OrderItemRequest> requested, OrderChannel channel) {
-        List<OrderItem> lines = assembler.build(requested);
-        List<String> unavailable = catalog.productsOutOfStock(
-                requested.stream().map(OrderItemRequest::getVariantId).distinct().toList(), channel.name());
-        if (!unavailable.isEmpty()) {
-            throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, "Hết hàng: " + String.join(", ", unavailable));
-        }
+        List<OrderItem> lines = assembler.build(requested, channel);
+        assembler.requireInStock(requested, channel);
         return lines;
     }
 

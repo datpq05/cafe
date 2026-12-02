@@ -1,5 +1,6 @@
 package com.artisan.cafe.repository;
 
+import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.common.enums.PromotionKind;
 import com.artisan.cafe.utils.DiscountCalculator.OrderLineInput;
 import com.artisan.cafe.utils.DiscountCalculator.PromotionSpec;
@@ -149,6 +150,20 @@ public class OrderDiscountReader {
                 .param("promoId", promoId)
                 .param("custId", customerId)
                 .query(Integer.class).single();
+    }
+
+    public long quotePromotionAmount(long promotionId, OrderChannel channel, Long customerId,
+                                     long subtotal, long applicableSubtotal, long requested) {
+        return jdbc.sql("""
+                        SELECT quote_cart_promotion(p, :channel, :customerId, :subtotal, :applicable, :requested)
+                        FROM promotions p WHERE id = :id""")
+                .param("id", promotionId).param("channel", channel.name()).param("customerId", customerId)
+                .param("subtotal", subtotal).param("applicable", applicableSubtotal)
+                .param("requested", requested).query(Long.class).single();
+    }
+
+    public long vndPerPointRedeemed() {
+        return jdbc.sql("SELECT setting_int('loyalty.vnd_per_point_redeemed')").query(Long.class).single();
     }
 
     public boolean hasNonStackablePromo(long orderId) {

@@ -4,6 +4,7 @@ import com.artisan.cafe.common.enums.OrderChannel;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.Getter;
@@ -23,6 +24,10 @@ public class CreateOrderRequest {
     private String guestPhone;
     @Size(max = 500, message = "Ghi chú quá dài")
     private String note;
+    @Size(max = 100)
+    private String promotionCode;
+    @Positive
+    private Long points;
 
     @NotEmpty(message = "Đơn chưa có món")
     @Size(max = 100, message = "Quá nhiều dòng món")

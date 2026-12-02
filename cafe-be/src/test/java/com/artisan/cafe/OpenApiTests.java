@@ -23,7 +23,7 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/pos/orders/{id}/move", "/api/pos/orders/{id}/split", "/api/pos/orders/{id}/merge",
             "/api/pos/kitchen",
             "/api/public/tables/{qrToken}", "/api/public/orders", "/api/public/orders/{guestToken}",
-            "/api/public/orders/{guestToken}/items", "/api/public/queue",
+            "/api/public/orders/{guestToken}/items", "/api/public/queue", "/api/public/quote",
             "/api/pos/cash-shifts/current", "/api/pos/cash-shifts",
             "/api/pos/cash-shifts/{id}/close", "/api/pos/cash-shifts/{id}/approve",
             "/api/pos/orders/{id}/payments", "/api/pos/orders/{id}/vnpay", "/api/pos/orders/{id}/momo",
@@ -156,5 +156,16 @@ class OpenApiTests extends IntegrationTestBase {
             String[] parts = property.split("/");
             assertThat(api.at("/components/schemas/" + parts[0] + "/properties").has(parts[1])).as(property).isTrue();
         }
+    }
+
+    @Test
+    void taiLieuBaoGiaVaTuyChon() throws Exception {
+        var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        var quote = api.at("/paths/~1api~1public~1quote/post");
+        assertThat(quote.path("requestBody").toString()).contains("OrderQuoteRequest");
+        assertThat(quote.at("/responses/200").toString()).contains("OrderQuoteResponse");
+        assertThat(api.at("/components/schemas/ProductResponse/properties/optionGroups").toString())
+                .contains("MenuOptionGroupResponse");
     }
 }

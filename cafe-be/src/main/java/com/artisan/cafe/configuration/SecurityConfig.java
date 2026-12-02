@@ -40,7 +40,7 @@ public class SecurityConfig {
                                 "/api/public/queue", "/api/public/payment-gateways",
                                 "/api/public/vnpay/ipn", "/api/public/vnpay/return",
                                 "/api/public/momo/return").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/public/orders", "/api/public/orders/*/items",
+                        .requestMatchers(HttpMethod.POST, "/api/public/quote", "/api/public/orders", "/api/public/orders/*/items",
                                 "/api/public/orders/*/vnpay", "/api/public/orders/*/momo",
                                 "/api/public/momo/ipn",
                                 "/api/public/orders/*/promotion", "/api/public/orders/*/points",

@@ -4,6 +4,7 @@ import com.artisan.cafe.common.enums.OrderChannel;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
@@ -29,6 +30,10 @@ public class PublicCreateOrderRequest {
     /** Tổng khách đang thấy; khác tổng trong database thì báo giá đã đổi. */
     @PositiveOrZero(message = "Tổng tiền không hợp lệ")
     private Long expectedTotal;
+    @Size(max = 100)
+    private String promotionCode;
+    @Positive
+    private Long points;
 
     @NotEmpty(message = "Đơn chưa có món")
     @Size(max = 20, message = "Tối đa 20 dòng món")

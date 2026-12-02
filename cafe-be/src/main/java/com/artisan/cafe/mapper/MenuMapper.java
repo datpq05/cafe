@@ -25,6 +25,7 @@ public interface MenuMapper {
     @Mapping(target = "categoryName", source = "category.name")
     @Mapping(target = "variants", source = "variants", qualifiedByName = "activeVariants")
     @Mapping(target = "availableForSale", ignore = true)
+    @Mapping(target = "optionGroups", ignore = true)
     ProductResponse toProduct(Product product);
 
     @AfterMapping

@@ -1,12 +1,17 @@
 package com.artisan.cafe.service.impl;
 
 import com.artisan.cafe.common.enums.ErrorCode;
+import com.artisan.cafe.common.enums.OptionGroupKind;
+import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.dto.request.OrderItemRequest;
+import com.artisan.cafe.dto.response.MenuOptionGroupResponse;
+import com.artisan.cafe.dto.response.OptionValueResponse;
 import com.artisan.cafe.exception.AppException;
 import com.artisan.cafe.model.OrderItem;
 import com.artisan.cafe.model.OrderItemOption;
 import com.artisan.cafe.repository.OrderCatalogReader;
-import com.artisan.cafe.repository.OrderCatalogReader.OptionGroupRule;
+import com.artisan.cafe.repository.OrderCatalogReader.SaleVariant;
+import com.artisan.cafe.utils.DiscountCalculator.OrderLineInput;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,26 +31,11 @@ public class OrderItemAssembler {
 
     private final OrderCatalogReader catalog;
 
-    public List<OrderItem> build(List<OrderItemRequest> lines) {
-        Set<Long> variantIds = new HashSet<>();
-        Set<Long> valueIds = new HashSet<>();
-        for (OrderItemRequest line : lines) {
-            variantIds.add(line.getVariantId());
-            valueIds.addAll(line.getOptionValueIds());
-        }
-        Map<Long, Long> products = catalog.productByVariant(variantIds);
-        Map<Long, Long> groupByValue = valueIds.isEmpty() ? Map.of() : catalog.groupByValue(valueIds);
-        Map<Long, List<OptionGroupRule>> rulesByProduct = new HashMap<>();
+    public List<OrderItem> build(List<OrderItemRequest> lines, OrderChannel channel) {
+        resolve(lines, channel);
 
         List<OrderItem> built = new ArrayList<>();
         for (OrderItemRequest line : lines) {
-            Long productId = products.get(line.getVariantId());
-            if (productId == null) {
-                throw invalid("Món không tồn tại");
-            }
-            List<OptionGroupRule> rules = rulesByProduct.computeIfAbsent(productId, catalog::groupsOfProduct);
-            checkOptions(line.getOptionValueIds(), rules, groupByValue);
-
             OrderItem item = new OrderItem();
             item.setVariantId(line.getVariantId());
             item.setQuantity(line.getQuantity());
@@ -61,22 +51,71 @@ public class OrderItemAssembler {
         return built;
     }
 
-    private static void checkOptions(List<Long> chosen, List<OptionGroupRule> rules, Map<Long, Long> groupByValue) {
-        if (new HashSet<>(chosen).size() != chosen.size()) {
+    public List<OrderLineInput> resolve(List<OrderItemRequest> lines, OrderChannel channel) {
+        var variants = catalog.saleVariants(variantIds(lines), channel);
+        var groups = catalog.optionGroups(variants.values().stream().map(SaleVariant::getProductId).distinct().toList());
+        return lines.stream().map(line -> {
+            SaleVariant variant = variants.get(line.getVariantId());
+            if (variant == null) {
+                throw invalid("Món không tồn tại");
+            }
+            if (!variant.isActive()) {
+                throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, variant.getName() + " không còn bán");
+            }
+            if (!variant.isSellsInChannel()) {
+                throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, variant.getName() + " không bán ở kênh này");
+            }
+            if (!variant.isWindowOpen()) {
+                throw new AppException(ErrorCode.PRODUCT_OUTSIDE_SALE_WINDOW,
+                        variant.getName() + " không bán ngoài khung giờ đã đặt");
+            }
+            return priceLine(line, variant, groups.getOrDefault(variant.getProductId(), List.of()));
+        }).toList();
+    }
+
+    public void requireInStock(List<OrderItemRequest> lines, OrderChannel channel) {
+        List<String> unavailable = catalog.productsOutOfStock(variantIds(lines), channel.name());
+        if (!unavailable.isEmpty()) {
+            throw new AppException(ErrorCode.PRODUCT_UNAVAILABLE, "Hết hàng: " + String.join(", ", unavailable));
+        }
+    }
+
+    public List<String> stockWarnings(List<OrderItemRequest> lines, OrderChannel channel) {
+        return catalog.productsOutOfStock(variantIds(lines), channel.name());
+    }
+
+    private static List<Long> variantIds(List<OrderItemRequest> lines) {
+        return lines.stream().map(OrderItemRequest::getVariantId).distinct().toList();
+    }
+
+    private static OrderLineInput priceLine(OrderItemRequest line, SaleVariant variant,
+                                            List<MenuOptionGroupResponse> groups) {
+        Set<Long> chosen = new HashSet<>(line.getOptionValueIds());
+        if (chosen.size() != line.getOptionValueIds().size()) {
             throw invalid("Tùy chọn bị chọn trùng");
         }
+        long optionsPrice = 0L;
+        List<Long> toppings = new ArrayList<>();
         Map<Long, Integer> perGroup = new HashMap<>();
-        for (Long valueId : chosen) {
-            Long group = groupByValue.get(valueId);
-            if (group == null) {
-                throw invalid("Tùy chọn không tồn tại");
+        for (MenuOptionGroupResponse group : groups) {
+            for (OptionValueResponse value : group.getValues()) {
+                if (!chosen.remove(value.getId())) {
+                    continue;
+                }
+                if (!value.isAvailable()) {
+                    throw new AppException(ErrorCode.OPTION_UNAVAILABLE, value.getName() + " đã hết");
+                }
+                perGroup.merge(group.getId(), 1, Integer::sum);
+                optionsPrice += value.getPrice();
+                if (group.getKind() == OptionGroupKind.TOPPING) {
+                    toppings.add(value.getPrice());
+                }
             }
-            if (rules.stream().noneMatch(r -> r.getId() == group)) {
-                throw invalid("Tùy chọn không dùng cho món này");
-            }
-            perGroup.merge(group, 1, Integer::sum);
         }
-        for (OptionGroupRule rule : rules) {
+        if (!chosen.isEmpty()) {
+            throw invalid("Tùy chọn không tồn tại hoặc không dùng cho món này");
+        }
+        for (MenuOptionGroupResponse rule : groups) {
             int count = perGroup.getOrDefault(rule.getId(), 0);
             if (count < rule.getMinSelect()) {
                 throw invalid("Chọn tối thiểu " + rule.getMinSelect() + " cho " + rule.getName());
@@ -85,6 +124,8 @@ public class OrderItemAssembler {
                 throw invalid("Chọn tối đa " + rule.getMaxSelect() + " cho " + rule.getName());
             }
         }
+        return new OrderLineInput(line.getVariantId(), variant.getProductId(), variant.getCategoryId(),
+                line.getQuantity(), variant.getPrice(), optionsPrice, toppings);
     }
 
     private static AppException invalid(String message) {

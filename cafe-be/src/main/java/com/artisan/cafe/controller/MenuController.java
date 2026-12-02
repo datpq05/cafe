@@ -30,7 +30,7 @@ public class MenuController {
     }
 
     @GetMapping("/menu/products")
-    @Operation(summary = "Danh sách món kèm khả năng bán theo khung giờ")
+    @Operation(summary = "Danh sách món kèm tùy chọn và khả năng bán theo khung giờ")
     public PageResponse<ProductResponse> products(@RequestParam(required = false) Long categoryId,
                                                   @RequestParam(required = false) String q,
                                                   @RequestParam(defaultValue = "0") int page,
@@ -39,7 +39,7 @@ public class MenuController {
     }
 
     @GetMapping("/menu/products/{id}")
-    @Operation(summary = "Chi tiết món kèm khả năng bán theo khung giờ")
+    @Operation(summary = "Chi tiết món kèm nhóm tùy chọn và khả năng bán theo khung giờ")
     public ProductResponse product(@PathVariable long id) {
         return service.product(id);
     }
