@@ -31,6 +31,10 @@ import type {
   SettingRow,
 } from '../types/admin';
 
+function unwrapItems<T>(data: T[] | { items?: T[] } | null | undefined): T[] {
+  return Array.isArray(data) ? data : (data?.items ?? []);
+}
+
 export const adminService = {
   async dashboard(signal?: AbortSignal): Promise<AdminDashboardResponse> {
     return (await http.get<AdminDashboardResponse>('/api/admin/dashboard', { signal })).data;
@@ -69,7 +73,8 @@ export const adminService = {
   },
 
   async getVariantRecipe(variantId: number, signal?: AbortSignal): Promise<unknown[]> {
-    return (await http.get<unknown[]>(`/api/admin/variants/${variantId}/recipe`, { signal })).data;
+    const data = (await http.get<unknown[] | { items?: unknown[] }>(`/api/admin/variants/${variantId}/recipe`, { signal })).data;
+    return unwrapItems(data);
   },
 
   async saveVariantRecipe(variantId: number, items: { ingredientId: number; quantity: number; appliesTo: string }[]): Promise<unknown> {
@@ -77,7 +82,13 @@ export const adminService = {
   },
 
   async listPromotions(signal?: AbortSignal): Promise<AdminPromotionRow[]> {
-    return (await http.get<AdminPromotionRow[]>('/api/admin/promotions', { signal })).data;
+    const data = (
+      await http.get<AdminPromotionRow[] | PageResponse<AdminPromotionRow>>('/api/admin/promotions', {
+        params: { size: 200 },
+        signal,
+      })
+    ).data;
+    return unwrapItems(data);
   },
 
   async togglePromotion(id: number, active: boolean): Promise<AdminPromotionRow> {
@@ -93,7 +104,13 @@ export const adminService = {
   },
 
   async listIngredients(signal?: AbortSignal): Promise<AdminIngredientRow[]> {
-    return (await http.get<AdminIngredientRow[]>('/api/admin/ingredients', { signal })).data;
+    const data = (
+      await http.get<AdminIngredientRow[] | PageResponse<AdminIngredientRow>>('/api/admin/ingredients', {
+        params: { size: 200 },
+        signal,
+      })
+    ).data;
+    return unwrapItems(data);
   },
 
   async listStockDocuments(kind?: string, signal?: AbortSignal): Promise<PageResponse<AdminStockDocumentRow>> {
@@ -148,15 +165,23 @@ export const adminService = {
   },
 
   async getSchedule(week: string, signal?: AbortSignal): Promise<AdminScheduleAssignment[]> {
-    return (await http.get<AdminScheduleAssignment[]>('/api/admin/schedule', { params: { week }, signal })).data;
+    const data = (
+      await http.get<AdminScheduleAssignment[] | { assignments?: AdminScheduleAssignment[] }>('/api/admin/schedule', {
+        params: { week },
+        signal,
+      })
+    ).data;
+    return Array.isArray(data) ? data : (data?.assignments ?? []);
   },
 
-  async updateScheduleCells(cells: { employeeId: number; workDate: string; templateId: number | null }[]): Promise<unknown> {
+  async updateScheduleCells(
+    cells: { employeeId: number; date: string; templateCode: string | null; assignmentId?: number | null }[],
+  ): Promise<unknown> {
     return (await http.put('/api/admin/schedule/cells', { cells })).data;
   },
 
   async publishSchedule(week: string): Promise<void> {
-    await http.post('/api/admin/schedule/publish', { weekStart: week });
+    await http.post('/api/admin/schedule/publish', { week });
   },
 
   async listAttendances(date: string, signal?: AbortSignal): Promise<{ id: number; employeeName: string; workDate: string; checkIn: string; checkOut: string | null; status: string }[]> {

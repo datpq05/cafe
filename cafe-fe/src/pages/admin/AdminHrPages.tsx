@@ -142,11 +142,19 @@ export function AdminShiftsPage() {
     return base.toISOString().slice(0, 10);
   });
 
-  async function handleCellChange(employeeId: number, workDate: string, templateId: number | null) {
+  async function handleCellChange(
+    employeeId: number,
+    workDate: string,
+    templateId: number | null,
+    assignmentId: number | null,
+  ) {
     const cellKey = `${employeeId}-${workDate}`;
     setCellErrors((prev) => ({ ...prev, [cellKey]: '' }));
+    const templateCode = templateId != null
+      ? (templatesQuery.data ?? []).find((t) => t.id === templateId)?.code ?? null
+      : null;
     try {
-      await adminService.updateScheduleCells([{ employeeId, workDate, templateId }]);
+      await adminService.updateScheduleCells([{ employeeId, date: workDate, templateCode, assignmentId }]);
       await qc.invalidateQueries({ queryKey: ['admin-schedule', week] });
     } catch (err) {
       setCellErrors((prev) => ({
@@ -155,6 +163,8 @@ export function AdminShiftsPage() {
       }));
     }
   }
+
+  const assignments = Array.isArray(scheduleQuery.data) ? scheduleQuery.data : [];
 
   return (
     <main className="mx-auto grid max-w-6xl gap-4 p-4">
@@ -184,7 +194,7 @@ export function AdminShiftsPage() {
                <tr key={emp.id} className="border-b border-[var(--color-border)]">
                  <td className="p-2 font-semibold">{emp.fullName}</td>
                  {days.map((d) => {
-                   const assigned = scheduleQuery.data.find((a) => a.employeeId === emp.id && a.workDate === d);
+                   const assigned = assignments.find((a) => a.employeeId === emp.id && a.workDate === d);
                    const err = cellErrors[`${emp.id}-${d}`];
                    return (
                      <td key={d} className="p-2 align-top">
@@ -192,7 +202,12 @@ export function AdminShiftsPage() {
                          aria-label={`Ca ${emp.code} ${d}`}
                          className="w-full rounded border border-[var(--color-border)] bg-[var(--color-card)] p-1"
                          value={assigned?.templateId ?? ''}
-                         onChange={(e) => void handleCellChange(emp.id, d, e.target.value ? Number(e.target.value) : null)}
+                         onChange={(e) => void handleCellChange(
+                           emp.id,
+                           d,
+                           e.target.value ? Number(e.target.value) : null,
+                           assigned?.id ?? null,
+                         )}
                        >
                          <option value="">-- Nghỉ --</option>
                          {(templatesQuery.data ?? []).map((t) => (

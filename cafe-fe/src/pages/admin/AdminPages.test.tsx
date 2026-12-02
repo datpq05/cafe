@@ -92,7 +92,12 @@ it('xếp ca hiện lỗi tại ô khi trùng ca và hóa đơn điện tử lu�
     http.get('*/api/admin/shift-templates', () =>
       HttpResponse.json([{ id: 1, code: 'S', name: 'Sáng', startTime: '07:00', endTime: '12:00' }]),
     ),
-    http.get('*/api/admin/schedule', () => HttpResponse.json([])),
+    http.get('*/api/admin/schedule', () => HttpResponse.json({
+      weekStart: '2026-11-30',
+      weekEnd: '2026-12-06',
+      assignments: [],
+      understaffedWarnings: [],
+    })),
     http.put('*/api/admin/schedule/cells', () => HttpResponse.json({ code: 'SHIFT_OVERLAP', message: 'Chồng ca đã xếp' }, { status: 409 })),
     http.get('*/api/admin/einvoices', () =>
       HttpResponse.json({
