@@ -215,7 +215,7 @@ export function CheckoutPage() {
             <b className="num" style={{ fontSize: 20 }}>{formatVnd(createdOrder.total)}</b>
           </div>
           <button type="button" className="btn a" onClick={() => void navigate(`/pay/${createdOrder.guestToken}`)}>
-            Thanh toán VNPAY · {formatVnd(createdOrder.total)}
+            Thanh toán MoMo / VNPAY · {formatVnd(createdOrder.total)}
           </button>
           {createdOrder.channel === 'DINE_IN' && (
             <button type="button" className="btn" onClick={() => void navigate(`/orders/${createdOrder.guestToken}`)}>

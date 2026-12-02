@@ -3,10 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Button, EmptyState, ErrorState, Input, Modal, MoneyInput, Skeleton, Tabs, Toast } from '../../components/ui';
+import { Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput, Skeleton, Tabs, Toast } from '../../components/ui';
 import { meService } from '../../services/me.service';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
+import { swapStatusLabel } from '../../utils/labels';
 
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, 'Nhập mật khẩu hiện tại.'),
@@ -24,6 +25,7 @@ export function MyShiftPage() {
   const [leaveReason, setLeaveReason] = useState('');
   const [swapAssignmentId, setSwapAssignmentId] = useState<number | null>(null);
   const [swapReason, setSwapReason] = useState('');
+  const [swapDecision, setSwapDecision] = useState<{ id: number; action: 'decline' | 'cancel' } | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [notice, setNotice] = useState('');
   const [advanceOpen, setAdvanceOpen] = useState(false);
@@ -57,6 +59,13 @@ export function MyShiftPage() {
   const scheduleQuery = useQuery({
     queryKey: ['me-schedule'],
     queryFn: ({ signal }) => meService.schedule(undefined, signal),
+  });
+  const swapsQuery = useQuery({ queryKey: ['me-swaps'], queryFn: ({ signal }) => meService.swaps(signal), retry: false });
+  const swapMutation = useMutation({
+    mutationFn: ({ id, action }: { id: number; action: 'accept' | 'decline' | 'cancel' }) => meService.respondToSwap(id, action),
+    onSuccess: () => { setSwapDecision(null); setNotice('Đã cập nhật yêu cầu đổi ca.'); },
+    onError: (error) => { setSwapDecision(null); setErrorMsg(error.message); },
+    onSettled: async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['me-swaps'] }), qc.invalidateQueries({ queryKey: ['me-schedule'] })]); },
   });
   const payslipsQuery = useQuery({
     queryKey: ['me-payslips'],
@@ -108,6 +117,7 @@ export function MyShiftPage() {
       setSwapAssignmentId(null);
       setSwapReason('');
       setNotice('Đã gửi yêu cầu đổi ca.');
+      await qc.invalidateQueries({ queryKey: ['me-swaps'] });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không gửi được yêu cầu đổi ca.');
     }
@@ -159,6 +169,22 @@ export function MyShiftPage() {
 
       {errorMsg && <p role="alert" className="bad b7">{errorMsg}</p>}
       {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
+      <section className="card col">
+        <h2>Yêu cầu đổi ca của tôi</h2>
+        {swapsQuery.isPending ? <Skeleton title="Đang tải yêu cầu đổi ca" /> : swapsQuery.isError ? <div role="status"><p>Không tải được yêu cầu đổi ca: {swapsQuery.error.message}</p><button type="button" className="btn" onClick={() => void swapsQuery.refetch()}>Thử lại</button></div> : !swapsQuery.data.length ? <EmptyState title="Chưa có yêu cầu đổi ca" description="Yêu cầu đổi ca của bạn sẽ xuất hiện tại đây." /> : swapsQuery.data.map((swap) => (
+          <div key={swap.id} className="card col">
+            <p><b>{swap.templateCode ?? 'Ca làm'}</b> · {swapStatusLabel(swap.status)}</p>
+            <p>{formatDateTime(swap.startsAt)} → {formatDateTime(swap.endsAt)}</p>
+            <p>{swap.requestedByName} → {swap.swapWithName ?? 'Chưa chỉ định'}</p>
+            <div className="row">
+              {swap.canAccept && <button type="button" className="btn p" disabled={swapMutation.isPending} onClick={() => { setErrorMsg(''); swapMutation.mutate({ id: swap.id, action: 'accept' }); }}>Đồng ý</button>}
+              {swap.canDecline && <button type="button" className="btn d" disabled={swapMutation.isPending} onClick={() => { setErrorMsg(''); setSwapDecision({ id: swap.id, action: 'decline' }); }}>Từ chối</button>}
+              {swap.canCancel && <button type="button" className="btn" disabled={swapMutation.isPending} onClick={() => { setErrorMsg(''); setSwapDecision({ id: swap.id, action: 'cancel' }); }}>Hủy yêu cầu</button>}
+            </div>
+          </div>
+        ))}
+      </section>
+      <ConfirmDialog open={swapDecision !== null} title={swapDecision?.action === 'decline' ? 'Từ chối đổi ca?' : 'Hủy yêu cầu đổi ca?'} description="Vui lòng xác nhận thao tác." confirmLabel="Xác nhận" cancelLabel="Quay lại" loading={swapMutation.isPending} onCancel={() => setSwapDecision(null)} onConfirm={() => { if (swapDecision && !swapMutation.isPending) swapMutation.mutate(swapDecision); }} />
       <section className="card col"><h2>Yêu cầu tạm ứng của tôi</h2>
         {advances.isPending ? <Skeleton title="Đang tải yêu cầu tạm ứng" /> : advances.isError ? <ErrorState description={advances.error.message} onRetry={() => void advances.refetch()} /> : !advances.data.items.length ? <EmptyState title="Chưa có yêu cầu tạm ứng" description="Yêu cầu của bạn sẽ xuất hiện tại đây." /> : advances.data.items.map((item) => <div key={item.id}><b>{formatVnd(item.amount)}</b> · {item.status === 'PENDING' ? 'Chờ duyệt' : item.status === 'APPROVED' ? 'Đã duyệt' : 'Đã từ chối'}<p>{item.reason} · {formatDateTime(item.createdAt)}</p>{item.rejectionReason && <p>Lý do từ chối: {item.rejectionReason}</p>}</div>)}
         {advances.data && <div className="row"><button type="button" className="btn s" disabled={advancePage === 0} onClick={() => setAdvancePage((p) => p - 1)}>Trước</button><button type="button" className="btn s" disabled={(advancePage + 1) * advances.data.size >= advances.data.total} onClick={() => setAdvancePage((p) => p + 1)}>Sau</button></div>}

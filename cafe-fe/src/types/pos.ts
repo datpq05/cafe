@@ -237,3 +237,21 @@ export interface MePayslipItem {
   netPay: number;
   confirmedAt: string | null;
 }
+export interface MySwapRequest {
+  id: number;
+  assignmentId: number;
+  workDate: string;
+  templateCode: string | null;
+  startsAt: string;
+  endsAt: string;
+  requestedBy: number;
+  requestedByName: string;
+  swapWith: number | null;
+  swapWithName: string | null;
+  status: string;
+  decidedBy: number | null;
+  createdAt: string;
+  canAccept: boolean;
+  canDecline: boolean;
+  canCancel: boolean;
+}

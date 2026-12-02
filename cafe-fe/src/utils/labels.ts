@@ -23,3 +23,4 @@ export const kitchenStatusLabel = pick({
 
 export const paymentMethodLabel = pick({ CASH: 'Tiền mặt', BANK_QR: 'Chuyển khoản QR', CARD: 'Thẻ', EWALLET: 'Ví điện tử' });
 export const recipeChannelLabel = pick({ ALL: 'Tất cả', DINE_IN: 'Tại chỗ', TAKEAWAY: 'Mang đi' });
+export const swapStatusLabel = pick({ REQUESTED: 'Chờ phản hồi', ACCEPTED: 'Chờ quản lý duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy' });

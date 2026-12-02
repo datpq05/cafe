@@ -176,7 +176,7 @@ export function OrderTrackingPage() {
       {order.paymentStatus !== 'PAID' && !cancelled && (
         <div className="ft">
           <button type="button" className="btn a full" onClick={() => void navigate(`/pay/${order.guestToken}`)}>
-            Thanh toán VNPAY
+            Thanh toán MoMo / VNPAY
           </button>
         </div>
       )}

@@ -40,7 +40,7 @@ export function PosMainPage() {
   const draftTotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
 
   function handleSelectProduct(product: MenuProduct) {
-    if (product.status !== 'ACTIVE' || !product.variants.length) return;
+    if (product.status !== 'ACTIVE' || product.availableForSale === false || !product.variants.length) return;
     if (product.variants.length === 1) {
       const v = product.variants[0];
       addLine({
@@ -138,11 +138,12 @@ export function PosMainPage() {
               {productsQuery.data.items.map((p) => {
                 const soldOut = p.status !== 'ACTIVE';
                 return (
-                  <button key={p.id} type="button" className="tbl" disabled={soldOut} onClick={() => handleSelectProduct(p)}>
+                  <button key={p.id} type="button" className="tbl" disabled={soldOut || p.availableForSale === false || !p.variants.length} onClick={() => handleSelectProduct(p)}>
                     <span className="b7">{p.name}</span>
                     <span className="sb" style={{ width: '100%' }}>
                       <span className="num">{p.variants[0] ? formatVnd(p.variants[0].price) : '--'}</span>
-                      {soldOut && <span className="b r">Tạm hết</span>}
+                       {soldOut && <span className="b r">Tạm hết</span>}
+                       {!soldOut && p.availableForSale === false && <span className="b y">Ngoài giờ</span>}
                     </span>
                   </button>
                 );

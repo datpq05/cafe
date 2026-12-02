@@ -1,5 +1,5 @@
 import { http } from './http';
-import type { MeAttendanceItem, MePayslipItem, MeScheduleItem } from '../types/pos';
+import type { MeAttendanceItem, MePayslipItem, MeScheduleItem, MySwapRequest } from '../types/pos';
 import type { AdvancePage, AdvanceRequest } from '../types/admin-hr';
 
 export const meService = {
@@ -35,6 +35,14 @@ export const meService = {
 
   async createSwap(payload: { assignmentId: number; targetEmployeeId?: number; reason?: string }): Promise<unknown> {
     return (await http.post('/api/me/swaps', payload)).data;
+  },
+
+  async swaps(signal?: AbortSignal): Promise<MySwapRequest[]> {
+    return (await http.get<MySwapRequest[]>('/api/me/swaps', { signal })).data;
+  },
+
+  async respondToSwap(id: number, action: 'accept' | 'decline' | 'cancel'): Promise<void> {
+    await http.post(`/api/me/swaps/${id}/${action}`);
   },
 
   async createLeave(payload: { fromDate: string; toDate: string; kind: 'PAID' | 'UNPAID' | 'SICK'; reason?: string }): Promise<unknown> {
