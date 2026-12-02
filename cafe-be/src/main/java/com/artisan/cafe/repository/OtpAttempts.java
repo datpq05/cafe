@@ -102,6 +102,15 @@ public class OtpAttempts {
         return spec.query(OtpAttempts::mapOtp).optional();
     }
 
+    /** Mã đúng được tiêu thụ cùng giao dịch với thay đổi tài khoản. */
+    public boolean consumeOtp(long otpId) {
+        return jdbc.sql("""
+                UPDATE otp_codes SET consumed_at = clock_timestamp(), registration_password_hash = NULL
+                WHERE id = :id AND consumed_at IS NULL
+                  AND expires_at > clock_timestamp() AND attempts < 5
+                """).param("id", otpId).update() == 1;
+    }
+
     /** Cập nhật số lần thử OTP trong transaction riêng để không bị rollback khi xác thực thất bại. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean recordAttempt(long otpId, boolean matches) {

@@ -121,6 +121,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         var details = otpAttempts.registrationDetails(otp.id())
                 .orElseThrow(() -> new AppException(ErrorCode.OTP_INVALID, "Mã OTP không hợp lệ"));
         if (details.email() == null || !email.equalsIgnoreCase(details.email()) || details.passwordHash() == null) {
+            otpAttempts.recordAttempt(otp.id(), false);
             throw new AppException(ErrorCode.OTP_INVALID, "Mã OTP không hợp lệ");
         }
         consumeOtp(otp, request.getCode());
@@ -159,14 +160,12 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     private void checkRegistration(String phone, String email) {
         Customer existing = customers.findByPhone(phone).orElse(null);
         if (existing != null) {
-            if (existing.getPasswordHash() != null || existing.getEmailVerifiedAt() != null)
+            if (existing.getPasswordHash() != null || existing.getEmailVerifiedAt() != null || existing.getActivatedAt() != null)
                 throw new AppException(ErrorCode.CUSTOMER_ALREADY_REGISTERED, "Số điện thoại đã có tài khoản, hãy đăng nhập hoặc dùng Quên mật khẩu");
-            if (existing.getRegisteredBy() != null) {
                 if (existing.getEmail() == null || existing.getEmail().isBlank())
                     throw new AppException(ErrorCode.CUSTOMER_NEEDS_COUNTER, "Nhờ quầy thêm email cho số điện thoại này để kích hoạt");
                 if (!existing.getEmail().equalsIgnoreCase(email))
                     throw new AppException(ErrorCode.CUSTOMER_EMAIL_MISMATCH, "Vui lòng dùng email đã đăng ký tại quầy hoặc nhờ quầy cập nhật");
-            }
         }
         customers.findByEmailIgnoreCase(email).ifPresent(other -> {
             if (existing == null || !other.getId().equals(existing.getId()))
@@ -203,8 +202,12 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         String phone = normalizePhone(request.getPhone());
         OtpPurpose purpose = request.getPurpose() != null ? request.getPurpose() : OtpPurpose.LOGIN;
         if (purpose == OtpPurpose.RESET_PASSWORD) {
-            customers.findByPhone(phone).filter(c -> c.getEmail() != null && c.getEmailVerifiedAt() != null && c.isActive())
-                    .ifPresent(c -> sendEmailOtp(phone, normalizeEmail(c.getEmail()), purpose, null, null));
+            try {
+                customers.findByPhone(phone).filter(c -> c.getEmail() != null && c.getEmailVerifiedAt() != null && c.isActive())
+                        .ifPresent(c -> sendEmailOtp(phone, normalizeEmail(c.getEmail()), purpose, null, null));
+            } catch (RuntimeException ex) {
+                log.warn("Không thể gửi mã đặt lại mật khẩu: {}", ex.getClass().getSimpleName());
+            }
             OtpSentResponse response = new OtpSentResponse();
             response.setSent(true);
             response.setExpiresInSeconds(OTP_EXPIRES_SECONDS);
@@ -301,14 +304,15 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         if (rowOpt.isEmpty()) {
             throw new AppException(ErrorCode.OTP_INVALID, "Mã OTP không đúng hoặc đã hết hạn");
         }
-        boolean consumed = otpAttempts.recordAttempt(rowOpt.get().id(), matches);
+        boolean consumed = matches ? otpAttempts.consumeOtp(rowOpt.get().id()) : otpAttempts.recordAttempt(rowOpt.get().id(), false);
         if (!consumed) {
             throw new AppException(ErrorCode.OTP_INVALID, "Mã OTP không đúng hoặc đã vượt quá số lần thử");
         }
     }
 
     private void consumeOtp(OtpAttempts.OtpRow otp, String rawOtp) {
-        if (!otpAttempts.recordAttempt(otp.id(), encoder.matches(rawOtp, otp.codeHash()))) {
+        boolean matches = encoder.matches(rawOtp, otp.codeHash());
+        if (!(matches ? otpAttempts.consumeOtp(otp.id()) : otpAttempts.recordAttempt(otp.id(), false))) {
             throw new AppException(ErrorCode.OTP_INVALID, "Mã OTP không đúng hoặc đã vượt quá số lần thử");
         }
     }

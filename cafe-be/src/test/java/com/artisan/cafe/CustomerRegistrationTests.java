@@ -95,6 +95,27 @@ class CustomerRegistrationTests extends IntegrationTestBase {
     }
 
     @Test
+    void legacyCustomerCannotBeClaimedByAnotherEmail() throws Exception {
+        owner("INSERT INTO customers (phone, full_name, email) VALUES ('0977000091', 'Khách cũ', 'legacy@example.com')");
+        mvc.perform(post("/api/customer/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(register("0977000091", "stranger@example.com")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CUSTOMER_EMAIL_MISMATCH"));
+    }
+
+    @Test
+    void wrongRegistrationEmailCountsAgainstChallenge() throws Exception {
+        String phone = "0977000092", email = "actual@example.com";
+        send("/api/customer/auth/register", register(phone, email), 202);
+        String otp = code();
+        for (int i = 0; i < 5; i++) {
+            send("/api/customer/auth/register/verify", """
+                    {"phone":"%s","email":"other@example.com","code":"%s"}""".formatted(phone, otp), 400);
+        }
+        send("/api/customer/auth/register/verify", """
+                {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp), 400);
+    }
+
+    @Test
     void activationPreservesCustomer() throws Exception {
         Customer customer = new Customer();
         customer.setPhone("0977000006");

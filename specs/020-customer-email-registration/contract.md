@@ -44,9 +44,9 @@ Mã kích hoạt phải gắn với email hiện tại của khách.
 ## POST /api/customer/auth/otp — quên mật khẩu
 
 Request: `{"phone":"0901234567","purpose":"RESET_PASSWORD"}`.
-Response 200: `{"sent":true,"expiresInSeconds":600}` kể cả khi không có khách
-hoặc không có email đã xác thực. Nếu đủ điều kiện, gửi mã qua email sau commit.
-Lỗi: 429 `OTP_RATE_LIMITED`, 502 `EMAIL_SEND_FAILED`.
+Response 200: `{"sent":true,"expiresInSeconds":600}` kể cả khi không có khách,
+không có email đã xác thực, bị giới hạn hoặc gửi email thất bại. Nếu đủ điều kiện,
+gửi mã qua email sau commit; lỗi gửi được ghi nhận nội bộ.
 `POST /api/customer/auth/password/reset` nhận
 `{"phone":"0901234567","otp":"123456","newPassword":"matkhaumoi123"}`:
 200 khi thành công; 400 `OTP_INVALID` khi mã sai, hết hạn, đã dùng, hoặc email đã đổi.
