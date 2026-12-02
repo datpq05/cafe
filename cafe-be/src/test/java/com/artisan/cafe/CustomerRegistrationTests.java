@@ -137,6 +137,25 @@ class CustomerRegistrationTests extends IntegrationTestBase {
     }
 
     @Test
+    void emailTakenAfterSendingDoesNotConsumeCode() throws Exception {
+        String phone = "0977000093", email = "taken-after-send@example.com";
+        mvc.perform(post("/api/customer/auth/register")
+                .with(request -> { request.setRemoteAddr("192.0.2.94"); return request; })
+                .contentType(MediaType.APPLICATION_JSON).content(register(phone, email)))
+                .andExpect(status().isAccepted());
+        String otp = code();
+        owner("INSERT INTO customers(phone, full_name, email) VALUES ('0977000094','Khác','" + email + "')");
+        mvc.perform(post("/api/customer/auth/register/verify").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EMAIL_IN_USE"));
+        assertThat(ownerValue("SELECT consumed_at IS NULL FROM otp_codes WHERE phone='" + phone + "'")).isEqualTo("t");
+        owner("UPDATE customers SET email=NULL WHERE phone='0977000094'");
+        send("/api/customer/auth/register/verify", """
+                {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp), 200);
+    }
+
+    @Test
     void activationPreservesCustomer() throws Exception {
         Customer customer = new Customer();
         customer.setPhone("0977000006");

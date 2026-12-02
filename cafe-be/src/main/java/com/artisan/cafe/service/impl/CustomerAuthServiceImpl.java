@@ -31,6 +31,7 @@ import java.time.OffsetDateTime;
 import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.core.env.Profiles;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
@@ -86,13 +87,42 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
 
     @Override
     public CodeSentResponse sendActivationCode(String phone, String email) {
-        email = normalizeEmail(email);
-        sendEmailOtp(phone, email, OtpPurpose.ACTIVATE, null, null);
+        String normalized = normalizeEmail(email);
+        PendingActivation pending = transactions.execute(status -> {
+            Customer customer = customers.findByPhoneForUpdate(phone)
+                    .orElseThrow(() -> new AppException(ErrorCode.OTP_INVALID, "Không tìm thấy khách hàng"));
+            if (customer.getEmail() == null || !normalized.equalsIgnoreCase(customer.getEmail())
+                    || customer.getActivatedAt() != null || customer.getPasswordHash() != null
+                    || customer.getEmailVerifiedAt() != null)
+                throw new AppException(ErrorCode.CUSTOMER_ALREADY_REGISTERED, "Thông tin kích hoạt đã thay đổi");
+            return prepareActivationCode(phone, normalized);
+        });
+        return deliverActivationCode(pending);
+    }
+
+    @Override
+    public PendingActivation prepareActivationCode(String phone, String email) {
+        String normalized = normalizeEmail(email);
+        Customer customer = customers.findByPhoneForUpdate(phone)
+                .orElseThrow(() -> new AppException(ErrorCode.OTP_INVALID, "Không tìm thấy khách hàng"));
+        if (customer.getEmail() == null || !normalized.equalsIgnoreCase(customer.getEmail())
+                || customer.getActivatedAt() != null || customer.getPasswordHash() != null
+                || customer.getEmailVerifiedAt() != null)
+            throw new AppException(ErrorCode.CUSTOMER_ALREADY_REGISTERED, "Thông tin kích hoạt đã thay đổi");
+        String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
+        String ip = RequestIp.current();
+        long id = createEmailOtp(phone, normalized, OtpPurpose.ACTIVATE, null, null, code, ip);
+        return new PendingActivation(id, phone, normalized, code, ip);
+    }
+
+    @Override
+    public CodeSentResponse deliverActivationCode(PendingActivation pending) {
+        deliverEmailOtp(pending.id(), pending.phone(), pending.email(), OtpPurpose.ACTIVATE, pending.code(), pending.ip());
         CodeSentResponse response = new CodeSentResponse();
         response.setSent(true);
         response.setExpiresInSeconds(OTP_EXPIRES_SECONDS);
-        int at = email.indexOf('@');
-        response.setMaskedEmail(email.substring(0, Math.min(2, at)) + "***" + email.substring(at));
+        int at = pending.email().indexOf('@');
+        response.setMaskedEmail(pending.email().substring(0, Math.min(2, at)) + "***" + pending.email().substring(at));
         return response;
     }
 
@@ -136,7 +166,16 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         customer.setPasswordChangedAt(OffsetDateTime.now());
         customer.setEmailVerifiedAt(OffsetDateTime.now());
         customer.setActivatedAt(OffsetDateTime.now());
-        return issueToken(customers.saveAndFlush(customer));
+        try {
+            return issueToken(customers.saveAndFlush(customer));
+        } catch (DataIntegrityViolationException ex) {
+            String message = ex.getMostSpecificCause().getMessage();
+            if (message != null && message.contains("customers_email_key"))
+                throw new AppException(ErrorCode.EMAIL_IN_USE, "Email đã được sử dụng");
+            if (message != null && message.contains("customers_phone_key"))
+                throw new AppException(ErrorCode.CUSTOMER_ALREADY_REGISTERED, "Số điện thoại đã có tài khoản");
+            throw ex;
+        }
     }
 
     @Override
@@ -179,16 +218,23 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
 
     private void sendEmailOtp(String phone, String email, OtpPurpose purpose, String name, String passwordHash) {
         String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
-        String hash = encoder.encode(code);
         String ip = RequestIp.current();
-        Long id = transactions.execute(status -> {
-            otpAttempts.lockEmailOtpLimits(phone, email, ip);
-            if (otpAttempts.countRecentOtps(phone) >= 5 || otpAttempts.countRecentOtpsForEmail(email) >= 5
-                    || otpAttempts.countRecentOtpsForIp(ip) >= otpMaxPerIpHour)
-                throw new AppException(ErrorCode.OTP_RATE_LIMITED, "Bạn đã yêu cầu mã quá số lần cho phép, hãy thử lại sau 10 phút");
-            return otpAttempts.saveEmailOtp(phone, email, "PENDING:" + hash, purpose.name(),
-                    OffsetDateTime.now().plusSeconds(OTP_EXPIRES_SECONDS), ip, name, passwordHash);
-        });
+        Long id = transactions.execute(status -> createEmailOtp(phone, email, purpose, name, passwordHash, code, ip));
+        deliverEmailOtp(id, phone, email, purpose, code, ip);
+    }
+
+    private long createEmailOtp(String phone, String email, OtpPurpose purpose, String name, String passwordHash,
+                                String code, String ip) {
+        String hash = encoder.encode(code);
+        otpAttempts.lockEmailOtpLimits(phone, email, ip);
+        if (otpAttempts.countRecentOtps(phone) >= 5 || otpAttempts.countRecentOtpsForEmail(email) >= 5
+                || otpAttempts.countRecentOtpsForIp(ip) >= otpMaxPerIpHour)
+            throw new AppException(ErrorCode.OTP_RATE_LIMITED, "Bạn đã yêu cầu mã quá số lần cho phép, hãy thử lại sau 10 phút");
+        return otpAttempts.saveEmailOtp(phone, email, "PENDING:" + hash, purpose.name(),
+                OffsetDateTime.now().plusSeconds(OTP_EXPIRES_SECONDS), ip, name, passwordHash);
+    }
+
+    private void deliverEmailOtp(long id, String phone, String email, OtpPurpose purpose, String code, String ip) {
         try {
             mailSender.send(email, CustomerEmailTemplates.subject(purpose.name()),
                     CustomerEmailTemplates.text(purpose.name(), code, phone, feUrl),
@@ -198,6 +244,15 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
             throw new AppException(ErrorCode.EMAIL_SEND_FAILED, "Chưa gửi được email, thử lại sau");
         }
         transactions.executeWithoutResult(status -> {
+            if (purpose == OtpPurpose.ACTIVATE) {
+                Customer customer = customers.findByPhoneForUpdate(phone).orElse(null);
+                if (customer == null || customer.getEmail() == null || !email.equalsIgnoreCase(customer.getEmail())
+                        || customer.getActivatedAt() != null || customer.getPasswordHash() != null
+                        || customer.getEmailVerifiedAt() != null) {
+                    otpAttempts.invalidateOtp(id);
+                    return;
+                }
+            }
             otpAttempts.lockEmailOtpLimits(phone, email, ip);
             otpAttempts.publishEmailOtp(id, phone, purpose.name());
         });

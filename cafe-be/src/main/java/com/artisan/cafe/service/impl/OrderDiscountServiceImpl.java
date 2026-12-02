@@ -167,6 +167,7 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public CustomerProfileResponse updatePosCustomerEmail(long id, String email) {
+        CustomerAuthService.PendingActivation[] pending = new CustomerAuthService.PendingActivation[1];
         CustomerProfileResponse res = transactions.execute(status -> {
             Customer c = customers.findForUpdate(id)
                     .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
@@ -175,9 +176,10 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
             ensureEmailAvailable(normalized, id);
             c.setEmail(normalized);
             customers.saveAndFlush(c);
+            pending[0] = customerAuth.prepareActivationCode(c.getPhone(), c.getEmail());
             return posProfile(c);
         });
-        customerAuth.sendActivationCode(res.getPhone(), res.getEmail());
+        customerAuth.deliverActivationCode(pending[0]);
         return res;
     }
 
@@ -185,15 +187,15 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public CodeSentResponse resendPosActivation(long id) {
-        CustomerProfileResponse res = transactions.execute(status -> {
+        CustomerAuthService.PendingActivation pending = transactions.execute(status -> {
             Customer c = customers.findForUpdate(id)
                     .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
             ensureUnactivated(c);
             if (c.getEmail() == null || c.getEmail().isBlank())
                 throw new AppException(ErrorCode.EMAIL_REQUIRED, "Khách chưa có email");
-            return posProfile(c);
+            return customerAuth.prepareActivationCode(c.getPhone(), c.getEmail());
         });
-        return customerAuth.sendActivationCode(res.getPhone(), res.getEmail());
+        return customerAuth.deliverActivationCode(pending);
     }
 
     private CustomerProfileResponse posProfile(Customer c) {

@@ -75,7 +75,8 @@ Lỗi: 400 `INVALID_INPUT`, 409 `EMAIL_IN_USE`, 429 `OTP_RATE_LIMITED`, 403 thi�
 `PUT /api/pos/customers/{id}/email`, body `{"email":"an@example.com"}` trả 200 cùng shape khách,
 ghi audit và gửi mã sau commit. Lỗi: 400 `INVALID_INPUT`, 404 không tìm thấy,
 409 `EMAIL_IN_USE` hoặc `CUSTOMER_ALREADY_REGISTERED`, 429 `OTP_RATE_LIMITED`,
-502 `EMAIL_SEND_FAILED` (email đã được lưu), 403 thiếu quyền.
+502 `EMAIL_SEND_FAILED` (email đã được lưu), 403 thiếu quyền. Khi vượt hạn mức,
+giao dịch đổi email và tạo mã cùng rollback; email cũ được giữ nguyên.
 
 `POST /api/pos/customers/{id}/activation/resend` không body, trả 202:
 `{"sent":true,"expiresInSeconds":600,"maskedEmail":"an***@example.com"}`.
