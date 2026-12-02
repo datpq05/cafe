@@ -21,7 +21,7 @@ Nguồn: canvas `docs/canvas/*.dc.html` (đã dựng giao diện ở 016-fe-canv
 ## Đợt A2 — BE thêm API còn thiếu (worktree riêng)
 
 - [ ] B1 Bán hàng/báo cáo (migration V17): dashboard theo kỳ (so kỳ trước, đơn hủy, theo kênh thanh toán); giá vốn công thức theo biến thể; khung giờ bán của món (chặn đặt ngoài giờ); tên món trong hàng chờ công khai
-- [ ] B2 Nhân sự/kho/cài đặt (migration V18–V19): gửi phiếu lương; nhân viên xin tạm ứng + duyệt; cài đặt máy in và định mức hao hụt; tỷ lệ hao hụt khi kiểm kho
+- [X] B2 Nhân sự/kho/cài đặt (migration V18–V19): gửi phiếu lương; nhân viên xin tạm ứng + duyệt; cài đặt máy in và định mức hao hụt; tỷ lệ hao hụt khi kiểm kho
 
 ## Đợt B — FE cho API mới (sau A2)
 

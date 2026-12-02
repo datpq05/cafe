@@ -8,6 +8,7 @@ import com.artisan.cafe.service.CashTransactionWriter.CashTransactionEntry;
 import com.artisan.cafe.dto.response.PayrollDetailResponse;
 import com.artisan.cafe.dto.response.PayrollPeriodResponse;
 import com.artisan.cafe.dto.response.PayslipResponse;
+import com.artisan.cafe.dto.response.SendPayslipsResponse;
 import java.util.List;
 
 public interface PayrollService {
@@ -29,6 +30,8 @@ public interface PayrollService {
     byte[] exportExcel(long id);
 
     CashTransactionEntry createAdvance(long employeeId, CreateAdvanceRequest request);
+
+    SendPayslipsResponse sendPayslips(long periodId);
 
     List<PayslipResponse> myPayslips(long employeeId);
 

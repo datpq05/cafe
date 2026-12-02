@@ -93,7 +93,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/admin/payrolls",
                                 "/api/admin/payrolls/*/calculate",
                                 "/api/admin/payrolls/*/finalize",
-                                "/api/admin/payrolls/*/pay")
+                                "/api/admin/payrolls/*/pay",
+                                "/api/admin/payrolls/*/payslips/send")
+                        .hasAuthority("PAYROLL_FINALIZE")
+                        .requestMatchers("/api/admin/advance-requests", "/api/admin/advance-requests/**")
                         .hasAuthority("PAYROLL_FINALIZE")
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/payslips/*").hasAuthority("PAYROLL_FINALIZE")
                         .requestMatchers("/api/admin/employees", "/api/admin/employees/**",

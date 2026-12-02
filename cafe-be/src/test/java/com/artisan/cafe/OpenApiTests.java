@@ -89,6 +89,9 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/admin/payrolls/{id}/pay", "/api/admin/payrolls/{id}/excel",
             "/api/admin/payslips/{id}", "/api/admin/employees/{id}/advances",
             "/api/me/payslips", "/api/me/payslips/{id}/confirm",
+            "/api/admin/payrolls/{id}/payslips/send",
+            "/api/me/advance-requests", "/api/admin/advance-requests",
+            "/api/admin/advance-requests/{id}/approve", "/api/admin/advance-requests/{id}/reject",
             "/api/admin/dashboard", "/api/admin/orders",
             "/api/admin/reports/sales", "/api/admin/reports/products",
             "/api/admin/reports/customers", "/api/admin/reports/profit",
@@ -107,5 +110,11 @@ class OpenApiTests extends IntegrationTestBase {
         for (String path : PATHS) {
             assertThat(body).as(path).contains("\"" + path + "\"");
         }
+        var paths = json.readTree(body).path("paths");
+        var mine = paths.path("/api/me/advance-requests");
+        assertThat(mine.has("get") && mine.has("post")).isTrue();
+        var approve = paths.path("/api/admin/advance-requests/{id}/approve").path("post");
+        assertThat(approve.path("parameters").toString()).contains("\"name\":\"Idempotency-Key\"", "\"in\":\"header\"");
+        assertThat(approve.path("responses").path("200").toString()).contains("AdvanceRequestResponse");
     }
 }

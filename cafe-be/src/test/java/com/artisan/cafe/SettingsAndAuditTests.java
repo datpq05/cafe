@@ -7,12 +7,49 @@ import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class SettingsAndAuditTests extends IntegrationTestBase {
+
+    @Test
+    void luuCauHinhMayInVaDinhMucKiemKhoDungKieu() throws Exception {
+        String boss = token("chu");
+        mvc.perform(get("/api/admin/settings").header("Authorization", boss))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.key=='printer.paper_width_mm')].value").value(contains(80)));
+        try {
+            mvc.perform(put("/api/admin/settings").header("Authorization", boss)
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                            {"settings": {"printer.receipt_name": " Máy in quầy ",
+                                          "printer.paper_width_mm": 58, "printer.auto_print_on_payment": true,
+                                          "printer.kitchen_name": "Máy in tem", "inventory.stocktake_loss_limit_percent": 0}}
+                            """))
+                    .andExpect(status().isOk());
+            assertThat(ownerValue("SELECT value #>> '{}' FROM settings WHERE key = 'printer.receipt_name'"))
+                    .isEqualTo("Máy in quầy");
+            for (String invalid : List.of("\"printer.paper_width_mm\": 59", "\"printer.paper_width_mm\": \"58\"",
+                    "\"printer.auto_print_on_payment\": \"true\"", "\"printer.kitchen_name\": 5",
+                    "\"inventory.stocktake_loss_limit_percent\": 101", "\"payroll.advance_request_max_vnd\": 1.5")) {
+                mvc.perform(put("/api/admin/settings").header("Authorization", boss)
+                                .contentType(MediaType.APPLICATION_JSON).content("{\"settings\":{" + invalid + "}}"))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+            }
+        } finally {
+            owner("""
+                    UPDATE settings SET value = CASE key
+                      WHEN 'printer.paper_width_mm' THEN '80'::jsonb
+                      WHEN 'printer.auto_print_on_payment' THEN 'false'::jsonb
+                      WHEN 'inventory.stocktake_loss_limit_percent' THEN '2'::jsonb
+                      ELSE 'null'::jsonb END
+                    WHERE key LIKE 'printer.%' OR key = 'inventory.stocktake_loss_limit_percent'
+                    """);
+        }
+    }
 
     @Test
     void capNhatCaiDatKiemTraKieuKhoangKhoaLaVaXemNhatKyTheoQuyen() throws Exception {

@@ -26,6 +26,7 @@ import com.artisan.cafe.repository.IngredientRepository;
 import com.artisan.cafe.repository.InventoryReader;
 import com.artisan.cafe.repository.InventoryReader.LowStockAlertRow;
 import com.artisan.cafe.repository.PurchaseUnitRepository;
+import com.artisan.cafe.repository.SettingReader;
 import com.artisan.cafe.repository.StockDocumentLineRepository;
 import com.artisan.cafe.repository.StockDocumentRepository;
 import com.artisan.cafe.repository.SupplierRepository;
@@ -35,6 +36,8 @@ import com.artisan.cafe.service.CashTransactionWriter.WriteCommand;
 import com.artisan.cafe.service.StockDocumentService;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -60,6 +63,7 @@ public class StockDocumentServiceImpl implements StockDocumentService {
 
     private static final String INVENTORY_TOPIC = "/topic/staff/inventory";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);
 
     private final StockDocumentRepository documents;
     private final StockDocumentLineRepository linesRepo;
@@ -67,6 +71,7 @@ public class StockDocumentServiceImpl implements StockDocumentService {
     private final PurchaseUnitRepository purchaseUnits;
     private final SupplierRepository suppliers;
     private final InventoryReader reader;
+    private final SettingReader settings;
     private final CashTransactionWriter cashWriter;
     private final ApprovalService approvals;
     private final InventoryMapper mapper;
@@ -329,6 +334,16 @@ public class StockDocumentServiceImpl implements StockDocumentService {
             suppliers.findById(doc.getSupplierId()).map(Supplier::getName).ifPresent(res::setSupplierName);
         }
         List<StockDocumentLine> docLines = linesRepo.findByDocumentIdOrderByIdAsc(doc.getId());
+        boolean count = doc.getKind() == StockDocumentKind.COUNT;
+        boolean revealCount = count && (doc.getStatus() == StockDocumentStatus.SUBMITTED
+                || doc.getStatus() == StockDocumentStatus.POSTED);
+        if (count) {
+            Long limit = settings.longValue("inventory.stocktake_loss_limit_percent").orElse(null);
+            res.setLossLimitPercent(limit);
+            if (revealCount) {
+                setStocktakeLoss(res, docLines, limit);
+            }
+        }
         Set<Long> ingIds = docLines.stream().map(StockDocumentLine::getIngredientId).collect(Collectors.toSet());
         Map<Long, Ingredient> ingMap = ingIds.isEmpty() ? Map.of()
                 : ingredients.findAllById(ingIds).stream().collect(Collectors.toMap(Ingredient::getId, i -> i));
@@ -340,6 +355,9 @@ public class StockDocumentServiceImpl implements StockDocumentService {
         List<StockDocumentLineResponse> lineDtos = new ArrayList<>(docLines.size());
         for (StockDocumentLine l : docLines) {
             StockDocumentLineResponse dto = mapper.toLineResponse(l);
+            if (count && !revealCount) {
+                dto.setSystemQuantity(null);
+            }
             Ingredient ing = ingMap.get(l.getIngredientId());
             if (ing != null) {
                 dto.setIngredientCode(ing.getCode());
@@ -357,6 +375,38 @@ public class StockDocumentServiceImpl implements StockDocumentService {
         }
         res.setLines(lineDtos);
         return res;
+    }
+
+    private static void setStocktakeLoss(StockDocumentResponse response, List<StockDocumentLine> lines, Long limit) {
+        BigInteger systemValue = BigInteger.ZERO;
+        BigInteger lossValue = BigInteger.ZERO;
+        for (StockDocumentLine line : lines) {
+            Long lineSystemValue = line.getCountSystemValue();
+            if (lineSystemValue == null || line.getSystemQuantity() == null) {
+                return; // Không dùng giá trị tồn hiện tại thay cho dữ liệu cũ.
+            }
+            if (lineSystemValue == 0) {
+                continue;
+            }
+            BigDecimal systemQuantity = line.getSystemQuantity();
+            BigDecimal shortage = systemQuantity.subtract(line.getActualQuantity()).max(BigDecimal.ZERO);
+            // Định giá thiếu hụt theo tỷ phần của tồn, làm tròn từng dòng về VND nguyên (nửa lên).
+            long lineLoss = BigDecimal.valueOf(lineSystemValue).multiply(shortage)
+                    .divide(systemQuantity, 0, RoundingMode.HALF_UP).longValueExact();
+            // Cộng VND nguyên với độ dài mở rộng để tổng của nhiều dòng không tràn long.
+            systemValue = systemValue.add(BigInteger.valueOf(lineSystemValue));
+            lossValue = lossValue.add(BigInteger.valueOf(lineLoss));
+        }
+        if (systemValue.signum() == 0) {
+            return;
+        }
+        BigDecimal numerator = new BigDecimal(lossValue).multiply(ONE_HUNDRED);
+        BigDecimal denominator = new BigDecimal(systemValue);
+        // Hiển thị 2 số lẻ (nửa lên); so ngưỡng bằng phân số chính xác trước khi làm tròn tỷ lệ.
+        response.setActualLossPercent(numerator.divide(denominator, 2, RoundingMode.HALF_UP));
+        if (limit != null) {
+            response.setOverLossLimit(numerator.compareTo(denominator.multiply(BigDecimal.valueOf(limit))) > 0);
+        }
     }
 
     private static boolean hasAuthority(String authority) {
