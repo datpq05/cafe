@@ -48,7 +48,8 @@ public class OrderDiscountController {
     }
 
     @PutMapping("/api/pos/orders/{id}/customer")
-    @Operation(summary = "Gắn hoặc gỡ khách hàng khỏi đơn và tính ưu đãi hạng")
+    @Operation(summary = "Gắn hoặc gỡ khách hàng khỏi đơn và tính ưu đãi hạng",
+            description = "Cần ORDER_CREATE. Khi chủ đơn thay đổi, guestToken cũ hết hiệu lực.")
     public OrderResponse attachCustomer(@PathVariable long id, @RequestBody(required = false) AttachCustomerRequest request) {
         return service.attachCustomer(id, request == null ? null : request.getCustomerId());
     }
@@ -100,7 +101,8 @@ public class OrderDiscountController {
     }
 
     @PostMapping("/api/public/orders/{guestToken}/points")
-    @Operation(summary = "Khách đổi điểm giảm tiền trên đơn web/QR")
+    @Operation(summary = "Khách đổi điểm giảm tiền trên đơn web/QR",
+            description = "Cần JWT khách hàng trùng với chủ đơn tại thời điểm ghi; điểm phải là số nguyên JSON.")
     public PublicOrderResponse redeemPublicPoints(@PathVariable UUID guestToken,
                                                   @Valid @RequestBody RedeemPointsRequest request) {
         return service.redeemPublicPoints(guestToken, request);

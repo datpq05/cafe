@@ -119,6 +119,42 @@ class StocktakeTests extends OrderTestBase {
     }
 
     @Test
+    void khoaSoDemSauGuiVaDieuChinhCoNhatKyKhongLoSnapshot() throws Exception {
+        long supplier = fixtures.supplier(Fixtures.unique("NCC-R1"));
+        long ingredient = fixtures.ingredient(Fixtures.unique("ING-R1"), Fixtures.unique("Kho"), "RAW", "g");
+        fixtures.receiveStock(managerId, supplier, ingredient, null, new BigDecimal("100"), 1);
+        long id = draftCount(ingredient, 90);
+        long line = count("SELECT id FROM stock_document_lines WHERE document_id = ?", id);
+        assertThat(count("SELECT count(*) FROM audit_log WHERE old_value::text LIKE '%system_quantity%'"
+                + " OR new_value::text LIKE '%system_quantity%'")).isZero();
+        mvc.perform(post("/api/admin/stock-documents/" + id + "/submit").header("Authorization", serverToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.lines[0].systemQuantity").value(100));
+        mvc.perform(put("/api/admin/stock-documents/" + id).header("Authorization", serverToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("kind", "COUNT", "lines",
+                                List.of(Map.of("id", line, "ingredientId", ingredient, "actualQuantity", 100))))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STOCK_DOC_LOCKED"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> owner.sql(
+                "UPDATE stock_document_lines SET actual_quantity = 100 WHERE id = ?").param(line).update())
+                .hasMessageContaining("STOCK_DOC_LOCKED");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> owner.sql(
+                "UPDATE stock_documents SET status = 'DRAFT' WHERE id = ?").param(id).update())
+                .hasMessageContaining("STOCK_DOC_LOCKED");
+
+        var adjustment = Map.of("kind", "ADJUSTMENT", "reason", "Sửa sai kiểm kho",
+                "lines", List.of(Map.of("ingredientId", ingredient, "quantity", -10)));
+        long adjustmentId = tree(mvc.perform(post("/api/admin/stock-documents").header("Authorization", managerToken)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(adjustment))).andExpect(status().isCreated())).path("id").asLong();
+        mvc.perform(post("/api/admin/stock-documents/" + adjustmentId + "/post")
+                        .header("Authorization", managerToken).header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isOk());
+        assertThat(count("SELECT count(*) FROM audit_log WHERE module = 'stock_adjustment' AND employee_id = ? "
+                        + "AND old_value->>'on_hand' = '100.000' AND new_value->>'on_hand' = '90.000' "
+                        + "AND new_value->>'reason' = 'Sửa sai kiểm kho'", managerId)).isEqualTo(1);
+    }
+
+    @Test
     void kiemKhoLechThieuNguyenNhanTrungDongQuyenDuyetVaBanThemSauKhiDem() throws Exception {
         long supId = fixtures.supplier(Fixtures.unique("NCC-STK"));
         long ingId = fixtures.ingredient(Fixtures.unique("STK-ING"), Fixtures.unique("Matcha"), "RAW", "g");

@@ -92,7 +92,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    @PreAuthorize("hasAnyAuthority('ORDER_CREATE', 'KITCHEN_UPDATE')")
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public PageResponse<OrderSummaryResponse> list(OrderStatus status, OrderChannel channel, LocalDate date,
                                                    String keyword, int page, int size) {
         Specification<Order> filter = (root, query, cb) -> {
@@ -124,8 +124,14 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    @PreAuthorize("hasAnyAuthority('ORDER_CREATE', 'KITCHEN_UPDATE')")
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public OrderResponse get(long id) {
+        return view(orders.findWithTableById(id).orElseThrow(OrderServiceImpl::notFound), List.of());
+    }
+
+    @Override
+    @PreAuthorize("hasAuthority('KITCHEN_UPDATE')")
+    public OrderResponse getForKitchen(long id) {
         return view(orders.findWithTableById(id).orElseThrow(OrderServiceImpl::notFound), List.of());
     }
 

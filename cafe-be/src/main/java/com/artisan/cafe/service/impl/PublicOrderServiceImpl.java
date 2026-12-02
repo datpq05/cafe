@@ -160,6 +160,13 @@ public class PublicOrderServiceImpl implements PublicOrderService {
 
     @Override
     @Transactional
+    public void requireGuestToken(UUID guestToken) {
+        orders.findForUpdateByGuestToken(guestToken)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
+    }
+
+    @Override
+    @Transactional
     public PublicOrderResponse addItems(UUID guestToken, PublicAddItemsRequest request, String ip) {
         limit(ip, request.getItems());
         Order order = orders.findForUpdateByGuestToken(guestToken)

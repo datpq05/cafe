@@ -136,7 +136,7 @@ public class SecurityConfig {
                                 "/api/admin/suppliers", "/api/admin/suppliers/**")
                         .hasAuthority("STOCK_MANAGE")
                         .requestMatchers(HttpMethod.GET, "/api/pos/orders", "/api/pos/orders/*")
-                        .hasAnyAuthority("ORDER_CREATE", "KITCHEN_UPDATE")
+                        .hasAuthority("ORDER_CREATE")
                         .requestMatchers(HttpMethod.POST, "/api/pos/orders", "/api/pos/orders/*/items",
                                 "/api/pos/orders/*/confirm", "/api/pos/orders/*/complete")
                         .hasAuthority("ORDER_CREATE")

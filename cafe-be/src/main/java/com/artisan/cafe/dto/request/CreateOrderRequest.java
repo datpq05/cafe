@@ -1,6 +1,7 @@
 package com.artisan.cafe.dto.request;
 
 import com.artisan.cafe.common.enums.OrderChannel;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
+import tools.jackson.databind.JsonNode;
 
 @Getter
 @Setter
@@ -32,4 +34,9 @@ public class CreateOrderRequest {
     @NotEmpty(message = "Đơn chưa có món")
     @Size(max = 100, message = "Quá nhiều dòng món")
     private List<@Valid @NotNull(message = "Dòng món không hợp lệ") OrderItemRequest> items;
+
+    @JsonSetter("points")
+    public void readPoints(JsonNode value) {
+        points = JsonInteger.nullable(value);
+    }
 }

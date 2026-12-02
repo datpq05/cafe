@@ -10,10 +10,72 @@ import org.springframework.test.web.servlet.ResultActions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class OrderQuoteTests extends OrderTestBase {
+
+    @Test
+    void doiChuThuHoiLienKetVaDoiDiemCanDungJwt() throws Exception {
+        String phoneA = "09" + String.format("%08d", java.util.concurrent.ThreadLocalRandom.current().nextInt(100_000_000));
+        String phoneB = "08" + phoneA.substring(2);
+        long a = owner.sql("INSERT INTO customers(full_name,phone,password_hash) VALUES ('A',?,?) RETURNING id")
+                .params(phoneA, encoder.encode(PASSWORD)).query(Long.class).single();
+        long b = owner.sql("INSERT INTO customers(full_name,phone,password_hash) VALUES ('B',?,?) RETURNING id")
+                .params(phoneB, encoder.encode(PASSWORD)).query(Long.class).single();
+        owner.sql("INSERT INTO points_ledger(customer_id,created_by,kind,points,reason) VALUES (?,?,'ADJUST',100,'test')")
+                .params(b, cashierId).update();
+        var body = takeaway(line(latteM, 1));
+        body.put("customerId", a);
+        long order = createdId(body);
+        String oldToken = orderValue(order, "guest_token");
+        mvc.perform(put("/api/pos/orders/" + order + "/customer").header("Authorization", cashier)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"customerId\":" + b + "}"))
+                .andExpect(status().isOk());
+        String currentToken = orderValue(order, "guest_token");
+        assertThat(currentToken).isNotEqualTo(oldToken);
+        mvc.perform(get("/api/public/orders/" + oldToken)).andExpect(status().isNotFound());
+        mvc.perform(put("/api/pos/orders/" + order + "/customer").header("Authorization", cashier)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"customerId\":null}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/public/orders/" + currentToken)).andExpect(status().isNotFound());
+        String unlinkedToken = orderValue(order, "guest_token");
+        assertThat(unlinkedToken).isNotEqualTo(currentToken);
+        mvc.perform(put("/api/pos/orders/" + order + "/customer").header("Authorization", cashier)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"customerId\":" + b + "}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/public/orders/" + unlinkedToken)).andExpect(status().isNotFound());
+        currentToken = orderValue(order, "guest_token");
+        send("/api/public/orders/" + currentToken + "/points", null, Map.of("points", 1), null)
+                .andExpect(status().isForbidden());
+        String tokenA = "Bearer " + tree(send("/api/customer/auth/login", null,
+                Map.of("phone", phoneA, "password", PASSWORD), null).andExpect(status().isOk()))
+                .path("accessToken").asString();
+        send("/api/public/orders/" + currentToken + "/points", tokenA, Map.of("points", 1), null)
+                .andExpect(status().isForbidden());
+        assertThat(count("SELECT points_balance FROM customers WHERE id = ?", b)).isEqualTo(100);
+        String tokenB = "Bearer " + tree(send("/api/customer/auth/login", null,
+                Map.of("phone", phoneB, "password", PASSWORD), null).andExpect(status().isOk()))
+                .path("accessToken").asString();
+        send("/api/public/orders/" + currentToken + "/points", tokenB, Map.of("points", 1.9), null)
+                .andExpect(status().isBadRequest());
+        send("/api/public/orders/" + currentToken + "/points", tokenB, Map.of("points", 1), null)
+                .andExpect(status().isOk());
+        assertThat(count("SELECT points_balance FROM customers WHERE id = ?", b)).isEqualTo(99);
+    }
+
+    @Test
+    void diemVaTienPhaiLaSoNguyenJson() throws Exception {
+        var body = takeaway(line(latteM, 1));
+        body.put("points", 1.9);
+        send("/api/public/quote", null, body, null).andExpect(status().isBadRequest());
+        createPublic(null, body).andExpect(status().isBadRequest());
+        create(cashier, body).andExpect(status().isBadRequest());
+        body.remove("points");
+        body.put("expectedTotal", 150000.9);
+        createPublic(null, body).andExpect(status().isBadRequest());
+    }
 
     @Test
     void optionPricesAndPercentRoundingMatchRealOrdersWithoutReservingPromo() throws Exception {

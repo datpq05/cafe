@@ -5,6 +5,7 @@ import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.common.enums.OrderStatus;
 import com.artisan.cafe.common.enums.PaymentStatus;
 import com.artisan.cafe.common.enums.PromotionKind;
+import com.artisan.cafe.configuration.CurrentUser;
 import com.artisan.cafe.dto.request.ApplyPromotionRequest;
 import com.artisan.cafe.dto.request.ApplyVoucherRequest;
 import com.artisan.cafe.dto.request.PosCustomerCreateRequest;
@@ -43,6 +44,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -255,6 +257,10 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
     @Transactional
     public PublicOrderResponse redeemPublicPoints(UUID guestToken, RedeemPointsRequest request) {
         Order order = lockPublicOrder(guestToken);
+        if (order.getCustomerId() == null
+                || !CurrentUser.customerId().filter(order.getCustomerId()::equals).isPresent()) {
+            throw new AccessDeniedException("Cần đăng nhập đúng khách hàng của đơn");
+        }
         redeemPointsInternal(order, request.getPoints());
         em.refresh(order);
         return toPublicOrderResponse(order);

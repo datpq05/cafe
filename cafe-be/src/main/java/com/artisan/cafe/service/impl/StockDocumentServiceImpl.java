@@ -145,6 +145,9 @@ public class StockDocumentServiceImpl implements StockDocumentService {
         if (doc.getStatus() == StockDocumentStatus.POSTED || doc.getStatus() == StockDocumentStatus.CANCELLED) {
             throw new AppException(ErrorCode.STOCK_DOC_LOCKED, doc.getCode() + " đã chốt hoặc đã hủy");
         }
+        if (doc.getKind() == StockDocumentKind.COUNT && doc.getStatus() != StockDocumentStatus.DRAFT) {
+            throw new AppException(ErrorCode.STOCK_DOC_LOCKED, "Phiếu kiểm đã gửi; sửa sai bằng phiếu điều chỉnh có lý do");
+        }
         if (doc.getKind() != request.getKind()) {
             throw new AppException(ErrorCode.STOCK_DOC_LOCKED, "Không đổi loại phiếu");
         }

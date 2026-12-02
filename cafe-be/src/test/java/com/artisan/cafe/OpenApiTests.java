@@ -11,6 +11,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OpenApiTests extends IntegrationTestBase {
 
     @Test
+    void posAddItemsDocumentsRequiredIdempotencyHeader() throws Exception {
+        var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        var params = api.path("paths").path("/api/pos/orders/{id}/items").path("post").path("parameters");
+        boolean found = false;
+        for (var parameter : params) {
+            if ("Idempotency-Key".equals(parameter.path("name").asString())) {
+                found = parameter.path("required").asBoolean() && "header".equals(parameter.path("in").asString());
+            }
+        }
+        assertThat(found).isTrue();
+    }
+
+    @Test
     void customerCanvasFieldsAreDocumented() throws Exception {
         var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());

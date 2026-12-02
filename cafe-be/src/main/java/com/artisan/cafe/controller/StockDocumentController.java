@@ -64,6 +64,7 @@ public class StockDocumentController {
     }
 
     @PutMapping("/stock-documents/{id}")
+    @Operation(summary = "Sửa phiếu kho; phiếu COUNT chỉ sửa được khi còn DRAFT")
     public StockDocumentResponse update(@PathVariable long id, @Valid @RequestBody StockDocumentRequest request) {
         return service.update(id, request);
     }

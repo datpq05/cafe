@@ -64,7 +64,7 @@ public class PublicOrderController {
     @PostMapping("/orders/{guestToken}/items")
     public ResponseEntity<?> addItems(IdempotencyRequest key, HttpServletRequest http, @PathVariable UUID guestToken,
                                       @Valid @RequestBody PublicAddItemsRequest request) throws Throwable {
-        return idempotency.execute(key, () -> { },
+        return idempotency.execute(key, () -> service.requireGuestToken(guestToken),
                 () -> ResponseEntity.status(HttpStatus.CREATED)
                         .body(service.addItems(guestToken, request, http.getRemoteAddr())));
     }

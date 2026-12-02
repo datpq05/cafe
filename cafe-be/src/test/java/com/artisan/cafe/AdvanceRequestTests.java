@@ -1,17 +1,63 @@
 package com.artisan.cafe;
 
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.sql.DriverManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class AdvanceRequestTests extends IntegrationTestBase {
+
+    @Test
+    void haiGiaoDichDuyetDongThoiChiChiMotLan() throws Exception {
+        String staff = token("phucvu");
+        String boss = token("chu");
+        long id = requestId(staff, "123456");
+        String path = "/api/admin/advance-requests/" + id + "/approve";
+        var started = new CountDownLatch(2);
+        try (var connection = DriverManager.getConnection(DB.getJdbcUrl(), DB.getUsername(), DB.getPassword());
+             var executor = Executors.newFixedThreadPool(2)) {
+            connection.setAutoCommit(false);
+            try (var statement = connection.createStatement()) {
+                statement.executeQuery("SELECT id FROM advance_requests WHERE id = " + id + " FOR UPDATE");
+            }
+            var task = (java.util.concurrent.Callable<Integer>) () -> {
+                started.countDown();
+                return decision(boss, path, "{\"fund\":\"BANK\"}").andReturn().getResponse().getStatus();
+            };
+            var a = executor.submit(task);
+            var b = executor.submit(task);
+            try {
+                assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+                // Cả hai giao dịch phải thực sự đợi khóa hàng trước khi nhả, không chỉ khởi chạy hai thread.
+                await().atMost(20, TimeUnit.SECONDS).untilAsserted(() -> assertThat(Long.parseLong(ownerValue("""
+                        SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'
+                        AND lower(query) LIKE '%advance_requests%' AND lower(query) LIKE '%for%update%'
+                        """))).isGreaterThanOrEqualTo(2));
+            } finally {
+                connection.commit();
+            }
+            assertThat(java.util.List.of(a.get(20, TimeUnit.SECONDS), b.get(20, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(200, 409);
+        }
+        assertThat(ownerValue("SELECT count(*) FROM cash_transactions WHERE amount = 123456 AND employee_id = "
+                + "(SELECT employee_id FROM advance_requests WHERE id = " + id + ")")).isEqualTo("1");
+        assertThat(ownerValue("SELECT count(*) FROM cash_transactions WHERE id = "
+                + "(SELECT cash_transaction_id FROM advance_requests WHERE id = " + id + ")")).isEqualTo("1");
+        assertThat(ownerValue("SELECT count(*) FROM audit_log WHERE module = 'advance_requests' AND record_id = '"
+                + id + "' AND old_value->>'status' = 'PENDING' AND new_value->>'status' = 'APPROVED'"))
+                .isEqualTo("1");
+    }
 
     @Test
     void guiDuyetLapPhieuChiMotLanVaTuChoiTheoHanMuc() throws Exception {

@@ -29,6 +29,13 @@ class EmployeeAdvanceIdempotencyTests extends IntegrationTestBase {
     }
 
     @Test
+    void soTienThapPhanBiTuChoiKhongLamTron() throws Exception {
+        send(boss, key, "{\"fund\":\"BANK\",\"amount\":150000.9,\"note\":\"" + note + "\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        assertThat(advanceCount()).isEqualTo("0");
+    }
+
+    @Test
     void guiLaiCungKhoaChiTaoMotPhieuChiVaMotNhatKy() throws Exception {
         String body = body("BANK", 150000);
         var first = send(boss, key, body).andExpect(status().isCreated())
