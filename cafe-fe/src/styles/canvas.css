@@ -121,6 +121,10 @@
   .tbl.h { background: var(--color-warning-bg); border-color: var(--color-warning-border); }
   .tbl.c { background: var(--color-info-bg); border-color: var(--color-info-border); }
 
+  /* POS và web khách: mọi điều khiển ≥ 44px (constitution, màn cảm ứng) */
+  .pos .seg > button, .pos .seg > a, .ph .seg > button, .ph .seg > a,
+  .pos .btn.s, .ph .btn.s { min-height: var(--touch-target-min); }
+
   @media (max-width: 640px) {
     .app > .main { padding: 18px 16px; }
     .pos > .body { padding: 16px; }

@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Badge, Button, Card, ErrorState, Skeleton } from '../../components/ui';
+import { ErrorState, Skeleton } from '../../components/ui';
 import { publicOrderService } from '../../services/publicOrder.service';
 import { createStompRealtimeClient, REALTIME_TOPICS } from '../../services/realtime';
 import { useCustomerSession } from '../../stores/customerSession';
 import type { OrderStatus } from '../../types/customer';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
+import { orderStatusLabel } from '../../utils/labels';
 
 const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'PENDING', label: 'Chờ xác nhận' },
@@ -66,106 +67,119 @@ export function OrderTrackingPage() {
 
   if (query.isPending) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <main className="ph"><div className="scr">
         <Skeleton title="Đang tải trạng thái đơn hàng" />
-      </main>
+      </div></main>
     );
   }
 
   if (query.isError) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <main className="ph"><div className="scr">
         <ErrorState
           title="Không tìm thấy đơn hàng"
           description={query.error instanceof Error ? query.error.message : 'Mã theo dõi không hợp lệ.'}
           onRetry={() => void query.refetch()}
         />
-      </main>
+      </div></main>
     );
   }
 
   const order = query.data;
   const activeStep = STEPS.findIndex((s) => s.status === order.status);
 
+  const cancelled = order.status === 'CANCELLED';
   return (
-    <main className="mx-auto grid max-w-lg gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-2xl font-bold">Đơn {order.code}</h1>
-        <Badge variant={order.status === 'CANCELLED' ? 'danger' : order.status === 'COMPLETED' ? 'success' : 'info'}>
-          {order.status}
-        </Badge>
-      </div>
+    <main className="ph">
+      <div className="scr">
+        <div className="row">
+          <Link className="back" to="/orders" aria-label="Quay lại">←</Link>
+          <h1 className="grow">Đơn {order.code}</h1>
+          <span className={`b ${cancelled ? 'r' : order.status === 'COMPLETED' ? 'g' : 'u'}`}>{orderStatusLabel(order.status)}</span>
+        </div>
 
-      <Card>
-        <div className="grid gap-2 text-sm">
-          <div className="flex justify-between">
+        {order.channel === 'TAKEAWAY' ? (
+          <section
+            className="col g6"
+            style={{ background: 'var(--color-dark)', color: 'var(--color-text-on-dark)', borderRadius: 22, padding: 22 }}
+          >
+            <span className="sm">Số gọi của bạn</span>
+            <b className="num" style={{ fontSize: 52, lineHeight: 1.1 }}>{order.queueNumber ?? '--'}</b>
+            {order.ordersAhead > 0 && <span>Còn {order.ordersAhead} đơn phía trước.</span>}
+          </section>
+        ) : null}
+
+        <section className="card col g6">
+          <div className="sb">
             <span>Hình thức</span>
-            <span className="font-semibold">
-              {order.channel === 'DINE_IN' ? `Tại bàn ${order.tableCode ?? ''}` : `Mang đi · Số gọi #${order.queueNumber ?? '--'}`}
+            <b>{order.channel === 'DINE_IN' ? `Tại bàn ${order.tableCode ?? ''}` : `Mang đi · Số gọi #${order.queueNumber ?? '--'}`}</b>
+          </div>
+          <div className="sb">
+            <span>Thanh toán</span>
+            <span className={`b ${order.paymentStatus === 'PAID' ? 'g' : 'y'}`}>
+              {order.paymentStatus === 'PAID' ? 'Đã thanh toán' : order.paymentStatus}
             </span>
           </div>
-          {order.channel === 'TAKEAWAY' && order.ordersAhead > 0 && (
-            <p className="text-[var(--color-muted)]">Còn {order.ordersAhead} đơn phía trước.</p>
-          )}
-          <div className="flex justify-between">
-            <span>Thanh toán</span>
-            <Badge variant={order.paymentStatus === 'PAID' ? 'success' : 'warning'}>
-              {order.paymentStatus === 'PAID' ? 'Đã thanh toán' : order.paymentStatus}
-            </Badge>
-          </div>
-          <div className="flex justify-between text-xs text-[var(--color-muted)]">
+          <div className="sb mut sm">
             <span>Tạo lúc</span>
             <span>{formatDateTime(order.createdAt)}</span>
           </div>
-        </div>
-      </Card>
+        </section>
 
-      {order.status !== 'CANCELLED' && (
-        <Card>
-          <ol className="grid gap-2" aria-label="Tiến độ đơn hàng">
+        {!cancelled && (
+          <ol className="card col" aria-label="Tiến độ đơn hàng" style={{ listStyle: 'none', margin: 0 }}>
             {STEPS.map((step, idx) => {
               const reached = idx <= activeStep;
               return (
-                <li key={step.status} className="flex items-center justify-between text-sm">
-                  <span className={reached ? 'font-semibold text-[var(--color-accent)]' : 'text-[var(--color-muted)]'}>
-                    {idx + 1}. {step.label}
+                <li key={step.status} className="sb" style={{ minHeight: 40 }}>
+                  <span className="row">
+                    <span
+                      className="av"
+                      aria-hidden="true"
+                      style={{
+                        width: 28,
+                        height: 28,
+                        background: reached ? 'var(--color-accent)' : 'var(--color-pill)',
+                        color: reached ? 'var(--color-accent-contrast)' : 'var(--color-text-muted)',
+                      }}
+                    >
+                      {idx < activeStep ? '✓' : idx + 1}
+                    </span>
+                    <b className={reached ? 'acc' : 'mut'}>{step.label}</b>
                   </span>
-                  {idx === activeStep && <Badge variant="info">Hiện tại</Badge>}
+                  {idx === activeStep && <span className="b u">Hiện tại</span>}
                 </li>
               );
             })}
           </ol>
-        </Card>
-      )}
+        )}
 
-      <Card>
-        <div className="grid gap-2">
-          <h2 className="font-semibold">Chi tiết món</h2>
+        <section className="card col g6">
+          <h2>Chi tiết món</h2>
           {order.items.map((item, idx) => (
-            <div key={`${item.productName}-${idx}`} className="flex justify-between text-sm">
+            <div key={`${item.productName}-${idx}`} className="sb">
               <span>
-                {item.quantity} × {item.productName} ({item.variantName}) · <span className="text-xs text-[var(--color-muted)]">{item.kitchenStatus}</span>
+                {item.quantity} × {item.productName} ({item.variantName}) · <span className="mut sm">{item.kitchenStatus}</span>
               </span>
-              <span>{formatVnd(item.lineTotal)}</span>
+              <span className="num">{formatVnd(item.lineTotal)}</span>
             </div>
           ))}
-          <div className="flex justify-between border-t border-[var(--color-border)] pt-2 font-bold">
+          <hr className="hr" />
+          <div className="sb b7">
             <span>Tổng cộng</span>
-            <span>{formatVnd(order.total)}</span>
+            <span className="num">{formatVnd(order.total)}</span>
           </div>
-        </div>
-      </Card>
+        </section>
 
-      <div className="flex flex-wrap gap-2">
-        {order.paymentStatus !== 'PAID' && order.status !== 'CANCELLED' && (
-          <Button variant="primary" onClick={() => void navigate(`/pay/${order.guestToken}`)}>
-            Thanh toán VNPAY
-          </Button>
-        )}
-        <Link className="inline-flex items-center px-3 py-2 text-sm font-semibold underline" to="/menu">
-          Đặt thêm món mới
-        </Link>
+        <Link className="btn" to="/menu">Đặt thêm món mới</Link>
       </div>
+      {order.paymentStatus !== 'PAID' && !cancelled && (
+        <div className="ft">
+          <button type="button" className="btn a full" onClick={() => void navigate(`/pay/${order.guestToken}`)}>
+            Thanh toán VNPAY
+          </button>
+        </div>
+      )}
     </main>
   );
 }

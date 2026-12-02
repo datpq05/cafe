@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { SlidersHorizontal } from 'lucide-react';
 import { Header } from '../../components/Header';
-import { Button, Drawer, EmptyState, ErrorState, Input, Modal, Pagination, Skeleton, Toast } from '../../components/ui';
+import { Drawer, EmptyState, ErrorState, Modal, Pagination, Skeleton, Toast } from '../../components/ui';
 import { CartContents } from '../../features/menu/CartContents';
 import { ProductGrid } from '../../features/menu/ProductGrid';
 import { useCartPreview, useCategories, useProducts } from '../../features/menu/queries';
@@ -41,37 +41,43 @@ export function MenuPage() {
     setParams(next, { replace: name === 'q' });
   };
   const categoryButtons = [{ id: 0, name: 'Tất cả' }, ...(categories.data ?? [])].map(category =>
-    <Button key={category.id} aria-pressed={category.id === categoryId} variant={category.id === categoryId ? 'primary' : 'secondary'}
-      onClick={() => { update('categoryId', category.id ? String(category.id) : ''); setFilter(false); }}>{category.name}</Button>);
+    <button type="button" key={category.id} aria-pressed={category.id === categoryId}
+      onClick={() => { update('categoryId', category.id ? String(category.id) : ''); setFilter(false); }}>{category.name}</button>);
   const result = products.data;
   const error = products.error;
   const showError = isShownError(error);
   return <>
     <Header cartCount={cart.quantity} onOpenCart={() => setDrawer(true)} />
-    <main className="mx-auto grid max-w-6xl gap-4 px-4 pt-4 pb-24 sm:px-8">
-      <h1 className="font-serif text-2xl font-bold">Thực đơn</h1>
-      <div className="flex gap-2 items-end"><div className="flex-1"><Input label="Tìm món" type="search" placeholder="Nhập tên món" value={q}
-        onChange={event => update('q', event.target.value)} /></div><Button aria-label="Lọc danh mục" onClick={() => setFilter(true)}><SlidersHorizontal /></Button></div>
-      {isShownError(categories.error) ? <ErrorState title="Không tải được danh mục" description={categories.error.message} onRetry={() => void categories.refetch()} /> :
-        <div role="group" aria-label="Danh mục" className="flex gap-2 overflow-x-auto py-1">{categoryButtons}</div>}
-      {showError ? <ErrorState description={error.message} onRetry={() => void products.refetch()} /> : !result ? <Skeleton title="Đang tải thực đơn" /> :
-        <>
-          {result.items.length ? <ProductGrid products={result.items} onSelect={id => void navigate(`/menu/${id}${search}`)}
-            onQuickAdd={product => {
-              add({ productId: product.id, variantId: product.variants[0].id, optionIds: [], notes: '', quantity: 1 });
-              setAdded(product.name);
-            }} /> :
-            <EmptyState title="Không tìm thấy món" description="Thử đổi từ khóa hoặc chọn danh mục khác."
-              actionLabel="Xem tất cả món" onAction={() => setParams({})} />}
-          <Pagination page={result.page} size={result.size} total={result.total} onPageChange={next => update('page', String(next))} />
-        </>}
+    <main className="ph">
+      <div className="scr">
+        <h1>Thực đơn</h1>
+        <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-end' }}>
+          <label className="f grow">Tìm món
+            <input className="in" type="search" placeholder="Nhập tên món" value={q} onChange={event => update('q', event.target.value)} />
+          </label>
+          <button type="button" className="back" aria-label="Lọc danh mục" onClick={() => setFilter(true)}><SlidersHorizontal aria-hidden="true" /></button>
+        </div>
+        {isShownError(categories.error) ? <ErrorState title="Không tải được danh mục" description={categories.error.message} onRetry={() => void categories.refetch()} /> :
+          <div role="group" aria-label="Danh mục" className="seg" style={{ flexWrap: 'nowrap', overflowX: 'auto', alignSelf: 'stretch' }}>{categoryButtons}</div>}
+        {showError ? <ErrorState description={error.message} onRetry={() => void products.refetch()} /> : !result ? <Skeleton title="Đang tải thực đơn" /> :
+          <>
+            {result.items.length ? <ProductGrid products={result.items} onSelect={id => void navigate(`/menu/${id}${search}`)}
+              onQuickAdd={product => {
+                add({ productId: product.id, variantId: product.variants[0].id, optionIds: [], notes: '', quantity: 1 });
+                setAdded(product.name);
+              }} /> :
+              <EmptyState title="Không tìm thấy món" description="Thử đổi từ khóa hoặc chọn danh mục khác."
+                actionLabel="Xem tất cả món" onAction={() => setParams({})} />}
+            <Pagination page={result.page} size={result.size} total={result.total} onPageChange={next => update('page', String(next))} />
+          </>}
+      </div>
+      {cart.quantity > 0 && <div className="ft">
+        <button type="button" className="btn a" onClick={() => setDrawer(true)}>Xem giỏ · {cart.quantity} món {cart.subtotal !== null && `· ${formatVnd(cart.subtotal)}`}</button>
+      </div>}
     </main>
-    {cart.quantity > 0 && <div className="fixed inset-x-4 bottom-[calc(var(--bottom-nav-height)+1rem)] mx-auto max-w-md z-30">
-      <Button variant="primary" fullWidth onClick={() => setDrawer(true)}>Xem giỏ · {cart.quantity} món {cart.subtotal !== null && `· ${formatVnd(cart.subtotal)}`}</Button>
-    </div>}
     {added && <div className="fixed inset-x-4 top-4 z-40 mx-auto flex max-w-md justify-center">
       <Toast variant="success" message={`Đã thêm ${added} vào giỏ`} onClose={() => setAdded('')} /></div>}
-    <Modal open={filter} title="Lọc theo danh mục" onClose={() => setFilter(false)}><div className="flex gap-2 flex-wrap">{categoryButtons}</div></Modal>
+    <Modal open={filter} title="Lọc theo danh mục" onClose={() => setFilter(false)}><div className="seg">{categoryButtons}</div></Modal>
     <Drawer open={drawer} title="Giỏ hàng" onClose={() => setDrawer(false)}><CartContents /></Drawer>
     <Outlet />
   </>;

@@ -20,6 +20,8 @@
   --color-accent: #A9540F;
   --color-accent-fill: #C2671A;
   --color-accent-contrast: #FFFFFF;
+  /* Chữ cam lớn trên nền tối (màn gọi số) */
+  --color-accent-on-dark: #F3A55F;
 
   /* Borders & dividers */
   --color-border: #E6D9C9;

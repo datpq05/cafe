@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, Skeleton } from '../../components/ui';
+import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../components/ui';
 import { useCategories, useProducts } from '../../features/menu/queries';
 import { posService } from '../../services/pos.service';
 import { usePosCart } from '../../stores/posCart';
@@ -101,145 +101,129 @@ export function PosMainPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4 lg:grid-cols-[1fr_360px]">
-      <div className="grid content-start gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-serif text-2xl font-bold">Bán hàng</h1>
-          <div className="flex items-center gap-2">
-            {shiftQuery.data ? (
-              <Badge variant="success">Ca két đang mở ({shiftQuery.data.register})</Badge>
-            ) : !shiftQuery.isPending ? (
-              <div className="flex items-center gap-2">
-                <Badge variant="warning">Chưa mở ca két</Badge>
-                <Link className="text-sm font-semibold underline" to="/pos/open-shift">Mở ca ngay</Link>
-              </div>
-            ) : null}
-          </div>
+    <>
+      <div className="head">
+        <h1>Bán hàng</h1>
+        <div className="row">
+          {shiftQuery.data ? (
+            <span className="b g">Ca két đang mở ({shiftQuery.data.register})</span>
+          ) : !shiftQuery.isPending ? (
+            <>
+              <span className="b y">Chưa mở ca két</span>
+              <Link className="btn s" to="/pos/open-shift">Mở ca ngay</Link>
+            </>
+          ) : null}
+          <Link className="btn" to="/pos/tables">Sơ đồ bàn</Link>
         </div>
-
-        <div className="flex gap-2 overflow-x-auto">
-          {[{ id: 0, name: 'Tất cả' }, ...(categoriesQuery.data ?? [])].map((cat) => (
-            <Button
-              key={cat.id}
-              size="sm"
-              variant={categoryId === cat.id ? 'primary' : 'secondary'}
-              onClick={() => setCategoryId(cat.id)}
-            >
-              {cat.name}
-            </Button>
-          ))}
-        </div>
-
-        <Input label="Tìm món nhanh" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nhập tên hoặc mã món" />
-
-        {productsQuery.isPending ? (
-          <Skeleton title="Đang tải thực đơn POS" />
-        ) : productsQuery.isError ? (
-          <ErrorState description={productsQuery.error.message} onRetry={() => void productsQuery.refetch()} />
-        ) : !productsQuery.data.items.length ? (
-          <EmptyState title="Không có món phù hợp" description="Thử tìm với từ khóa khác." />
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-            {productsQuery.data.items.map((p) => {
-              const soldOut = p.status !== 'ACTIVE';
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={soldOut}
-                  onClick={() => handleSelectProduct(p)}
-                  className="grid gap-1 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-3 text-left transition hover:border-[var(--color-accent)] disabled:opacity-50"
-                >
-                  <span className="font-semibold">{p.name}</span>
-                  <span className="text-sm text-[var(--color-muted)]">
-                    {soldOut ? 'Tạm hết' : p.variants[0] ? formatVnd(p.variants[0].price) : '--'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
-
-      <aside className="grid content-start gap-3 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-4">
-        <div className="flex gap-2">
-          <Button size="sm" variant={channel === 'DINE_IN' ? 'primary' : 'secondary'} onClick={() => setChannel('DINE_IN')}>
-            Tại chỗ
-          </Button>
-          <Button size="sm" variant={channel === 'TAKEAWAY' ? 'primary' : 'secondary'} onClick={() => setChannel('TAKEAWAY')}>
-            Mang đi
-          </Button>
-        </div>
-
-        {channel === 'DINE_IN' && (
-          <label className="grid gap-1 text-sm font-medium">
-            Chọn bàn
-            <select
-              aria-label="Chọn bàn"
-              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
-              value={tableId ?? ''}
-              onChange={(e) => setTableId(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">-- Chọn bàn --</option>
-              {(tablesQuery.data ?? []).map((t) => (
-                <option key={t.id} value={t.id}>
-                  Bàn {t.code} ({t.area}) · {t.state}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-
-        {!lines.length ? (
-          <EmptyState title="Đơn nháp trống" description="Chạm vào món để thêm vào đơn." />
-        ) : (
-          <div className="grid gap-2">
-            {lines.map((line, idx) => (
-              <Card key={`${line.variantId}-${line.notes}-${idx}`}>
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <div>
-                    <p className="font-semibold">{line.productName} ({line.variantName})</p>
-                    <p className="text-xs text-[var(--color-muted)]">{formatVnd(line.unitPrice)}</p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button size="sm" onClick={() => setQuantity(idx, line.quantity - 1)}>−</Button>
-                    <span className="px-1">{line.quantity}</span>
-                    <Button size="sm" onClick={() => setQuantity(idx, line.quantity + 1)}>+</Button>
-                  </div>
-                </div>
-              </Card>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, flex: 1 }}>
+        <section className="col" style={{ flex: '999 1 560px', minWidth: 0 }}>
+          <input className="in" aria-label="Tìm món nhanh" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên món hoặc mã món" />
+          <div className="seg" style={{ alignSelf: 'flex-start' }}>
+            {[{ id: 0, name: 'Tất cả' }, ...(categoriesQuery.data ?? [])].map((cat) => (
+              <button key={cat.id} type="button" aria-pressed={categoryId === cat.id} onClick={() => setCategoryId(cat.id)}>
+                {cat.name}
+              </button>
             ))}
           </div>
-        )}
 
-        <Input label="Ghi chú đơn" value={note} onChange={(e) => setNote(e.target.value)} />
+          {productsQuery.isPending ? (
+            <Skeleton title="Đang tải thực đơn POS" />
+          ) : productsQuery.isError ? (
+            <ErrorState description={productsQuery.error.message} onRetry={() => void productsQuery.refetch()} />
+          ) : !productsQuery.data.items.length ? (
+            <EmptyState title="Không có món phù hợp" description="Thử tìm với từ khóa khác." />
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
+              {productsQuery.data.items.map((p) => {
+                const soldOut = p.status !== 'ACTIVE';
+                return (
+                  <button key={p.id} type="button" className="tbl" disabled={soldOut} onClick={() => handleSelectProduct(p)}>
+                    <span className="b7">{p.name}</span>
+                    <span className="sb" style={{ width: '100%' }}>
+                      <span className="num">{p.variants[0] ? formatVnd(p.variants[0].price) : '--'}</span>
+                      {soldOut && <span className="b r">Tạm hết</span>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
-        <div className="flex justify-between border-t border-[var(--color-border)] pt-2 font-bold">
-          <span>Tạm tính</span>
-          <span>{formatVnd(draftTotal)}</span>
-        </div>
-
-        {warnings.length > 0 && (
-          <div role="status" className="rounded-[var(--radius-md)] border border-[var(--color-warning)] p-2 text-xs">
-            Cảnh báo nguyên liệu: {warnings.join('; ')}
+        <aside className="card col" style={{ flex: '1 1 360px', minWidth: 0 }} aria-label="Đơn đang tạo">
+          <div className="sb">
+            <h2>Đơn đang tạo</h2>
+            <div className="seg">
+              <button type="button" aria-pressed={channel === 'DINE_IN'} onClick={() => setChannel('DINE_IN')}>Tại chỗ</button>
+              <button type="button" aria-pressed={channel === 'TAKEAWAY'} onClick={() => setChannel('TAKEAWAY')}>Mang đi</button>
+            </div>
           </div>
-        )}
 
-        {submitError && <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">{submitError}</p>}
+          {channel === 'DINE_IN' && (
+            <label className="f">Chọn bàn
+              <select
+                aria-label="Chọn bàn"
+                className="in"
+                value={tableId ?? ''}
+                onChange={(e) => setTableId(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">-- Chọn bàn --</option>
+                {(tablesQuery.data ?? []).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Bàn {t.code} ({t.area}) · {t.state}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
 
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            variant="secondary"
-            disabled={!lines.length || submitting || channel === 'TAKEAWAY'}
-            onClick={() => void handleSubmitOrder('confirm')}
-          >
-            Gửi bếp
-          </Button>
-          <Button variant="primary" disabled={!lines.length || submitting} onClick={() => void handleSubmitOrder('pay')}>
-            {submitting ? 'Đang tạo...' : 'Thu tiền'}
-          </Button>
-        </div>
-      </aside>
+          <div className="col g6 grow">
+            {!lines.length ? (
+              <p className="note">Chưa có món. Chạm vào món bên trái để thêm.</p>
+            ) : (
+              lines.map((line, idx) => (
+                <div key={`${line.variantId}-${line.notes}-${idx}`} className="sb" style={{ padding: '9px 0', borderBottom: '1px solid var(--color-border)' }}>
+                  <div className="grow">
+                    <div className="b7">{line.productName} ({line.variantName})</div>
+                    <div className="sm mut">{formatVnd(line.unitPrice)}</div>
+                  </div>
+                  <div className="row g4">
+                    <button type="button" className="back" aria-label="Bớt món" onClick={() => setQuantity(idx, line.quantity - 1)}>−</button>
+                    <span className="b7 num" style={{ minWidth: 18, textAlign: 'center' }}>{line.quantity}</span>
+                    <button type="button" className="back" aria-label="Thêm món" onClick={() => setQuantity(idx, line.quantity + 1)}>+</button>
+                  </div>
+                  <span className="b7 num r" style={{ minWidth: 78 }}>{formatVnd(line.unitPrice * line.quantity)}</span>
+                </div>
+              ))
+            )}
+          </div>
+
+          <label className="f">Ghi chú đơn
+            <input className="in" value={note} onChange={(e) => setNote(e.target.value)} />
+          </label>
+
+          <div className="sb">
+            <b>Tạm tính</b>
+            <b className="num" style={{ fontSize: 24 }}>{formatVnd(draftTotal)}</b>
+          </div>
+
+          {warnings.length > 0 && (
+            <div role="status" className="note y">Cảnh báo nguyên liệu: {warnings.join('; ')}</div>
+          )}
+
+          {submitError && <p role="alert" className="bad">{submitError}</p>}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            <button type="button" className="btn" disabled={!lines.length || submitting || channel === 'TAKEAWAY'} onClick={() => void handleSubmitOrder('confirm')}>
+              Gửi bếp
+            </button>
+            <button type="button" className="btn a" disabled={!lines.length || submitting} onClick={() => void handleSubmitOrder('pay')}>
+              {submitting ? 'Đang tạo...' : 'Thu tiền'}
+            </button>
+          </div>
+        </aside>
+      </div>
 
       {pickProduct && (
         <Modal open title={`Chọn cỡ · ${pickProduct.name}`} onClose={() => setPickProduct(null)}>
@@ -267,6 +251,6 @@ export function PosMainPage() {
           </div>
         </Modal>
       )}
-    </main>
+    </>
   );
 }

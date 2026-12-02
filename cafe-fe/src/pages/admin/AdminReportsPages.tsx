@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { BarChart } from '../../components/admin/BarChart';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Skeleton } from '../../components/ui';
+import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { adminService } from '../../services/admin.service';
 import { formatVnd } from '../../utils/money';
 
@@ -31,26 +31,32 @@ export function AdminSalesReportPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="font-serif text-2xl font-bold">Doanh thu</h1>
-        <Button
-          size="sm"
-          variant="secondary"
+    <>
+      <div className="head">
+        <h1>Doanh thu</h1>
+        <button
+          type="button"
+          className="btn"
           onClick={() => void adminService.downloadExcel('/api/admin/reports/sales/excel', { from, to, groupBy }, `doanh-thu-${from}-${to}.xlsx`)}
         >
           Xuất Excel
-        </Button>
+        </button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Input label="Từ ngày" type="date" value={from} onChange={(e) => updateParam('from', e.target.value)} />
-        <Input label="Đến ngày" type="date" value={to} onChange={(e) => updateParam('to', e.target.value)} />
-        <label className="grid gap-1 text-sm font-medium">
+      <div className="fg">
+        <label className="f">
+          Từ ngày
+          <input className="in" type="date" value={from} onChange={(e) => updateParam('from', e.target.value)} />
+        </label>
+        <label className="f">
+          Đến ngày
+          <input className="in" type="date" value={to} onChange={(e) => updateParam('to', e.target.value)} />
+        </label>
+        <label className="f">
           Gộp theo
           <select
             aria-label="Gộp theo"
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
+            className="in"
             value={groupBy}
             onChange={(e) => updateParam('groupBy', e.target.value)}
           >
@@ -68,55 +74,53 @@ export function AdminSalesReportPage() {
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.rows.length ? <EmptyState title="Không có số liệu" description="Không có đơn hàng trong khoảng ngày đã chọn." /> :
        <>
-         <div className="grid gap-3 sm:grid-cols-3">
-           <Card>
-             <p className="text-xs text-[var(--color-muted)]">Số đơn</p>
-             <p className="text-xl font-bold">{query.data.totalOrders}</p>
-           </Card>
-           <Card>
-             <p className="text-xs text-[var(--color-muted)]">Hoàn tiền</p>
-             <p className="text-xl font-bold">{formatVnd(query.data.totalRefundAmount)}</p>
-           </Card>
-           <Card>
-             <p className="text-xs text-[var(--color-muted)]">Doanh thu thuần</p>
-             <p className="text-xl font-bold">{formatVnd(query.data.totalNetRevenue)}</p>
-           </Card>
+         <div className="kpis">
+           <div className="kpi">
+             <span className="mut">Doanh thu thuần</span>
+             <b>{formatVnd(query.data.totalNetRevenue)}</b>
+           </div>
+           <div className="kpi">
+             <span className="mut">Số đơn</span>
+             <b>{query.data.totalOrders}</b>
+           </div>
+           <div className="kpi">
+             <span className="mut">Hoàn tiền</span>
+             <b>{formatVnd(query.data.totalRefundAmount)}</b>
+           </div>
          </div>
 
-         <Card>
+         <section className="card col">
            <BarChart
              title="Biểu đồ doanh thu thuần"
              isMoney
              data={query.data.rows.map((r) => ({ key: r.key, label: r.label, value: r.netRevenue }))}
            />
-         </Card>
+         </section>
 
-         <Card>
-           <div className="overflow-x-auto">
-             <table className="w-full border-collapse text-left text-sm">
-               <thead>
-                 <tr className="border-b border-[var(--color-border)]">
-                   <th className="py-2 pr-3">Nhóm</th>
-                   <th className="py-2 pr-3 text-right">Số đơn</th>
-                   <th className="py-2 pr-3 text-right">Hoàn</th>
-                   <th className="py-2 text-right">Doanh thu thuần</th>
+         <section className="card tw">
+           <table className="grid-t">
+             <thead>
+               <tr>
+                 <th>Nhóm</th>
+                 <th className="r">Số đơn</th>
+                 <th className="r">Hoàn</th>
+                 <th className="r">Doanh thu thuần</th>
+               </tr>
+             </thead>
+             <tbody>
+               {query.data.rows.map((r) => (
+                 <tr key={r.key}>
+                   <td>{r.label}</td>
+                   <td className="r">{r.orderCount}</td>
+                   <td className="r">{formatVnd(r.refundAmount)}</td>
+                   <td className="r b7">{formatVnd(r.netRevenue)}</td>
                  </tr>
-               </thead>
-               <tbody>
-                 {query.data.rows.map((r) => (
-                   <tr key={r.key} className="border-b border-[var(--color-border)]">
-                     <td className="py-2 pr-3">{r.label}</td>
-                     <td className="py-2 pr-3 text-right">{r.orderCount}</td>
-                     <td className="py-2 pr-3 text-right">{formatVnd(r.refundAmount)}</td>
-                     <td className="py-2 text-right font-semibold">{formatVnd(r.netRevenue)}</td>
-                   </tr>
-                 ))}
-               </tbody>
-             </table>
-           </div>
-         </Card>
+               ))}
+             </tbody>
+           </table>
+         </section>
        </>}
-    </main>
+    </>
   );
 }
 
@@ -127,40 +131,52 @@ export function AdminProfitReportPage() {
     queryFn: ({ signal }) => adminService.profitReport(month, signal),
   });
 
+  const lines = query.data
+    ? [
+        { label: 'Doanh thu thuần', text: formatVnd(query.data.revenue), bold: true },
+        { label: 'Giá vốn (COGS)', text: `-${formatVnd(query.data.cogs)}` },
+        { label: 'Chi phí lương', text: `-${formatVnd(query.data.payroll)}` },
+        { label: 'Chi phí vận hành', text: `-${formatVnd(query.data.operating)}` },
+        { label: 'Hao hụt kho', text: `-${formatVnd(query.data.shrinkage)}` },
+        { label: 'Thu nhập khác', text: `+${formatVnd(query.data.otherIncome)}` },
+      ]
+    : [];
+
   return (
-    <main className="mx-auto grid max-w-4xl gap-4 p-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="font-serif text-2xl font-bold">Lãi lỗ</h1>
-        <div className="flex items-end gap-2">
-          <Input label="Tháng" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
-          <Button size="sm" variant="secondary" onClick={() => void adminService.downloadExcel('/api/admin/reports/profit/excel', { month }, `lai-lo-${month}.xlsx`)}>
+    <>
+      <div className="head">
+        <h1>Lãi lỗ</h1>
+        <div className="row">
+          <label className="f">
+            Tháng
+            <input className="in" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+          </label>
+          <button type="button" className="btn" onClick={() => void adminService.downloadExcel('/api/admin/reports/profit/excel', { month }, `lai-lo-${month}.xlsx`)}>
             Xuất Excel
-          </Button>
+          </button>
         </div>
       </div>
 
       {query.isPending ? <Skeleton title="Đang tải báo cáo lãi lỗ" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
-       <Card>
-         <div className="grid gap-2 text-sm">
-           {!query.data.payrollFinalized && query.data.note && (
-             <p role="status" className="rounded bg-[var(--color-warning-bg)] p-2 font-medium text-[var(--color-warning-text)]">
-               {query.data.note}
-             </p>
-           )}
-           <div className="flex justify-between"><span>Doanh thu thuần</span><span className="font-semibold">{formatVnd(query.data.revenue)}</span></div>
-           <div className="flex justify-between"><span>Giá vốn (COGS)</span><span>-{formatVnd(query.data.cogs)}</span></div>
-           <div className="flex justify-between"><span>Chi phí lương</span><span>-{formatVnd(query.data.payroll)}</span></div>
-           <div className="flex justify-between"><span>Chi phí vận hành</span><span>-{formatVnd(query.data.operating)}</span></div>
-           <div className="flex justify-between"><span>Hao hụt kho</span><span>-{formatVnd(query.data.shrinkage)}</span></div>
-           <div className="flex justify-between"><span>Thu nhập khác</span><span>+{formatVnd(query.data.otherIncome)}</span></div>
-           <div className="flex justify-between border-t border-[var(--color-border)] pt-2 text-lg font-bold">
+       <>
+         {!query.data.payrollFinalized && query.data.note && (
+           <p role="status" className="note y">{query.data.note}</p>
+         )}
+         <section className="card col">
+           {lines.map((l) => (
+             <div key={l.label} className="tr" style={{ gridTemplateColumns: '2fr 1fr', fontWeight: l.bold ? 700 : 400 }}>
+               <span>{l.label}</span>
+               <span className="r">{l.text}</span>
+             </div>
+           ))}
+           <div className="tr tf" style={{ gridTemplateColumns: '2fr 1fr' }}>
              <span>Lợi nhuận trước thuế</span>
-             <span>{formatVnd(query.data.profitBeforeTax)}</span>
+             <span className={`r ${query.data.profitBeforeTax < 0 ? 'bad' : 'ok'}`}>{formatVnd(query.data.profitBeforeTax)}</span>
            </div>
-         </div>
-       </Card>}
-    </main>
+         </section>
+       </>}
+    </>
   );
 }
 
@@ -174,36 +190,54 @@ export function AdminProductsReportPage() {
   });
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="font-serif text-2xl font-bold">Hiệu quả món</h1>
-        <Button size="sm" variant="secondary" onClick={() => void adminService.downloadExcel('/api/admin/reports/products/excel', { from, to }, `hieu-qua-mon-${from}-${to}.xlsx`)}>
+    <>
+      <div className="head">
+        <h1>Hiệu quả món</h1>
+        <button type="button" className="btn" onClick={() => void adminService.downloadExcel('/api/admin/reports/products/excel', { from, to }, `hieu-qua-mon-${from}-${to}.xlsx`)}>
           Xuất Excel
-        </Button>
+        </button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Input label="Từ ngày" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Input label="Đến ngày" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+      <div className="fg">
+        <label className="f">
+          Từ ngày
+          <input className="in" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label className="f">
+          Đến ngày
+          <input className="in" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </label>
       </div>
       {query.isPending ? <Skeleton title="Đang tải hiệu quả món" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.rows.length ? <EmptyState title="Chưa có số liệu bán món" description="Không có món bán ra trong kỳ này." /> :
-       <div className="grid gap-2">
-         {query.data.rows.map((r) => (
-           <Card key={r.productId}>
-             <div className="flex items-center justify-between text-sm">
-               <div>
-                 <p className="font-bold">{r.productName} ({r.categoryName})</p>
-                 <p className="text-xs text-[var(--color-muted)]">SL: {r.qtySold} · Tỷ lệ lãi: {r.marginPercent}%</p>
-               </div>
-               <div className="flex items-center gap-2">
-                 <span className="font-semibold">{formatVnd(r.profit)}</span>
-                 {r.quadrant && <Badge variant="info">{r.quadrant}</Badge>}
-               </div>
-             </div>
-           </Card>
-         ))}
-       </div>}
-    </main>
+       <section className="card tw">
+         <table className="grid-t" style={{ minWidth: 800 }}>
+           <thead>
+             <tr>
+               <th>Món</th>
+               <th className="r">Đã bán</th>
+               <th className="r">Doanh thu</th>
+               <th className="r">Giá vốn</th>
+               <th className="r">Lãi gộp</th>
+               <th className="r">Tỷ lệ</th>
+               <th>Nhóm</th>
+             </tr>
+           </thead>
+           <tbody>
+             {query.data.rows.map((r) => (
+               <tr key={r.productId}>
+                 <td><b>{r.productName}</b> <span className="mut sm">({r.categoryName})</span></td>
+                 <td className="r">{r.qtySold}</td>
+                 <td className="r">{formatVnd(r.grossRevenue)}</td>
+                 <td className="r">{formatVnd(r.cost)}</td>
+                 <td className="r b7">{formatVnd(r.profit)}</td>
+                 <td className="r">{r.marginPercent}%</td>
+                 <td>{r.quadrant && <span className="b u">{r.quadrant}</span>}</td>
+               </tr>
+             ))}
+           </tbody>
+         </table>
+       </section>}
+    </>
   );
 }

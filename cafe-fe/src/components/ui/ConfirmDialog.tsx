@@ -36,11 +36,12 @@ export function ConfirmDialog({
       onClose={onCancel}
       loading={loading}
     >
-      <div className="flex flex-wrap justify-end gap-2.5">
-        <Button variant="secondary" onClick={onCancel} disabled={loading}>
+      <div className="row">
+        <Button className="btn" variant="secondary" onClick={onCancel} disabled={loading}>
           {cancelLabel}
         </Button>
         <Button
+          className={variant === 'danger' ? 'btn d' : 'btn p'}
           variant={variant === 'danger' ? 'danger' : 'primary'}
           loading={loading}
           onClick={onConfirm}

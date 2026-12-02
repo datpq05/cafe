@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton } from '../../components/ui';
+import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { customerService } from '../../services/customer.service';
 import { useCustomerSession } from '../../stores/customerSession';
 
@@ -17,34 +17,34 @@ export function FavoritesPage() {
 
   if (!session) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <main className="ph"><div className="scr">
         <EmptyState
           title="Đăng nhập để xem món yêu thích"
           description="Lưu lại những món bạn thích để đặt nhanh hơn."
           actionLabel="Đăng nhập"
           onAction={() => void navigate('/login?redirect=/favorites')}
         />
-      </main>
+      </div></main>
     );
   }
 
   if (favQuery.isPending) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <main className="ph"><div className="scr">
         <Skeleton title="Đang tải danh sách yêu thích" />
-      </main>
+      </div></main>
     );
   }
 
   if (favQuery.isError) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <main className="ph"><div className="scr">
         <ErrorState
           title="Không tải được món yêu thích"
           description={favQuery.error instanceof Error ? favQuery.error.message : 'Vui lòng thử lại.'}
           onRetry={() => void favQuery.refetch()}
         />
-      </main>
+      </div></main>
     );
   }
 
@@ -54,36 +54,42 @@ export function FavoritesPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-lg gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Món yêu thích</h1>
-      {!favQuery.data.length ? (
-        <EmptyState
-          title="Chưa có món yêu thích"
-          description="Hãy đánh dấu trái tim ở món bạn thích trong thực đơn."
-          actionLabel="Khám phá thực đơn"
-          onAction={() => void navigate('/menu')}
-        />
-      ) : (
-        <div className="grid gap-3">
-          {favQuery.data.map((item) => (
-            <Card key={item.productId}>
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <Link className="font-semibold underline" to={`/menu/${item.productId}`}>
-                    {item.name}
-                  </Link>
-                  <div className="mt-1">
-                    <Badge variant={item.status === 'ACTIVE' ? 'success' : 'warning'}>{item.status}</Badge>
-                  </div>
-                </div>
-                <Button size="sm" variant="ghost" onClick={() => void handleRemove(item.productId)}>
-                  Bỏ thích
-                </Button>
-              </div>
-            </Card>
-          ))}
+    <main className="ph">
+      <div className="scr">
+        <div className="row">
+          <Link className="back" to="/profile" aria-label="Quay lại">←</Link>
+          <h1>Món yêu thích</h1>
         </div>
-      )}
+        {!favQuery.data.length ? (
+          <EmptyState
+            title="Chưa có món yêu thích"
+            description="Hãy đánh dấu trái tim ở món bạn thích trong thực đơn."
+            actionLabel="Khám phá thực đơn"
+            onAction={() => void navigate('/menu')}
+          />
+        ) : (
+          favQuery.data.map((item) => (
+            <article key={item.productId} className="card row" style={{ padding: 12 }}>
+              {item.imageUrl && (
+                <img
+                  src={item.imageUrl}
+                  alt=""
+                  style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 14 }}
+                />
+              )}
+              <div className="grow col g6">
+                <Link className="b7" to={`/menu/${item.productId}`}>{item.name}</Link>
+                <div className="sb">
+                  <span className={`b ${item.status === 'ACTIVE' ? 'g' : 'y'}`}>{item.status}</span>
+                  <button type="button" className="btn s" onClick={() => void handleRemove(item.productId)}>
+                    Bỏ thích
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))
+        )}
+      </div>
     </main>
   );
 }

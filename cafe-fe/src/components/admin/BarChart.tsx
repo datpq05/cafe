@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Button } from '../ui';
 import { formatVnd } from '../../utils/money';
 
 export interface BarDatum {
@@ -23,46 +22,58 @@ export function BarChart({ title, data, isMoney = false }: BarChartProps) {
   const formatVal = (v: number) => (isMoney ? formatVnd(v) : String(v));
 
   return (
-    <section aria-label={title} className="grid gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{title}</h3>
-        <Button size="sm" variant="ghost" onClick={() => setTableView((v) => !v)}>
+    <section aria-label={title} className="col">
+      <div className="sb">
+        <h2>{title}</h2>
+        <button type="button" className="btn s" onClick={() => setTableView((v) => !v)}>
           {tableView ? 'Xem biểu đồ' : 'Xem dạng bảng'}
-        </Button>
+        </button>
       </div>
 
-      {!tableView ? (
-        <div className="grid gap-2" role="img" aria-label={title}>
+      {!tableView && !isMoney ? (
+        <div className="chart" style={{ height: 210 }} role="img" aria-label={title}>
           {data.map((d) => {
             const pct = Math.max(0, Math.round((Math.max(0, d.value) / max) * 100));
             return (
-              <div key={d.key} className="grid grid-cols-[120px_1fr_auto] items-center gap-2 text-xs">
-                <span className="truncate font-medium">{d.label}</span>
-                <div className="h-5 w-full rounded bg-[var(--color-pill)]">
-                  <div
-                    className="h-5 rounded bg-[var(--color-accent)] transition-all"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <span className="font-semibold">{formatVal(d.value)}</span>
+              <div key={d.key}>
+                <span>{formatVal(d.value)}</span>
+                <i style={{ height: `${Math.max(pct, d.value > 0 ? 2 : 0) * 1.4}px` }} />
+                <span className="mut">{d.label}</span>
               </div>
             );
           })}
         </div>
       ) : null}
 
-      <table className={tableView ? 'w-full border-collapse text-left text-sm' : 'sr-only'}>
+      {!tableView && isMoney ? (
+        <div className="col" role="img" aria-label={title}>
+          {data.map((d) => {
+            const pct = Math.max(0, Math.round((Math.max(0, d.value) / max) * 100));
+            return (
+              <div key={d.key} className="col g4">
+                <div className="sb">
+                  <span>{d.label}</span>
+                  <b className="num">{formatVal(d.value)}</b>
+                </div>
+                <div className="bar"><i style={{ width: `${pct}%` }} /></div>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <table className={tableView ? 'grid-t' : 'sr-only'}>
         <thead>
-          <tr className="border-b border-[var(--color-border)]">
-            <th className="py-1 pr-3">Mục</th>
-            <th className="py-1 text-right">Giá trị</th>
+          <tr>
+            <th>Mục</th>
+            <th className="r">Giá trị</th>
           </tr>
         </thead>
         <tbody>
           {data.map((d) => (
-            <tr key={d.key} className="border-b border-[var(--color-border)]">
-              <td className="py-1 pr-3">{d.label}</td>
-              <td className="py-1 text-right">{formatVal(d.value)}</td>
+            <tr key={d.key}>
+              <td>{d.label}</td>
+              <td className="r">{formatVal(d.value)}</td>
             </tr>
           ))}
         </tbody>

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import { Button } from './Button';
 
 export interface ErrorStateProps {
@@ -26,19 +25,19 @@ export function ErrorState({
     <section
       role="alert"
       className={[
-        'flex flex-col items-start gap-3 rounded-[var(--radius-card)] border border-[var(--color-danger-border)] bg-[var(--color-card)] p-[18px]',
+        'card col',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
     >
-      <div className="flex items-center gap-2.5 text-[var(--color-danger)]">
-        <span aria-hidden="true">{icon ?? <AlertTriangle className="h-5 w-5" />}</span>
-        <h2 className="text-[16px] font-bold text-[var(--color-text)]">{title}</h2>
+      <div className="flex items-center gap-2.5 text-[var(--color-text)]">
+        {icon && <span aria-hidden="true">{icon}</span>}
+        <h2 className="text-[var(--text-md)] font-bold">{title}</h2>
       </div>
-      <p className="text-[14px] text-[var(--color-text-muted)]">{description}</p>
+      <p className="mut">{description}</p>
       {onRetry && (
-        <Button variant="secondary" onClick={onRetry}>
+        <Button className="btn self-start" variant="secondary" onClick={onRetry}>
           {retryLabel}
         </Button>
       )}

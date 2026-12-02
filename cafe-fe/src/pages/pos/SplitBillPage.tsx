@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
-import { Button, Card, Checkbox, ErrorState, Input, Skeleton } from '../../components/ui';
+import { Checkbox, ErrorState, Input, Skeleton } from '../../components/ui';
 import { posService } from '../../services/pos.service';
 import { formatVnd } from '../../utils/money';
 
@@ -29,17 +29,17 @@ export function SplitBillPage() {
 
   if (orderQuery.isPending) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <div className="mx-auto w-full max-w-lg">
         <Skeleton title="Đang tải đơn để tách/gộp" />
-      </main>
+      </div>
     );
   }
 
   if (orderQuery.isError) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <div className="mx-auto w-full max-w-lg">
         <ErrorState description={orderQuery.error.message} onRetry={() => void orderQuery.refetch()} />
-      </main>
+      </div>
     );
   }
 
@@ -70,13 +70,17 @@ export function SplitBillPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-lg gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Tách / Gộp đơn {order.code}</h1>
-      <p className="text-sm font-semibold">Tổng đơn gốc: {formatVnd(order.total)}</p>
+    <>
+      <div className="head">
+        <div>
+          <h1>Tách / Gộp đơn {order.code}</h1>
+          <p className="mut">Tổng đơn gốc: <b className="num">{formatVnd(order.total)}</b></p>
+        </div>
+      </div>
 
-      <Card>
-        <div className="grid gap-3">
-          <h2 className="font-semibold">Tách theo món</h2>
+      <div className="two">
+        <section className="card col">
+          <h2>Tách theo món</h2>
           {order.items.map((item) => (
             <Checkbox
               key={item.id}
@@ -90,49 +94,47 @@ export function SplitBillPage() {
               }}
             />
           ))}
-          <Button variant="primary" disabled={!selectedItemIds.length} onClick={() => void handleSplit()}>
+          <button type="button" className="btn a" disabled={!selectedItemIds.length} onClick={() => void handleSplit()}>
             Tách các món đã chọn sang đơn mới
-          </Button>
-        </div>
-      </Card>
+          </button>
+        </section>
 
-      <Card>
-        <div className="grid gap-2">
-          <h2 className="font-semibold">Chia đều hóa đơn (nhiều lần thanh toán trên cùng đơn)</h2>
-          <Input
-            label="Số người chia"
-            type="number"
-            value={String(splitPeople)}
-            onChange={(e) => setSplitPeople(Math.max(2, Number(e.target.value) || 2))}
-          />
-          <p className="text-sm">Mỗi phần ước tính: <strong>{formatVnd(equalPart)}</strong></p>
-          <Button variant="secondary" onClick={() => void navigate(`/pos/pay/${order.id}`)}>
-            Về màn thu tiền nhiều lần
-          </Button>
-        </div>
-      </Card>
+        <div className="col">
+          <section className="card col">
+            <h2>Chia đều hóa đơn (nhiều lần thanh toán trên cùng đơn)</h2>
+            <Input
+              label="Số người chia"
+              type="number"
+              value={String(splitPeople)}
+              onChange={(e) => setSplitPeople(Math.max(2, Number(e.target.value) || 2))}
+            />
+            <p>Mỗi phần ước tính: <b className="num">{formatVnd(equalPart)}</b></p>
+            <button type="button" className="btn" onClick={() => void navigate(`/pos/pay/${order.id}`)}>
+              Về màn thu tiền nhiều lần
+            </button>
+          </section>
 
-      <Card>
-        <div className="grid gap-3">
-          <h2 className="font-semibold">Gộp đơn này vào đơn khác</h2>
-          <select
-            aria-label="Chọn đơn đích để gộp"
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2 text-sm"
-            value={mergeTargetId}
-            onChange={(e) => setMergeTargetId(Number(e.target.value))}
-          >
-            <option value={0}>-- Chọn đơn đích --</option>
-            {(ordersQuery.data?.items ?? [])
-              .filter((o) => o.id !== order.id && o.paymentStatus === 'UNPAID' && o.status !== 'CANCELLED')
-              .map((o) => <option key={o.id} value={o.id}>{o.code} · {formatVnd(o.total)}</option>)}
-          </select>
-          <Button variant="secondary" disabled={!mergeTargetId} onClick={() => void handleMerge()}>
-            Gộp vào đơn đã chọn
-          </Button>
+          <section className="card col">
+            <h2>Gộp đơn này vào đơn khác</h2>
+            <select
+              aria-label="Chọn đơn đích để gộp"
+              className="in"
+              value={mergeTargetId}
+              onChange={(e) => setMergeTargetId(Number(e.target.value))}
+            >
+              <option value={0}>-- Chọn đơn đích --</option>
+              {(ordersQuery.data?.items ?? [])
+                .filter((o) => o.id !== order.id && o.paymentStatus === 'UNPAID' && o.status !== 'CANCELLED')
+                .map((o) => <option key={o.id} value={o.id}>{o.code} · {formatVnd(o.total)}</option>)}
+            </select>
+            <button type="button" className="btn" disabled={!mergeTargetId} onClick={() => void handleMerge()}>
+              Gộp vào đơn đã chọn
+            </button>
+          </section>
         </div>
-      </Card>
+      </div>
 
-      {errorMsg && <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">{errorMsg}</p>}
-    </main>
+      {errorMsg && <p role="alert" className="bad b7">{errorMsg}</p>}
+    </>
   );
 }

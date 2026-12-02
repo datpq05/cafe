@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Badge, Button, Card, EmptyState, Input, Skeleton, Toast } from '../../components/ui';
+import { EmptyState, Skeleton, Toast } from '../../components/ui';
 import { useCartPreview } from '../../features/menu/queries';
 import { ApiRequestError } from '../../services/http';
 import { publicOrderService } from '../../services/publicOrder.service';
@@ -147,177 +147,169 @@ export function CheckoutPage() {
 
   if (createdOrder) {
     return (
-      <main className="mx-auto grid max-w-lg gap-4 p-4">
-        <h1 className="font-serif text-2xl font-bold">Xác nhận & Thanh toán đơn {createdOrder.code}</h1>
-        <Card>
-          <div className="grid gap-2">
-            <div className="flex items-center justify-between">
+      <main className="ph">
+        <div className="scr">
+          <h1>Xác nhận & Thanh toán đơn {createdOrder.code}</h1>
+          <section className="card col g6">
+            <div className="sb">
               <span>Hình thức</span>
-              <Badge>{createdOrder.channel === 'DINE_IN' ? `Tại bàn ${createdOrder.tableCode ?? ''}` : 'Mang đi'}</Badge>
+              <span className="b g">{createdOrder.channel === 'DINE_IN' ? `Tại bàn ${createdOrder.tableCode ?? ''}` : 'Mang đi'}</span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span>Tạm tính</span>
-              <span>{formatVnd(createdOrder.subtotal)}</span>
+            <div className="sb sm">
+              <span className="mut">Tạm tính</span>
+              <span className="num">{formatVnd(createdOrder.subtotal)}</span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span>Giảm giá</span>
-              <span>-{formatVnd(createdOrder.discountAmount)}</span>
+            <div className="sb sm">
+              <span className="mut">Giảm giá</span>
+              <span className="num">-{formatVnd(createdOrder.discountAmount)}</span>
             </div>
-            <div className="flex justify-between border-t border-[var(--color-border)] pt-2 text-lg font-bold">
+            <hr className="hr" />
+            <div className="sb b7">
               <span>Tổng cần trả</span>
-              <span>{formatVnd(createdOrder.total)}</span>
+              <span className="num" style={{ fontSize: 20 }}>{formatVnd(createdOrder.total)}</span>
             </div>
-          </div>
-        </Card>
+          </section>
 
-        <Card>
-          <div className="grid gap-3">
-            <h2 className="font-semibold">Ưu đãi & điểm thưởng</h2>
-            <div className="flex gap-2 items-end">
-              <div className="flex-1">
-                <Input label="Mã khuyến mãi" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="VD: GIAM10" />
-              </div>
-              <Button disabled={applyingDiscount || !promoCode.trim()} onClick={() => void handleApplyPromo()}>
+          <section className="card col">
+            <h2>Ưu đãi & điểm thưởng</h2>
+            <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap' }}>
+              <label className="f grow">Mã khuyến mãi
+                <input className="in" value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="VD: GIAM10" />
+              </label>
+              <button type="button" className="btn" disabled={applyingDiscount || !promoCode.trim()} onClick={() => void handleApplyPromo()}>
                 Áp mã
-              </Button>
+              </button>
               {createdOrder.discountAmount > 0 && (
-                <Button variant="ghost" disabled={applyingDiscount} onClick={() => void handleRemovePromo()}>
+                <button type="button" className="btn" disabled={applyingDiscount} onClick={() => void handleRemovePromo()}>
                   Gỡ mã
-                </Button>
+                </button>
               )}
             </div>
             {session && (
               <>
-                <div className="flex gap-2 items-end">
-                  <div className="flex-1">
-                    <Input label="Đổi điểm" type="number" value={pointsInput} onChange={(e) => setPointsInput(e.target.value)} placeholder="Số điểm" />
-                  </div>
-                  <Button disabled={applyingDiscount} onClick={() => void handleRedeemPoints()}>
+                <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap' }}>
+                  <label className="f grow">Đổi điểm
+                    <input className="in" type="number" value={pointsInput} onChange={(e) => setPointsInput(e.target.value)} placeholder="Số điểm" />
+                  </label>
+                  <button type="button" className="btn" disabled={applyingDiscount} onClick={() => void handleRedeemPoints()}>
                     Đổi điểm
-                  </Button>
+                  </button>
                 </div>
-                <div className="flex gap-2 items-end">
-                  <div className="flex-1">
-                    <Input label="Mã phiếu quà (UUID)" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} />
-                  </div>
-                  <Button disabled={applyingDiscount || !voucherCode.trim()} onClick={() => void handleApplyVoucher()}>
+                <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap' }}>
+                  <label className="f grow">Mã phiếu quà (UUID)
+                    <input className="in" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} />
+                  </label>
+                  <button type="button" className="btn" disabled={applyingDiscount || !voucherCode.trim()} onClick={() => void handleApplyVoucher()}>
                     Dùng phiếu
-                  </Button>
+                  </button>
                 </div>
               </>
             )}
-            {discountError && <p role="alert" className="text-sm text-[var(--color-danger)]">{discountError}</p>}
+            {discountError && <p role="alert" className="bad sm">{discountError}</p>}
             {discountNotice && <Toast variant="success" message={discountNotice} onClose={() => setDiscountNotice('')} />}
+          </section>
+        </div>
+        <div className="ft">
+          <div className="sb">
+            <span className="mut">Chọn phương thức thanh toán</span>
+            <b className="num" style={{ fontSize: 20 }}>{formatVnd(createdOrder.total)}</b>
           </div>
-        </Card>
-
-        <Card>
-          <div className="grid gap-3">
-            <h2 className="font-semibold">Chọn phương thức thanh toán</h2>
-            <Button variant="primary" onClick={() => void navigate(`/pay/${createdOrder.guestToken}`)}>
-              Thanh toán VNPAY · {formatVnd(createdOrder.total)}
-            </Button>
-            {createdOrder.channel === 'DINE_IN' && (
-              <Button variant="secondary" onClick={() => void navigate(`/orders/${createdOrder.guestToken}`)}>
-                Trả tại quầy sau (theo dõi đơn ngay)
-              </Button>
-            )}
-          </div>
-        </Card>
+          <button type="button" className="btn a" onClick={() => void navigate(`/pay/${createdOrder.guestToken}`)}>
+            Thanh toán VNPAY · {formatVnd(createdOrder.total)}
+          </button>
+          {createdOrder.channel === 'DINE_IN' && (
+            <button type="button" className="btn" onClick={() => void navigate(`/orders/${createdOrder.guestToken}`)}>
+              Trả tại quầy sau (theo dõi đơn ngay)
+            </button>
+          )}
+        </div>
       </main>
     );
   }
 
+  const hasCart = cartItems.length > 0;
   return (
-    <main className="mx-auto grid max-w-lg gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Đặt món</h1>
-      {qrTable && (
-        <Card>
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-xs text-[var(--color-muted)]">Đang gắn bàn QR</p>
-              <p className="font-semibold">Bàn {qrTable.code} · {qrTable.area}</p>
+    <main className="ph">
+      <div className="scr">
+        <div className="row">
+          <Link className="back" to="/cart" aria-label="Quay lại">←</Link>
+          <h1>Đặt món</h1>
+        </div>
+        {qrTable && (
+          <>
+            <div className="seg" style={{ alignSelf: 'flex-start' }}>
+              <button type="button" aria-pressed={channel === 'DINE_IN'} onClick={() => setChannel('DINE_IN')}>Tại chỗ</button>
+              <button type="button" aria-pressed={channel === 'TAKEAWAY'} onClick={() => setChannel('TAKEAWAY')}>Mang đi</button>
+              <button type="button" onClick={() => { setQrTable(null); setChannel('TAKEAWAY'); }}>Bỏ bàn</button>
             </div>
-            <div className="flex gap-2">
-              <Button size="sm" variant={channel === 'DINE_IN' ? 'primary' : 'secondary'} onClick={() => setChannel('DINE_IN')}>
-                Tại bàn
-              </Button>
-              <Button size="sm" variant={channel === 'TAKEAWAY' ? 'primary' : 'secondary'} onClick={() => setChannel('TAKEAWAY')}>
-                Mang đi
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => { setQrTable(null); setChannel('TAKEAWAY'); }}>
-                Bỏ bàn
-              </Button>
+            <div className="note">
+              <b>Đang gắn bàn QR.</b> Bàn {qrTable.code} · {qrTable.area}
             </div>
-          </div>
-        </Card>
-      )}
+          </>
+        )}
 
-      {!cartItems.length ? (
-        <>
+        {!hasCart ? (
           <EmptyState
             title="Giỏ hàng đang trống"
             description="Hãy chọn món trong thực đơn trước khi đặt đơn."
             actionLabel="Xem thực đơn"
             onAction={() => void navigate('/menu')}
           />
-          <Button variant="primary" disabled>
-            Xác nhận đặt món
-          </Button>
-        </>
-      ) : (
-        <>
-          <Card>
-            <div className="grid gap-2">
-              <h2 className="font-semibold">Món đã chọn</h2>
+        ) : (
+          <>
+            <label className="f">Tên khách hàng
+              <input className="in" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
+            </label>
+            <label className="f">Số điện thoại
+              <input className="in" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
+            </label>
+            <label className="f">Ghi chú đơn hàng
+              <input className="in" value={note} onChange={(e) => setNote(e.target.value)} />
+            </label>
+
+            <section className="card col">
+              <h2>Món đã chọn</h2>
               {pendingQueries && <Skeleton title="Đang kiểm tra giá món mới nhất" />}
               {lines.map(({ line, product, amount }) => {
                 const variant = product?.variants.find((v) => v.id === line.variantId);
                 return (
-                  <div key={`${line.productId}-${line.variantId}-${line.notes}`} className="flex justify-between text-sm">
+                  <div key={`${line.productId}-${line.variantId}-${line.notes}`} className="sb">
                     <span>
                       {line.quantity} × {product?.name ?? `Món #${line.productId}`} {variant ? `(${variant.name})` : ''}
                     </span>
-                    <span>{amount !== null ? formatVnd(amount) : 'Chờ xác nhận'}</span>
+                    <span className="num">{amount !== null ? formatVnd(amount) : 'Chờ xác nhận'}</span>
                   </div>
                 );
               })}
-              <div className="flex justify-between border-t border-[var(--color-border)] pt-2 font-semibold">
-                <span>Tạm tính</span>
-                <span>{subtotal !== null ? formatVnd(subtotal) : 'Chưa xác định'}</span>
+            </section>
+
+            {priceChangedMsg && (
+              <div role="alert" className="note y">
+                <b>{priceChangedMsg}</b>
               </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="grid gap-3">
-              <Input label="Tên khách hàng" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
-              <Input label="Số điện thoại" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
-              <Input label="Ghi chú đơn hàng" value={note} onChange={(e) => setNote(e.target.value)} />
-            </div>
-          </Card>
-
-          {priceChangedMsg && (
-            <div role="alert" className="rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-card)] p-3 text-sm">
-              <p className="font-semibold">{priceChangedMsg}</p>
-            </div>
-          )}
-          {errorMsg && (
-            <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">
-              {errorMsg}
-            </p>
-          )}
-
-          <div className="flex gap-2">
-            <Button variant="primary" fullWidth disabled={!cartItems.length || unavailable || submitting} onClick={() => void handleCreateOrder()}>
-              {submitting ? 'Đang tạo đơn...' : priceChangedMsg ? 'Xác nhận đặt theo giá mới' : 'Xác nhận đặt món'}
-            </Button>
+            )}
+            {errorMsg && (
+              <p role="alert" className="bad b7">
+                {errorMsg}
+              </p>
+            )}
+            <Link className="acc b7" style={{ textAlign: 'center' }} to="/cart">
+              Quay lại sửa giỏ hàng
+            </Link>
+          </>
+        )}
+      </div>
+      <div className="ft">
+        {hasCart && (
+          <div className="sb">
+            <span className="mut">Tạm tính</span>
+            <b className="num" style={{ fontSize: 20 }}>{subtotal !== null ? formatVnd(subtotal) : 'Chưa xác định'}</b>
           </div>
-          <Link className="text-center text-sm underline" to="/cart">
-            Quay lại sửa giỏ hàng
-          </Link>
-        </>
-      )}
+        )}
+        <button type="button" className="btn a" disabled={!hasCart || unavailable || submitting} onClick={() => void handleCreateOrder()}>
+          {submitting ? 'Đang tạo đơn...' : priceChangedMsg ? 'Xác nhận đặt theo giá mới' : 'Xác nhận đặt món'}
+        </button>
+      </div>
     </main>
   );
 }

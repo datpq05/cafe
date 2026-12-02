@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, Skeleton } from '../../components/ui';
+import { Button, EmptyState, ErrorState, Input, Modal, Skeleton } from '../../components/ui';
 import { adminService } from '../../services/admin.service';
 import { formatVnd } from '../../utils/money';
 
@@ -17,30 +17,44 @@ export function AdminPromotionsPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Khuyến mãi</h1>
+    <>
+      <div className="head"><h1>Khuyến mãi</h1></div>
       {query.isPending ? <Skeleton title="Đang tải khuyến mãi" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.length ? <EmptyState title="Chưa có chương trình khuyến mãi" description="Tạo mới chương trình giảm giá tại đây." /> :
-       <div className="grid gap-3 md:grid-cols-2">
-         {query.data.map((p) => (
-           <Card key={p.id}>
-             <div className="flex items-center justify-between gap-2 text-sm">
-               <div>
-                 <p className="font-bold">{p.name} {p.code ? `(${p.code})` : ''}</p>
-                 <p className="text-xs text-[var(--color-muted)]">{p.kind} · Đã dùng {p.usedCount} lượt</p>
-               </div>
-               <div className="flex items-center gap-2">
-                 <Badge variant={p.active ? 'success' : 'neutral'}>{p.active ? 'Đang chạy' : 'Tắt'}</Badge>
-                 <Button size="sm" variant="secondary" onClick={() => void toggle(p.id, !p.active)}>
-                   {p.active ? 'Tạm dừng' : 'Bật'}
-                 </Button>
-               </div>
-             </div>
-           </Card>
-         ))}
-       </div>}
-    </main>
+       <section className="card tw">
+         <table className="grid-t">
+           <thead>
+             <tr>
+               <th>Chương trình</th>
+               <th>Điều kiện</th>
+               <th className="r">Đã dùng</th>
+               <th>Trạng thái</th>
+               <th><span className="sr-only">Thao tác</span></th>
+             </tr>
+           </thead>
+           <tbody>
+             {query.data.map((p) => (
+               <tr key={p.id}>
+                 <td>
+                   <b>{p.name} {p.code ? `(${p.code})` : ''}</b>
+                   <br />
+                   <span className="sm mut">{p.kind}</span>
+                 </td>
+                 <td>{p.minOrder > 0 ? `Đơn từ ${formatVnd(p.minOrder)}` : '--'}</td>
+                 <td className="r">Đã dùng {p.usedCount} lượt</td>
+                 <td><span className={`b ${p.active ? 'g' : ''}`}>{p.active ? 'Đang chạy' : 'Tắt'}</span></td>
+                 <td className="r">
+                   <button type="button" className="btn s" onClick={() => void toggle(p.id, !p.active)}>
+                     {p.active ? 'Tạm dừng' : 'Bật'}
+                   </button>
+                 </td>
+               </tr>
+             ))}
+           </tbody>
+         </table>
+       </section>}
+    </>
   );
 }
 
@@ -65,25 +79,42 @@ export function AdminCustomersPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Khách hàng</h1>
-      <Input label="Tìm theo tên hoặc số điện thoại" value={q} onChange={(e) => setQ(e.target.value)} />
+    <>
+      <div className="head">
+        <h1>Khách hàng</h1>
+        <div className="row">
+          <Input label="Tìm theo tên hoặc số điện thoại" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      </div>
       {query.isPending ? <Skeleton title="Đang tải khách hàng" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.length ? <EmptyState title="Không tìm thấy khách hàng" description="Thử đổi từ khóa tìm kiếm." /> :
-       <div className="grid gap-2">
-         {query.data.map((c) => (
-           <Card key={c.id}>
-             <div className="flex items-center justify-between text-sm">
-               <div>
-                 <p className="font-bold">{c.fullName} ({c.phone ?? '--'})</p>
-                 <p className="text-xs text-[var(--color-muted)]">{c.tierName} · {c.pointsBalance} điểm · Chi tiêu: {formatVnd(c.totalSpent)}</p>
-               </div>
-               <Button size="sm" variant="secondary" onClick={() => setAdjustId(c.id)}>Điều chỉnh điểm</Button>
-             </div>
-           </Card>
-         ))}
-       </div>}
+       <section className="card tw">
+         <table className="grid-t">
+           <thead>
+             <tr>
+               <th>Khách</th>
+               <th>Hạng</th>
+               <th className="r">Điểm</th>
+               <th className="r">Đã chi</th>
+               <th><span className="sr-only">Thao tác</span></th>
+             </tr>
+           </thead>
+           <tbody>
+             {query.data.map((c) => (
+               <tr key={c.id}>
+                 <td><b>{c.fullName} ({c.phone ?? '--'})</b></td>
+                 <td><span className="b">{c.tierName}</span></td>
+                 <td className="r">{c.pointsBalance} điểm</td>
+                 <td className="r">Chi tiêu: {formatVnd(c.totalSpent)}</td>
+                 <td className="r">
+                   <button type="button" className="btn s" onClick={() => setAdjustId(c.id)}>Điều chỉnh điểm</button>
+                 </td>
+               </tr>
+             ))}
+           </tbody>
+         </table>
+       </section>}
 
       {adjustId !== null && (
         <Modal
@@ -98,6 +129,6 @@ export function AdminCustomersPage() {
           </div>
         </Modal>
       )}
-    </main>
+    </>
   );
 }

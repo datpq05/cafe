@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
-  Badge,
   Button,
-  Card,
   ErrorState,
   Input,
   Modal,
@@ -76,17 +74,17 @@ export function PosPayPage() {
 
   if (orderQuery.isPending) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <div className="mx-auto w-full max-w-lg">
         <Skeleton title="Đang tải thông tin thanh toán" />
-      </main>
+      </div>
     );
   }
 
   if (orderQuery.isError) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <div className="mx-auto w-full max-w-lg">
         <ErrorState description={orderQuery.error.message} onRetry={() => void orderQuery.refetch()} />
-      </main>
+      </div>
     );
   }
 
@@ -212,99 +210,109 @@ export function PosPayPage() {
   const pendingProviderName = gatewayInfo?.provider === 'MOMO' ? 'MoMo' : 'VNPAY';
 
   return (
-    <main className="mx-auto grid max-w-lg gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-2xl font-bold">Thu tiền đơn {order.code}</h1>
-        <Badge variant={order.paymentStatus === 'PAID' ? 'success' : 'warning'}>{order.paymentStatus}</Badge>
-      </div>
-
-      <Card>
-        <div className="grid gap-1 text-sm">
-          <div className="flex justify-between">
-            <span>Tạm tính</span>
-            <span>{formatVnd(order.subtotal)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span>Giảm giá</span>
-            <span>-{formatVnd(order.discountAmount)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span>Đã thu</span>
-            <span>{formatVnd(paidSoFar)}</span>
-          </div>
-          <div className="flex justify-between border-t border-[var(--color-border)] pt-2 text-lg font-bold">
-            <span>Còn phải thu</span>
-            <span>{formatVnd(remaining)}</span>
-          </div>
+    <>
+      <div className="head">
+        <div>
+          <h1>Thu tiền đơn {order.code}</h1>
+          <p className="mut">
+            <span className={`b ${order.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{order.paymentStatus}</span>
+          </p>
         </div>
-      </Card>
-
-      {order.paymentStatus !== 'PAID' && (
-        <>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setDiscountOpen(true)}>
-              Giảm giá tay (PIN)
-            </Button>
-            <Link className="inline-flex items-center px-3 text-sm font-semibold underline" to={`/pos/split/${orderId}`}>
+        <div className="row">
+          {order.paymentStatus !== 'PAID' && (
+            <Link className="btn" to={`/pos/split/${orderId}`}>
               Tách / Gộp đơn
             </Link>
+          )}
+          <Link className="btn" to="/pos">
+            Về bán hàng
+          </Link>
+        </div>
+      </div>
+
+      <div className="two">
+        <section className="card col">
+          <div className="sb">
+            <span>Tạm tính</span>
+            <span className="num">{formatVnd(order.subtotal)}</span>
           </div>
+          <div className="sb">
+            <span>Giảm giá</span>
+            <span className="num ok">-{formatVnd(order.discountAmount)}</span>
+          </div>
+          <div className="sb">
+            <span>Đã thu</span>
+            <span className="num">{formatVnd(paidSoFar)}</span>
+          </div>
+          <hr className="hr" />
+          <div className="sb">
+            <h2>Còn phải thu</h2>
+            <b className="num" style={{ fontSize: 34 }}>{formatVnd(remaining)}</b>
+          </div>
+          {order.paymentStatus !== 'PAID' && (
+            <button type="button" className="btn" onClick={() => setDiscountOpen(true)}>
+              Giảm giá tay (PIN)
+            </button>
+          )}
+          <button type="button" className="btn" onClick={() => setPrintOpen(true)}>
+            Xem & In hóa đơn (80mm)
+          </button>
+        </section>
 
-          <Tabs
-            activeId={tab}
-            onChange={(v) => selectTab(v as PayTab)}
-            items={tabItems}
-          />
+        {order.paymentStatus !== 'PAID' && (
+          <section className="card col">
+            <h3>Hình thức</h3>
+            <Tabs activeId={tab} onChange={(v) => selectTab(v as PayTab)} items={tabItems} />
 
-          <Card>
             {tab === 'CASH' ? (
-              <div className="grid gap-3">
+              <div className="col">
                 {!shiftQuery.data && !shiftQuery.isPending && (
-                  <p role="alert" className="text-sm text-[var(--color-danger)]">
+                  <p role="alert" className="note y">
                     Chưa có ca két đang mở, không thể thu tiền mặt.{' '}
                     <Link className="underline" to="/pos/open-shift">Mở ca</Link>
                   </p>
                 )}
                 <MoneyInput label="Tiền khách đưa" value={tendered} onChange={setTendered} onValidityChange={setValidMoney} />
-                <div className="flex justify-between text-base font-semibold">
-                  <span>Tiền thối lại</span>
-                  <span>{formatVnd(changeDue)}</span>
+                <div className="sb">
+                  <h2>Tiền thối lại</h2>
+                  <b className="num ok" style={{ fontSize: 34 }}>{formatVnd(changeDue)}</b>
                 </div>
-                {payError && <p role="alert" className="text-sm text-[var(--color-danger)]">{payError}</p>}
-                <Button
-                  variant="primary"
+                {payError && <p role="alert" className="bad">{payError}</p>}
+                <button
+                  type="button"
+                  className="btn a full"
                   disabled={!shiftQuery.data || !validMoney || tendered < remaining || remaining <= 0 || paying}
                   onClick={() => void handleCashPay()}
                 >
                   {paying ? 'Đang ghi nhận...' : `Xác nhận thu ${formatVnd(remaining)}`}
-                </Button>
+                </button>
               </div>
             ) : activeGateway ? (
-              <div className="grid gap-3">
+              <div className="col">
                 {gatewayInfo && (gatewayInfo.provider ?? 'VNPAY') === activeGateway.provider ? (
                   <>
-                    <p className="text-sm font-semibold">
+                    <p className="note">
                       Đang chờ khách thanh toán {pendingProviderName} mã {gatewayInfo.txnRef} ({formatVnd(gatewayInfo.amount)})
                     </p>
-                    <div className="flex flex-wrap gap-3 text-sm">
-                      <a className="underline" href={gatewayInfo.paymentUrl} target="_blank" rel="noreferrer">
+                    <div className="row sm">
+                      <a className="btn s" href={gatewayInfo.paymentUrl} target="_blank" rel="noreferrer">
                         Mở trang {pendingProviderName}
                       </a>
                       {gatewayInfo.qrCodeUrl && (
-                        <a className="underline" href={gatewayInfo.qrCodeUrl} target="_blank" rel="noreferrer">
+                        <a className="btn s" href={gatewayInfo.qrCodeUrl} target="_blank" rel="noreferrer">
                           Mở mã QR {pendingProviderName}
                         </a>
                       )}
                     </div>
-                    {payError && <p role="alert" className="text-sm text-[var(--color-danger)]">{payError}</p>}
-                    <Button variant="danger" disabled={paying} onClick={() => void handleCancelGateway()}>
+                    {payError && <p role="alert" className="bad">{payError}</p>}
+                    <button type="button" className="btn d full" disabled={paying} onClick={() => void handleCancelGateway()}>
                       {paying ? 'Đang tra cứu hủy...' : `Hủy chờ ${pendingProviderName}`}
-                    </Button>
+                    </button>
                   </>
                 ) : (
                   <>
                     {gatewayInfo && (
-                      <p role="status" className="text-sm text-[var(--color-muted)]">
+                      <p role="status" className="note y">
                         Đơn đang có giao dịch {pendingProviderName} ({gatewayInfo.txnRef}) chờ xử lý. Tạo mã {activeGateway.name} sẽ tự tra cứu & hủy giao dịch cũ trước.
                       </p>
                     )}
@@ -315,34 +323,26 @@ export function PosPayPage() {
                       onValidityChange={setValidGatewayAmount}
                     />
                     {gatewayOutOfRange && (
-                      <p role="alert" className="text-sm text-[var(--color-danger)]">
+                      <p role="alert" className="bad">
                         Số tiền qua {activeGateway.name} phải từ {formatVnd(activeGateway.minAmount)} đến{' '}
                         {formatVnd(Math.min(remaining, activeGateway.maxAmount))}.
                       </p>
                     )}
-                    {payError && <p role="alert" className="text-sm text-[var(--color-danger)]">{payError}</p>}
-                    <Button
-                      variant="primary"
+                    {payError && <p role="alert" className="bad">{payError}</p>}
+                    <button
+                      type="button"
+                      className="btn a full"
                       disabled={paying || remaining <= 0 || !validGatewayAmount || gatewayOutOfRange}
                       onClick={() => void handleStartGateway(activeGateway.provider)}
                     >
                       {paying ? `Đang tạo mã ${activeGateway.name}...` : `Tạo mã thanh toán ${activeGateway.name}`}
-                    </Button>
+                    </button>
                   </>
                 )}
               </div>
             ) : null}
-          </Card>
-        </>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => setPrintOpen(true)}>
-          Xem & In hóa đơn (80mm)
-        </Button>
-        <Link className="inline-flex items-center px-3 text-sm font-semibold underline" to="/pos">
-          Về bán hàng
-        </Link>
+          </section>
+        )}
       </div>
 
       <PinDialog
@@ -387,6 +387,6 @@ export function PosPayPage() {
           </div>
         </Modal>
       )}
-    </main>
+    </>
   );
 }

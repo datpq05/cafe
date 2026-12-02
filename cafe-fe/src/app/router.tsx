@@ -55,6 +55,7 @@ import { DevUiPage } from '../pages/DevUiPage';
 import { CloseShiftPage } from '../pages/pos/CloseShiftPage';
 import { InvoicesPage } from '../pages/pos/InvoicesPage';
 import { KitchenPage } from '../pages/pos/KitchenPage';
+import { QueueBoardPage } from '../pages/pos/QueueBoardPage';
 import { LoginPage } from '../pages/pos/LoginPage';
 import { MyShiftPage } from '../pages/pos/MyShiftPage';
 import { OpenShiftPage } from '../pages/pos/OpenShiftPage';
@@ -76,7 +77,7 @@ const routes = createRoutesFromElements(<>
         <Route path=":id" element={<ProductPage />} />
       </Route>
       <Route path="t/:qrToken" element={<QrTablePage />} />
-      <Route path="cart" element={<main className="mx-auto grid max-w-lg gap-4 p-4"><h1>Giỏ hàng</h1><CartContents /></main>} />
+      <Route path="cart" element={<main className="ph"><div className="scr"><h1>Giỏ hàng</h1><CartContents /></div></main>} />
       <Route path="checkout" element={<CheckoutPage />} />
       <Route path="pay/:guestToken" element={<PayPage />} />
       <Route path="pay/return" element={<PayReturnPage />} />
@@ -90,7 +91,7 @@ const routes = createRoutesFromElements(<>
       <Route path="favorites" element={<FavoritesPage />} />
       <Route path="notifications" element={<NotificationsPage />} />
     </Route>
-    <Route path="queue-board" element={<QueuePage />} />
+    <Route path="queue-board" element={<QueueBoardPage />} />
     <Route element={<StaffGuard />}>
       <Route element={<PosLayout />}>
         <Route path="/pos" element={<StaffGuard permission="ORDER_CREATE"><PosMainPage /></StaffGuard>} />
