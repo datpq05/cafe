@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ConfirmDialog, EmptyState, ErrorState, Input, Modal, PinDialog, Skeleton, Tabs, type PinSubmitPayload } from '../../components/ui';
 import { ApiRequestError } from '../../services/http';
 import { posService } from '../../services/pos.service';
@@ -39,6 +39,18 @@ export function PosOrdersPage() {
     queryFn: ({ signal }) => posService.getOrder(selectedId!, signal),
     enabled: selectedId !== null && Number.isSafeInteger(selectedId) && selectedId > 0,
   });
+
+  // Mở từ sơ đồ bàn: chi tiết đơn là thứ cần thấy ngay, kèm đường quay lại sơ đồ bàn.
+  const fromTables = (useLocation().state as { from?: string } | null)?.from === 'tables';
+  const detailRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selectedId === null || !detailRef.current) return;
+    detailRef.current.focus({ preventScroll: true });
+    // Màn hẹp (danh sách và chi tiết xếp dọc): cuộn tới chi tiết thay vì bắt người dùng tự cuộn.
+    if (window.matchMedia?.('(max-width: 900px)').matches) {
+      detailRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [selectedId]);
 
   async function runAction(fn: () => Promise<unknown>, orderId: number) {
     setActionError('');
@@ -110,6 +122,8 @@ export function PosOrdersPage() {
 
       {actionError && <p role="alert" className="bad b7">{actionError}</p>}
 
+      <div className="side">
+      <div className="l">
       {listQuery.isPending ? (
         <Skeleton title="Đang tải danh sách đơn" />
       ) : listQuery.isError ? (
@@ -117,13 +131,14 @@ export function PosOrdersPage() {
       ) : !listQuery.data.items.length ? (
         <EmptyState title="Không có đơn nào" description="Tạo đơn mới tại màn Bán hàng." actionLabel="Tạo đơn" onAction={() => void navigate('/pos')} />
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14, alignItems: 'start' }}>
           {listQuery.data.items.map((o) => {
             const canConfirm = canCreate && o.status === 'PENDING' && (o.channel === 'DINE_IN' || o.paymentStatus === 'PAID');
             const canComplete = canCreate && o.status === 'READY' && o.paymentStatus === 'PAID';
             const canCollect = canPay && o.paymentStatus !== 'PAID' && o.status !== 'CANCELLED';
             return (
-              <article key={o.id} className="card col g6" style={{ padding: 13 }}>
+              <article key={o.id} className="card col g6" aria-current={o.id === selectedId ? 'true' : undefined}
+                style={{ padding: 13, ...(o.id === selectedId ? { borderWidth: 2, borderColor: 'var(--color-dark)', background: 'var(--color-option-active)' } : {}) }}>
                 <div className="sb">
                   <Link className="b7 underline" to={`/pos/orders/${o.id}`}>{o.code}</Link>
                   <div className="row g4">
@@ -167,9 +182,19 @@ export function PosOrdersPage() {
         </div>
       )}
 
-      {selectedId !== null && (detailQuery.isPending ? <Skeleton title="Đang tải chi tiết đơn" />
-        : detailQuery.isError ? <ErrorState description={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} />
-          : detailQuery.data && <OrderItems key={detailQuery.data.id} order={detailQuery.data} canCreate={canCreate} canPay={canPay} />)}
+      </div>
+
+      {/* Chi tiết bám theo màn hình khi cuộn danh sách, nên mở đơn là thấy ngay */}
+      <aside ref={detailRef} tabIndex={-1} aria-label="Chi tiết đơn" className="s col"
+        style={{ position: 'sticky', top: 16, maxHeight: 'calc(100dvh - var(--topbar-height) - 32px)', overflowY: 'auto', outline: 'none' }}>
+        {fromTables && <Link className="btn s" style={{ alignSelf: 'flex-start' }} to="/pos/tables">← Sơ đồ bàn</Link>}
+        {selectedId === null ? (
+          <p className="note">Chọn mã đơn ở danh sách bên trái để xem món, ghi chú và thao tác.</p>
+        ) : detailQuery.isPending ? <Skeleton title="Đang tải chi tiết đơn" />
+          : detailQuery.isError ? <ErrorState description={detailQuery.error.message} onRetry={() => void detailQuery.refetch()} />
+            : detailQuery.data && <OrderItems key={detailQuery.data.id} order={detailQuery.data} canCreate={canCreate} canPay={canPay} />}
+      </aside>
+      </div>
 
       <PinDialog
         open={cancelOrderId !== null && cancelStage === 'pin'}
