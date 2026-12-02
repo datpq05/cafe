@@ -164,9 +164,18 @@ public class PayrollReader {
     }
 
     public List<PayslipResponse> payslipsForEmployee(long employeeId) {
-        return jdbc.sql(PAYSLIP_SELECT + " WHERE ps.employee_id = :empId ORDER BY pp.period_month DESC, ps.id DESC")
+        return jdbc.sql(PAYSLIP_SELECT + """
+                 WHERE ps.employee_id = :empId AND ps.sent_at IS NOT NULL
+                 ORDER BY pp.period_month DESC, ps.id DESC
+                """)
                 .param("empId", employeeId)
                 .query(PayrollReader::mapPayslip).list();
+    }
+
+    public int sendPayslips(long periodId) {
+        return jdbc.sql("""
+                UPDATE payslips SET sent_at = now() WHERE period_id = :id AND sent_at IS NULL
+                """).param("id", periodId).update();
     }
 
     public OffsetDateTime confirmPayslip(long payslipId) {
@@ -180,7 +189,7 @@ public class PayrollReader {
                    ps.employee_id, e.code AS employee_code, e.full_name AS employee_name, e.position,
                    ps.worked_days, ps.worked_hours, ps.base_pay, ps.overtime_pay, ps.allowance,
                    ps.bonus, ps.short_time, ps.insurance, ps.income_tax, ps.advance,
-                   ps.employer_insurance, ps.gross_pay, ps.net_pay, ps.confirmed_at
+                   ps.employer_insurance, ps.gross_pay, ps.net_pay, ps.sent_at, ps.confirmed_at
             FROM payslips ps
             JOIN payroll_periods pp ON pp.id = ps.period_id
             JOIN employees e ON e.id = ps.employee_id
@@ -209,6 +218,7 @@ public class PayrollReader {
         r.setEmployerInsurance(rs.getLong("employer_insurance"));
         r.setGrossPay(rs.getLong("gross_pay"));
         r.setNetPay(rs.getLong("net_pay"));
+        r.setSentAt(rs.getObject("sent_at", OffsetDateTime.class));
         r.setConfirmedAt(rs.getObject("confirmed_at", OffsetDateTime.class));
         return r;
     }

@@ -12,7 +12,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.DynamicUpdate;
 
-/** line_amount và system_quantity do database sinh/ghi. */
+/** line_amount, system_quantity và count_system_value do database sinh/ghi. */
 @Getter
 @Setter
 @Entity
@@ -35,6 +35,8 @@ public class StockDocumentLine {
     private LocalDate expiresOn;
     @Column(insertable = false, updatable = false)
     private BigDecimal systemQuantity;
+    @Column(insertable = false, updatable = false)
+    private Long countSystemValue;
     private BigDecimal actualQuantity;
     private String reason;
 }

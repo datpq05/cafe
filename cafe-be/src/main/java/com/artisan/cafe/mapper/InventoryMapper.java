@@ -48,6 +48,9 @@ public interface InventoryMapper {
 
     @Mapping(target = "supplierName", ignore = true)
     @Mapping(target = "lines", ignore = true)
+    @Mapping(target = "actualLossPercent", ignore = true)
+    @Mapping(target = "lossLimitPercent", ignore = true)
+    @Mapping(target = "overLossLimit", ignore = true)
     StockDocumentResponse toDocResponse(StockDocument doc);
 
     @Mapping(target = "ingredientCode", ignore = true)

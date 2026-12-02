@@ -11,6 +11,7 @@ import com.artisan.cafe.dto.response.StockDocumentSummaryResponse;
 import com.artisan.cafe.dto.response.WasteReportResponse;
 import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.StockDocumentService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -49,6 +50,7 @@ public class StockDocumentController {
     }
 
     @GetMapping("/stock-documents/{id}")
+    @Operation(summary = "Chi tiết phiếu kho; chỉ hiện tồn hệ thống và tỷ lệ hao hụt sau khi gửi kiểm kho")
     public StockDocumentResponse get(@PathVariable long id) {
         return service.get(id);
     }

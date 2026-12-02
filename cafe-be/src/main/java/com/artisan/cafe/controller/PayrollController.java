@@ -5,10 +5,11 @@ import com.artisan.cafe.dto.request.CreateAdvanceRequest;
 import com.artisan.cafe.dto.request.CreatePayrollPeriodRequest;
 import com.artisan.cafe.dto.request.PatchPayslipRequest;
 import com.artisan.cafe.dto.request.PayPayrollRequest;
-import com.artisan.cafe.service.CashTransactionWriter.CashTransactionEntry;
 import com.artisan.cafe.dto.response.PayrollDetailResponse;
 import com.artisan.cafe.dto.response.PayrollPeriodResponse;
 import com.artisan.cafe.dto.response.PayslipResponse;
+import com.artisan.cafe.dto.response.SendPayslipsResponse;
+import com.artisan.cafe.service.CashTransactionWriter.CashTransactionEntry;
 import com.artisan.cafe.service.PayrollService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,6 +20,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -96,14 +98,21 @@ public class PayrollController {
     }
 
     @GetMapping("/api/me/payslips")
-    @Operation(summary = "Danh sách phiếu lương của nhân viên hiện tại")
+    @Operation(summary = "Danh sách phiếu lương đã gửi của nhân viên hiện tại")
     public List<PayslipResponse> myPayslips() {
         return service.myPayslips(CurrentUser.staffId());
     }
 
     @PostMapping("/api/me/payslips/{id}/confirm")
-    @Operation(summary = "Nhân viên xác nhận đã kiểm tra phiếu lương đã chốt")
+    @Operation(summary = "Nhân viên xác nhận đã kiểm tra phiếu lương đã gửi")
     public PayslipResponse confirmMyPayslip(@PathVariable long id) {
         return service.confirmMyPayslip(CurrentUser.staffId(), id);
+    }
+
+    @PostMapping("/api/admin/payrolls/{id}/payslips/send")
+    @PreAuthorize("hasAuthority('PAYROLL_FINALIZE')")
+    @Operation(summary = "Gửi tất cả phiếu chưa gửi của kỳ lương đã chốt")
+    public SendPayslipsResponse sendPayslips(@PathVariable long id) {
+        return service.sendPayslips(id);
     }
 }

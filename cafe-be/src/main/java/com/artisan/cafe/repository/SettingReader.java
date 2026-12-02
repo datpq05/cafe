@@ -1,5 +1,6 @@
 package com.artisan.cafe.repository;
 
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -25,5 +26,11 @@ public class SettingReader {
                         return fallback;
                     }
                 }).orElse(fallback);
+    }
+
+    /** Cài đặt số nguyên bigint; không làm tròn hoặc thay bằng giá trị ghi cứng nếu thiếu. */
+    public Optional<Long> longValue(String key) {
+        return jdbc.sql("SELECT value #>> '{}' FROM settings WHERE key = :key").param("key", key)
+                .query(Long.class).optional();
     }
 }
