@@ -85,10 +85,31 @@ function toValidDate(value: Date | string | number): Date {
   return date;
 }
 
+const LOCAL_DATE_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function isRealCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1) return false;
+  const check = new Date(0);
+  check.setUTCFullYear(year, month - 1, day);
+  return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day;
+}
+
 /**
  * Formats a date into `dd/MM/yyyy` in `Asia/Ho_Chi_Minh` (`vi-VN`).
+ * Cũng nhận ngày thuần `YYYY-MM-DD` (LocalDate của backend: hạn trả, ngày làm, ngày kinh doanh…):
+ * định dạng thẳng, không quy đổi múi giờ để không lệch ngày.
  */
 export function formatDate(value: Date | string | number): string {
+  if (typeof value === 'string') {
+    const local = LOCAL_DATE_REGEX.exec(value.trim());
+    if (local) {
+      const [, year, month, day] = local;
+      if (!isRealCalendarDate(Number(year), Number(month), Number(day))) {
+        throw new RangeError(`Ngày không hợp lệ: ${value}`);
+      }
+      return `${day}/${month}/${year}`;
+    }
+  }
   return dateFormatter.format(toValidDate(value));
 }
 
@@ -103,5 +124,7 @@ export function formatTime(value: Date | string | number): string {
  * Formats a date and time into `HH:mm dd/MM/yyyy` in `Asia/Ho_Chi_Minh` (`vi-VN`).
  */
 export function formatDateTime(value: Date | string | number): string {
+  // Ngày thuần (không có giờ) thì chỉ hiện ngày, không làm hỏng cả màn hình
+  if (typeof value === 'string' && LOCAL_DATE_REGEX.test(value.trim())) return formatDate(value);
   return dateTimeFormatter.format(toValidDate(value));
 }

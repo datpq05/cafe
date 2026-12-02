@@ -6,7 +6,7 @@ import { adminService } from '../../services/admin.service';
 import { inventoryService } from '../../services/admin/inventory.service';
 import type { Ingredient, PurchaseUnit, StockDocument, Supplier } from '../../types/admin-inventory';
 import type { CashFund } from '../../types/admin';
-import { formatDateTime } from '../../utils/datetime';
+import { formatDate, formatDateTime } from '../../utils/datetime';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
 
@@ -411,7 +411,7 @@ export function AdminSuppliersPage() {
                <b>{s.name}</b>
                <span>{s.supplies ?? ''}</span>
                <span className={`r ${(s.debt ?? 0) > 0 ? 'bad' : ''}`}>{formatVnd(s.debt ?? 0)}</span>
-               <span>{s.nextDue ? formatDateTime(s.nextDue) : 'Không có'}</span>
+               <span>{s.nextDue ? formatDate(s.nextDue) : 'Không có'}</span>
                <span className="r">
                  {(s.debt ?? 0) > 0 && (
                    <button type="button" className="btn p" onClick={() => { setPaySupId(s.id); setAmount(s.debt ?? 0); }}>

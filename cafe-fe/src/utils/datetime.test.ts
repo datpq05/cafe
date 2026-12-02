@@ -45,9 +45,13 @@ describe('datetime utils', () => {
 
   it('rejects datetime strings missing Z or timezone offset (D17)', () => {
     expect(() => formatDate('2026-12-01T20:42:08')).toThrow(RangeError);
+    // Ngày thuần (LocalDate) từ backend: định dạng thẳng, không lệch múi giờ
+    expect(formatDate('2026-12-17')).toBe('17/12/2026');
+    expect(formatDate('2026-01-01')).toBe('01/01/2026');
+    expect(() => formatDate('2026-02-30')).toThrow(RangeError);
     expect(() => formatTime('2026-12-01T20:42:08')).toThrow(RangeError);
     expect(() => formatDateTime('2026-12-01T20:42:08')).toThrow(RangeError);
-    expect(() => formatDate('2026-12-01')).toThrow(RangeError);
+    // D17 áp dụng cho thời điểm; ngày thuần (LocalDate như hạn trả, ngày kinh doanh) đã là ngày theo giờ VN nên được nhận.
     expect(() => formatDate('2026-12-01 20:42:08+07:00')).toThrow(RangeError);
   });
 
@@ -67,5 +71,11 @@ describe('datetime utils', () => {
     expect(() => formatDate('not-a-date')).toThrow(RangeError);
     expect(() => formatTime(Number.NaN)).toThrow(RangeError);
     expect(() => formatDateTime(new Date('invalid'))).toThrow(RangeError);
+  });
+});
+
+describe('formatDateTime với ngày thuần', () => {
+  it('chỉ hiện ngày thay vì làm hỏng màn hình', () => {
+    expect(formatDateTime('2026-12-17')).toBe('17/12/2026');
   });
 });
