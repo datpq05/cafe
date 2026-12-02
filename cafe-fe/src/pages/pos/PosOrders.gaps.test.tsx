@@ -37,6 +37,7 @@ function mockOrder() {
   server.use(
     http.get('*/api/pos/orders', () => HttpResponse.json({ items: [], total: 0 })),
     http.get('*/api/pos/orders/5', () => HttpResponse.json(order)),
+    http.get('*/api/menu/categories', () => HttpResponse.json([])),
     http.get('*/api/menu/products', () => HttpResponse.json({ items: [{ id: 1, name: 'Latte', status: 'ACTIVE', variants: [{ id: 1, name: 'M', price: 25000 }] }] })),
     http.patch('*/api/pos/orders/5/items/11', async ({ request }) => {
       const body = await request.json() as { quantity: number; note: string };
@@ -77,7 +78,7 @@ it('sửa số lượng/ghi chú, gọi thêm món và xác nhận trước khi 
   await user.click(screen.getByRole('button', { name: 'Lưu món' }));
   await waitFor(() => expect(calls).toContainEqual({ method: 'patch', body: { quantity: 2, note: 'Ít đá' } }));
   await user.click(screen.getByRole('button', { name: 'Gọi thêm món' }));
-  await user.selectOptions(await screen.findByLabelText('Món và cỡ'), '1');
+  await user.click(await screen.findByRole('button', { name: /Latte.*25\.000/ }));
   await user.click(screen.getByRole('button', { name: 'Thêm vào đơn' }));
   await waitFor(() => expect(calls).toContainEqual({ method: 'add', body: { items: [{ variantId: 1, quantity: 1, note: '', optionValueIds: [] }] } }));
   await user.click(screen.getByRole('button', { name: 'Xóa Latte' }));

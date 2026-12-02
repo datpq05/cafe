@@ -26,4 +26,7 @@ public class CustomerProfileResponse {
     private int tierDiscountPercent;
     private boolean isActive;
     private boolean hasPassword;
+    private boolean activated;
+    private boolean registeredByStaff;
+    private Boolean activationEmailSent;
 }

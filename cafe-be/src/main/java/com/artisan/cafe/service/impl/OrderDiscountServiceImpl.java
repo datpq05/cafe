@@ -29,6 +29,8 @@ import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.OtpAttempts;
 import com.artisan.cafe.repository.PublicOrderReader;
 import com.artisan.cafe.service.OrderDiscountService;
+import com.artisan.cafe.service.CustomerAuthService;
+import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.utils.DiscountCalculator;
 import com.artisan.cafe.utils.DiscountCalculator.OrderLineInput;
 import jakarta.persistence.EntityManager;
@@ -39,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -47,6 +50,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
@@ -65,6 +70,8 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
     private final OrderMapper orderMapper;
     private final EntityManager em;
     private final JdbcClient jdbc;
+    private final CustomerAuthService customerAuth;
+    private final TransactionTemplate transactions;
 
     @Override
     public long quotePromotion(String code, OrderChannel channel, Long customerId, List<OrderLineInput> lines) {
@@ -124,18 +131,92 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
     public CustomerProfileResponse createPosCustomer(PosCustomerCreateRequest request) {
-        Customer c = new Customer();
-        c.setFullName(request.getFullName().trim());
-        c.setPhone(request.getPhone().trim());
-        c.setEmail(request.getEmail() == null || request.getEmail().isBlank() ? null : request.getEmail().trim());
-        c.setActive(true);
-        customers.saveAndFlush(c);
+        boolean[] created = {false};
+        CustomerProfileResponse res = transactions.execute(status -> {
+            String phone = request.getPhone().trim();
+            Customer existing = customers.findByPhone(phone).orElse(null);
+            if (existing != null) return posProfile(existing);
+            String email = normalizePosEmail(request.getEmail());
+            ensureEmailAvailable(email, null);
+            Customer c = new Customer();
+            c.setFullName(request.getFullName().trim());
+            c.setPhone(phone);
+            c.setEmail(email);
+            c.setRegisteredBy(CurrentUser.staffId());
+            c.setActive(true);
+            customers.saveAndFlush(c);
+            created[0] = true;
+            return posProfile(c);
+        });
+        if (created[0] && res.getEmail() != null) {
+            try {
+                customerAuth.sendActivationCode(res.getPhone(), res.getEmail());
+                res.setActivationEmailSent(true);
+            } catch (AppException ex) {
+                if (ex.getCode() != ErrorCode.EMAIL_SEND_FAILED) throw ex;
+                res.setActivationEmailSent(false);
+            }
+        }
+        return res;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public CustomerProfileResponse updatePosCustomerEmail(long id, String email) {
+        CustomerAuthService.PendingActivation[] pending = new CustomerAuthService.PendingActivation[1];
+        CustomerProfileResponse res = transactions.execute(status -> {
+            Customer c = customers.findForUpdate(id)
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+            ensureUnactivated(c);
+            String normalized = normalizePosEmail(email);
+            ensureEmailAvailable(normalized, id);
+            c.setEmail(normalized);
+            customers.saveAndFlush(c);
+            pending[0] = customerAuth.prepareActivationCode(c.getPhone(), c.getEmail());
+            return posProfile(c);
+        });
+        customerAuth.deliverActivationCode(pending[0]);
+        return res;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public CodeSentResponse resendPosActivation(long id) {
+        CustomerAuthService.PendingActivation pending = transactions.execute(status -> {
+            Customer c = customers.findForUpdate(id)
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+            ensureUnactivated(c);
+            if (c.getEmail() == null || c.getEmail().isBlank())
+                throw new AppException(ErrorCode.EMAIL_REQUIRED, "Khách chưa có email");
+            return customerAuth.prepareActivationCode(c.getPhone(), c.getEmail());
+        });
+        return customerAuth.deliverActivationCode(pending);
+    }
+
+    private CustomerProfileResponse posProfile(Customer c) {
         CustomerProfileResponse res = customerMapper.toProfile(c);
         otpAttempts.enrichProfileTier(res);
         return res;
+    }
+
+    private void ensureUnactivated(Customer c) {
+        if (c.getActivatedAt() != null || c.getPasswordHash() != null || c.getEmailVerifiedAt() != null)
+            throw new AppException(ErrorCode.CUSTOMER_ALREADY_REGISTERED, "Khách đã kích hoạt tài khoản");
+    }
+
+    private void ensureEmailAvailable(String email, Long id) {
+        if (email != null) customers.findByEmailIgnoreCase(email).ifPresent(c -> {
+            if (!c.getId().equals(id)) throw new AppException(ErrorCode.EMAIL_IN_USE, "Email đã được sử dụng");
+        });
+    }
+
+    private static String normalizePosEmail(String email) {
+        return email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     @Override

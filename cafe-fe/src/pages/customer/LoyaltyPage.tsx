@@ -172,7 +172,7 @@ export function LoyaltyPage() {
           historyQuery.data.map((h) => (
             <div key={h.id} className="sb">
               <span>
-                {h.reason ?? h.kind}
+                {h.reason ?? pointsKindLabel(h.kind)}
                 <br />
                 <span className="sm mut">{formatDateTime(h.createdAt)}</span>
               </span>
@@ -184,3 +184,4 @@ export function LoyaltyPage() {
     </main>
   );
 }
+import { pointsKindLabel } from '../../utils/labels';

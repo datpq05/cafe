@@ -6,6 +6,7 @@ import { useCartPreview, useProducts } from '../../features/menu/queries';
 import { customerService } from '../../services/customer.service';
 import { useCustomerSession } from '../../stores/customerSession';
 import { formatVnd } from '../../utils/money';
+import { ProductImage } from '../../features/menu/ProductGrid';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -30,6 +31,7 @@ export function HomePage() {
 
   const productCard = (p: (typeof items)[number], linkLabel: string) => (
     <article key={p.id} className="card col g6" style={{ padding: 10 }}>
+      <div className="h-28 overflow-hidden rounded-[var(--radius-lg)]"><ProductImage product={p} /></div>
       <b>{p.name}</b>
       <div className="sb">
         <span className="num">{p.variants[0] ? formatVnd(p.variants[0].price) : 'Liên hệ'}</span>

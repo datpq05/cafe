@@ -61,7 +61,7 @@ function ProductDetails({ product, onClose, onAdd, onRequireLogin }: Props) {
         {product.status === 'ACTIVE' && product.availableForSale === false ? 'Ngoài giờ bán' : amount === null ? (product.status === 'SOLD_OUT' ? 'Hết món' : 'Chưa mở bán') : `Thêm vào giỏ · ${formatVnd(amount)}`}
       </button>}
     </div>}>
-    <div className="col"><div className="h-40 rounded-[var(--radius-lg)] overflow-hidden"><ProductImage product={product} /></div>
+    <div className="col"><div className="aspect-[4/3] w-full max-h-72 rounded-[var(--radius-lg)] overflow-hidden bg-[var(--color-pill)]"><ProductImage product={product} width={800} height={600} fit="contain" /></div>
       <fieldset className="col g6" style={{ border: 0, padding: 0, margin: 0 }}><legend className="b7 sm" style={{ marginBottom: 8 }}>Chọn cỡ</legend>
         {product.variants.map(variant => <button type="button" key={variant.id} className="opt"
           aria-pressed={variantId === variant.id} onClick={() => setVariant(variant.id)}>

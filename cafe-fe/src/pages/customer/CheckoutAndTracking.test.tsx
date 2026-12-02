@@ -119,6 +119,7 @@ it('xử lý PRICE_CHANGED khi đặt món, ẩn trả tại quầy với TAKEAW
   renderAt('/checkout');
   const user = userEvent.setup();
 
+  await user.type(await screen.findByLabelText(/Số điện thoại/), '0901234567');
   const btn = await screen.findByRole('button', { name: 'Xác nhận đặt món' });
   await user.click(btn);
   expect(await screen.findByText(/Giá món vừa đổi thành 60\.000đ/)).toBeTruthy();

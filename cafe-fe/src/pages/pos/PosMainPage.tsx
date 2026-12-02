@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
-import { Button, EmptyState, ErrorState, Modal, Skeleton } from '../../components/ui';
+import { EmptyState, ErrorState, Modal, Skeleton } from '../../components/ui';
+import { ProductOptionPicker } from '../../features/pos/ProductOptionPicker';
 import { useCategories, useProducts } from '../../features/menu/queries';
 import { posService } from '../../services/pos.service';
 import { usePosCart } from '../../stores/posCart';
 import type { MenuProduct } from '../../types/menu';
-import type { PosOptionGroup, PosQuoteRequest } from '../../types/pos';
+import type { PosQuoteRequest } from '../../types/pos';
 import { formatVnd } from '../../utils/money';
 
 export function PosMainPage() {
@@ -18,9 +19,6 @@ export function PosMainPage() {
   const submittingRef = useRef(false);
   const [submitError, setSubmitError] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [selectedVariant, setSelectedVariant] = useState<number | null>(null);
-  const [selectedOptions, setSelectedOptions] = useState<number[]>([]);
-  const [selectionError, setSelectionError] = useState('');
 
   const {
     channel, tableId, note, lines, idempotencyKey,
@@ -61,7 +59,7 @@ export function PosMainPage() {
 
   function handleSelectProduct(product: MenuProduct) {
     if (product.status !== 'ACTIVE' || product.availableForSale === false || !product.variants.length) return;
-    const groups = (product as MenuProduct & { optionGroups?: PosOptionGroup[] }).optionGroups ?? [];
+    const groups = product.optionGroups ?? [];
     if (product.variants.length === 1 && !groups.length) {
       const v = product.variants[0];
       addLine({
@@ -75,9 +73,6 @@ export function PosMainPage() {
       });
       return;
     }
-    setSelectedVariant(product.variants.length === 1 ? product.variants[0].id : null);
-    setSelectedOptions(groups.flatMap(group => group.values.filter(value => value.default && value.available).map(value => value.id)));
-    setSelectionError('');
     setPickProduct(product);
   }
 
@@ -196,7 +191,7 @@ export function PosMainPage() {
                 <option value="">-- Chọn bàn --</option>
                 {(tablesQuery.data ?? []).map((t) => (
                   <option key={t.id} value={t.id}>
-                    Bàn {t.code} ({t.area}) · {t.state}
+                    Bàn {t.code} ({t.area}) · {tableStatusLabel(t.state)}
                   </option>
                 ))}
               </select>
@@ -258,52 +253,15 @@ export function PosMainPage() {
 
       {pickProduct && (
         <Modal open title={`Chọn cỡ · ${pickProduct.name}`} onClose={() => setPickProduct(null)}>
-          <div className="col">
-          <div className="flex flex-wrap gap-2">
-            {pickProduct.variants.map((v) => (
-              <Button
-                key={v.id}
-                variant="secondary"
-                aria-pressed={selectedVariant === v.id}
-                onClick={() => setSelectedVariant(v.id)}
-              >
-                {v.name} · {formatVnd(v.price)}
-              </Button>
-            ))}
-          </div>
-          {((pickProduct as MenuProduct & { optionGroups?: PosOptionGroup[] }).optionGroups ?? []).map(group => (
-            <fieldset key={group.id}>
-              <legend>{group.name} {group.required ? '(Bắt buộc)' : '(Tùy chọn)'} · chọn {group.minSelect}–{group.maxSelect}</legend>
-              {group.values.map(value => (
-                <label className="f" key={value.id}>
-                  <input type="checkbox" checked={selectedOptions.includes(value.id)} disabled={!value.available} onChange={e => {
-                    setSelectedOptions(current => e.target.checked ? [...current, value.id] : current.filter(id => id !== value.id));
-                    setSelectionError('');
-                  }} />
-                  {value.name} · {formatVnd(value.price)}{!value.available ? ' · Tạm hết' : ''}
-                </label>
-              ))}
-            </fieldset>
-          ))}
-          {selectionError && <p role="alert">{selectionError}</p>}
-          <button type="button" className="btn p" onClick={() => {
-            const variant = pickProduct.variants.find(v => v.id === selectedVariant);
-            if (!variant) { setSelectionError('Vui lòng chọn cỡ.'); return; }
-            const groups = (pickProduct as MenuProduct & { optionGroups?: PosOptionGroup[] }).optionGroups ?? [];
-            const invalid = groups.find(group => {
-              const count = group.values.filter(value => selectedOptions.includes(value.id)).length;
-              return count < group.minSelect || count > group.maxSelect;
-            });
-            if (invalid) { setSelectionError(`${invalid.name}: chọn từ ${invalid.minSelect} đến ${invalid.maxSelect}.`); return; }
-            const optionDescription = groups.flatMap(group => group.values.filter(value => selectedOptions.includes(value.id)).map(value => `${group.name}: ${value.name}`)).join(', ');
-            const line = { productId: pickProduct.id, variantId: variant.id, productName: pickProduct.name, variantName: variant.name, unitPrice: variant.price, notes: '', optionIds: selectedOptions, optionDescription, quantity: 1 };
-            // Store's addLine merges by variant and note only; append to preserve distinct options.
+          <ProductOptionPicker product={pickProduct} onCancel={() => setPickProduct(null)} onConfirm={selection => {
+            const variant = pickProduct.variants.find(v => v.id === selection.variantId)!;
+            const line = { productId: pickProduct.id, variantId: variant.id, productName: pickProduct.name, variantName: variant.name, unitPrice: variant.price, notes: selection.note, optionIds: selection.optionValueIds, optionDescription: selection.label, quantity: selection.quantity };
             usePosCart.setState(state => ({ lines: [...state.lines, line] }));
             setPickProduct(null);
-          }}>Thêm vào đơn</button>
-          </div>
+          }} />
         </Modal>
       )}
     </>
   );
 }
+import { tableStatusLabel } from '../../utils/labels';

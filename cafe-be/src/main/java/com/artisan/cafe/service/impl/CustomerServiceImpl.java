@@ -25,6 +25,7 @@ import com.artisan.cafe.repository.OrderRepository;
 import com.artisan.cafe.repository.OtpAttempts;
 import com.artisan.cafe.service.CustomerService;
 import jakarta.persistence.EntityManager;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -97,20 +98,43 @@ public class CustomerServiceImpl implements CustomerService {
             }
         }
         c.setPasswordHash(encoder.encode(request.getNewPassword()));
+        c.setPasswordChangedAt(OffsetDateTime.now());
         customers.saveAndFlush(c);
     }
 
     @Override
     public List<OrderResponse> myOrders(long customerId) {
-        return orders.findByCustomerIdOrderByCreatedAtDescIdDesc(customerId).stream()
+        Customer c = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        return orders.findAllForCustomer(customerId, blankToNull(c.getPhone())).stream()
                 .map(this::toOrderResponse).toList();
     }
 
     @Override
     public OrderResponse myOrder(long customerId, long orderId) {
-        Order o = orders.findWithTableByIdAndCustomerId(orderId, customerId)
+        Customer c = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        Order o = orders.findWithTableByIdForCustomer(orderId, customerId, blankToNull(c.getPhone()))
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
         return toOrderResponse(o);
+    }
+
+    @Override
+    @Transactional
+    public void claimPendingOrdersByPhone(long customerId, String phone) {
+        String normalized = blankToNull(phone);
+        if (normalized == null) {
+            return;
+        }
+        Customer c = customers.findById(customerId).orElse(null);
+        if (c == null) {
+            return;
+        }
+        for (Order order : orders.lockClaimableGuestOrdersByPhone(normalized)) {
+            order.setCustomerId(customerId);
+            orders.saveAndFlush(order);
+            applyTierDiscountIfEligible(order.getId(), c.getTotalSpent());
+        }
     }
 
     @Override
@@ -136,7 +160,9 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public OrderResponse reorder(long customerId, long orderId) {
-        Order sourceOrder = orders.findWithTableByIdAndCustomerId(orderId, customerId)
+        Customer sourceCustomer = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        Order sourceOrder = orders.findWithTableByIdForCustomer(orderId, customerId, blankToNull(sourceCustomer.getPhone()))
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
         List<OrderItem> sourceItems = items.findByOrder(sourceOrder.getId()).stream()
                 .filter(i -> !"CANCELLED".equals(i.getKitchenStatus().name()))

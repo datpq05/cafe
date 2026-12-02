@@ -133,7 +133,7 @@ class CustomerCanvasTests extends IntegrationTestBase {
         String scheduled = mvc.perform(post("/api/public/orders")
                 .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                        {"channel":"TAKEAWAY","cupName":"Later","pickupAt":"%s",
+                        {"channel":"TAKEAWAY","cupName":"Later","guestPhone":"0900000002","pickupAt":"%s",
                          "items":[{"variantId":%d,"quantity":1}]}
                         """.formatted(pickup, variant))).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.pickupAt").exists()).andExpect(jsonPath("$.estimatedPoints").value(0))

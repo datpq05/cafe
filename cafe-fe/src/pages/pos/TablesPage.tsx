@@ -8,6 +8,7 @@ import { useSession } from '../../stores/session';
 import type { TableStatusResponse } from '../../types/pos';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
+import { reservationStatusLabel, tableStatusLabel } from '../../utils/labels';
 
 export function TablesPage() {
   const navigate = useNavigate();
@@ -131,7 +132,7 @@ export function TablesPage() {
             <div key={t.id} className={`tbl ${t.orderCount > 0 ? 'o' : t.state === 'CLEANING' ? 'c' : ''}`}>
               <span className="sb" style={{ width: '100%' }}>
                 <b style={{ fontSize: 18 }}>Bàn {t.code}</b>
-                <span className="b">{t.state}</span>
+                <span className="b">{tableStatusLabel(t.state)}</span>
               </span>
               <span>
                 <span className="sm">{t.area} · {t.seats} chỗ</span>
@@ -143,7 +144,7 @@ export function TablesPage() {
                 )}
                 {t.orders.length > 0 && (
                   <>
-                    <button type="button" className="btn s" onClick={() => void navigate(`/pos/orders/${t.orders[0].id}`)}>Mở đơn</button>
+                    <button type="button" className="btn s" onClick={() => void navigate(`/pos/orders/${t.orders[0].id}`, { state: { from: 'tables' } })}>Mở đơn</button>
                     <button type="button" className="btn s" onClick={() => { setMoveSource(t); setMoveTargetId(0); }}>Chuyển bàn</button>
                   </>
                 )}
@@ -162,7 +163,7 @@ export function TablesPage() {
            <div key={r.id} className="sb" style={{ padding: '9px 0', borderBottom: '1px solid var(--color-border)' }}>
              <div>
                <div className="b7">Bàn {r.tableCode} · {r.guestName} ({r.guests} khách)</div>
-               <div className="sm mut">{formatDateTime(r.startsAt)} · {r.status}</div>
+               <div className="sm mut">{formatDateTime(r.startsAt)} · {reservationStatusLabel(r.status)}</div>
              </div>
              {r.status === 'BOOKED' && (
                <div className="row g6">
@@ -190,7 +191,7 @@ export function TablesPage() {
             >
               <option value={0}>-- Chọn bàn trống --</option>
               {tables.filter((t) => t.id !== moveSource.id).map((t) => (
-                <option key={t.id} value={t.id}>Bàn {t.code} ({t.state})</option>
+                <option key={t.id} value={t.id}>Bàn {t.code} ({tableStatusLabel(t.state)})</option>
               ))}
             </select>
           </label>

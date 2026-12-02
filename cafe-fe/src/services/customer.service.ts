@@ -6,6 +6,8 @@ import type {
   CustomerNotification,
   CustomerOrderResponse,
   CustomerProfile,
+  CustomerRegistrationRequest,
+  RegistrationSentResponse,
   FavoriteProduct,
   OtpSentResponse,
   PointsHistoryEntry,
@@ -31,6 +33,17 @@ async function withCustomerAuth<T>(run: (headers: Record<string, string>) => Pro
 }
 
 export const customerService = {
+  async register(payload: CustomerRegistrationRequest): Promise<RegistrationSentResponse> {
+    return (await http.post<RegistrationSentResponse>('/api/customer/auth/register', payload)).data;
+  },
+
+  async verifyRegistration(phone: string, email: string, code: string): Promise<CustomerLoginResponse> {
+    return (await http.post<CustomerLoginResponse>('/api/customer/auth/register/verify', { phone, email, code })).data;
+  },
+
+  async activate(phone: string, code: string, password: string): Promise<CustomerLoginResponse> {
+    return (await http.post<CustomerLoginResponse>('/api/customer/auth/activate', { phone, code, password })).data;
+  },
   async requestOtp(phone: string, purpose: 'LOGIN' | 'RESET_PASSWORD' = 'LOGIN'): Promise<OtpSentResponse> {
     return (await http.post<OtpSentResponse>('/api/customer/auth/otp', { phone: phone.trim(), purpose })).data;
   },

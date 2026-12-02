@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   Button,
@@ -14,6 +17,7 @@ import {
   type PinSubmitPayload,
 } from '../../components/ui';
 import { posService } from '../../services/pos.service';
+import { ApiRequestError } from '../../services/http';
 import { publicOrderService } from '../../services/publicOrder.service';
 import type { PaymentProvider, VnpayCreateResponse } from '../../types/customer';
 import { createIdempotencyKey } from '../../utils/idempotency';
@@ -432,6 +436,16 @@ function OrderBenefits({ order, blocked, onBusy }: {
   // Danh sách khách hiện như cũ; đóng lại sau khi đã gắn khách, mở lại khi tìm hoặc tạo khách.
   const [showResults, setShowResults] = useState(true);
   const [fullName, setFullName] = useState('');
+  const emailForm = useForm<{ email: string }>({
+    resolver: zodResolver(z.object({ email: z.union([z.literal(''), z.email('Email không hợp lệ.')]) })),
+    defaultValues: { email: '' },
+  });
+  const editEmailForm = useForm<{ email: string }>({
+    resolver: zodResolver(z.object({ email: z.string().trim().pipe(z.email('Email không hợp lệ.')) })),
+    defaultValues: { email: '' },
+  });
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailNotice, setEmailNotice] = useState('');
   const [code, setCode] = useState('');
   const [voucher, setVoucher] = useState('');
   const [points, setPoints] = useState('');
@@ -475,12 +489,44 @@ function OrderBenefits({ order, blocked, onBusy }: {
       void qc.invalidateQueries({ queryKey: ['pos-invoice', order.id] });
     },
   });
-  const disabled = blocked || action.isPending;
+  const emailAction = useMutation({
+    mutationFn: ({ id, email }: { id: number; email: string }) => posService.updateCustomerEmail(id, email),
+    onMutate: () => { onBusy(true); setEmailNotice(''); },
+    onSuccess: async updated => {
+      qc.setQueryData(['pos-customer', updated.id], updated);
+      setEmailOpen(false);
+      setEmailNotice('Đã cập nhật email và gửi email kích hoạt.');
+      await qc.invalidateQueries({ queryKey: ['pos-customers'] });
+    },
+    onError: () => { void qc.invalidateQueries({ queryKey: ['pos-customers'] }); },
+    onSettled: () => onBusy(false),
+  });
+  const resend = useMutation({
+    mutationFn: (id: number) => posService.resendCustomerActivation(id),
+    onMutate: () => { onBusy(true); setEmailNotice(''); },
+    onSuccess: response => setEmailNotice(response.sent
+      ? `Đã gửi email kích hoạt${response.maskedEmail ? ` tới ${response.maskedEmail}` : ''}.`
+      : 'Chưa gửi được email kích hoạt, vui lòng thử lại.'),
+    onError: () => { void qc.invalidateQueries({ queryKey: ['pos-customers'] }); },
+    onSettled: () => onBusy(false),
+  });
+  const disabled = blocked || action.isPending || emailAction.isPending || resend.isPending;
   const customer = [...(customers.data ?? []), ...(linkedCustomers.data ?? [])].find(c => c.id === order.customerId)
     ?? qc.getQueryData<CustomerProfile>(['pos-customer', order.customerId]);
   const pointsUsed = invoice.data?.pointsUsed ?? 0;
   const pointsValid = /^[1-9]\d*$/.test(points) && Number.isSafeInteger(Number(points));
   const voucherValid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(voucher.trim());
+  const errorMessage = (error: Error) => {
+    if (!(error instanceof ApiRequestError)) return error.message;
+    const messages: Record<string, string> = {
+      EMAIL_IN_USE: 'Email đã được sử dụng bởi khách hàng khác.',
+      EMAIL_SEND_FAILED: 'Chưa gửi được email, thử lại sau. Email có thể đã được cập nhật.',
+      CUSTOMER_ALREADY_REGISTERED: 'Khách đã kích hoạt tài khoản và cần tự đổi email.',
+      CUSTOMER_NEEDS_COUNTER: 'Nhờ quầy thêm email cho khách để kích hoạt.',
+      CUSTOMER_EMAIL_MISMATCH: 'Email không khớp với email đã đăng ký tại quầy.',
+    };
+    return messages[error.code] ?? error.message;
+  };
 
   function confirm() {
     if (disabled) return;
@@ -497,11 +543,23 @@ function OrderBenefits({ order, blocked, onBusy }: {
           <b>{customer?.fullName ?? `Khách #${order.customerId}`}</b>
           {customer ? <span className="b">{customer.tierName} · {customer.pointsBalance} điểm</span>
             : <span className="mut">Tìm SĐT khách để xem hạng và điểm.</span>}
+          {customer?.activated === false && customer.registeredByStaff === true && <>
+            <span className="b y">Chưa kích hoạt</span>
+            <button type="button" className="btn" disabled={disabled} onClick={() => {
+              editEmailForm.reset({ email: customer.email ?? '' });
+              emailAction.reset();
+              setEmailNotice('');
+              setEmailOpen(true);
+            }}>Thêm/sửa email</button>
+            <button type="button" className="btn" disabled={disabled || !customer.email} onClick={() => resend.mutate(customer.id)}>Gửi lại email kích hoạt</button>
+          </>}
           <button type="button" className="btn" disabled={disabled || pointsUsed > 0} onClick={() => setConfirmation('customer')}>Gỡ khách</button>
         </div>
       ) : <p className="note">Khách vãng lai · Gắn khách để nhận ưu đãi hạng và đổi điểm.</p>}
       {blocked && <p className="note y">Không thể đổi ưu đãi khi đơn đã kết thúc hoặc đang thanh toán.</p>}
       {action.isError && <p role="alert" className="bad">{action.error.message}</p>}
+      {resend.isError && <p role="alert" className="bad">{errorMessage(resend.error)}</p>}
+      {emailNotice && <p role="status">{emailNotice}</p>}
       {action.isPending && <p role="status">Đang cập nhật đơn...</p>}
       {invoice.isPending ? <p role="status">Đang tải ưu đãi đã áp dụng...</p>
         : invoice.isError ? <ErrorState description={invoice.error.message} onRetry={() => void invoice.refetch()} />
@@ -526,18 +584,37 @@ function OrderBenefits({ order, blocked, onBusy }: {
               <button type="button" className="btn" key={c.id} disabled={disabled || pointsUsed > 0} onClick={() => {
                 qc.setQueryData(['pos-customer', c.id], c);
                 action.mutate(() => posService.attachCustomer(order.id, c.id), { onSuccess: () => setShowResults(false) });
-              }}>Gắn {c.fullName} · {c.phone} · {c.tierName} · {c.pointsBalance} điểm</button>
+              }}>Gắn {c.fullName} · {c.phone} · {c.tierName} · {c.pointsBalance} điểm{c.activated === false && c.registeredByStaff === true ? ' · Chưa kích hoạt' : ''}</button>
             ))}
       <label className="f">Tên khách mới
         <input className="in" value={fullName} onChange={e => setFullName(e.target.value)} />
       </label>
-      <button type="button" className="btn" disabled={disabled || !fullName.trim() || !phone.trim()} onClick={() => action.mutate(async () => {
-        const created = await posService.createCustomer({ fullName: fullName.trim(), phone: phone.trim() });
+      <label className="f">Email khách mới (không bắt buộc)
+        <input className="in" type="email" {...emailForm.register('email')} />
+      </label>
+      {emailForm.formState.errors.email && <p role="alert">{emailForm.formState.errors.email.message}</p>}
+      <p className="note">Khách sẽ nhận email kích hoạt nếu cung cấp email.</p>
+      <Modal open={emailOpen} title="Thêm/sửa email" loading={emailAction.isPending} onClose={() => setEmailOpen(false)}>
+        <form className="col" noValidate onSubmit={editEmailForm.handleSubmit(({ email }) => {
+          if (customer) emailAction.mutate({ id: customer.id, email });
+        })}>
+          <label className="f">Email kích hoạt
+            <input className="in" type="email" autoComplete="email" {...editEmailForm.register('email')} />
+          </label>
+          {editEmailForm.formState.errors.email && <p role="alert" className="bad">{editEmailForm.formState.errors.email.message}</p>}
+          {emailAction.isError && <p role="alert" className="bad">{errorMessage(emailAction.error)}</p>}
+          <p className="note">Lưu email sẽ gửi email kích hoạt cho khách.</p>
+          <button type="submit" className="btn a" disabled={emailAction.isPending}>{emailAction.isPending ? 'Đang lưu...' : 'Lưu và gửi email kích hoạt'}</button>
+        </form>
+      </Modal>
+      <button type="button" className="btn" disabled={disabled || !fullName.trim() || !phone.trim()} onClick={() => void emailForm.handleSubmit(({ email }) => action.mutate(async () => {
+        const created = await posService.createCustomer({ fullName: fullName.trim(), phone: phone.trim(), ...(email ? { email: email.trim() } : {}) });
         qc.setQueryData(['pos-customer', created.id], created);
         setSearch(phone.trim());
         setShowResults(true);
         setFullName('');
-      })}>Tạo khách</button>
+        emailForm.reset();
+      }))()}>Tạo khách</button>
       <hr className="hr" />
       <h3>Mã ưu đãi</h3>
       <label className="f">Mã ưu đãi

@@ -6,6 +6,7 @@
 @layer components {
   .ui { font-family: var(--font-sans); color: var(--color-text); font-size: var(--text-base); line-height: var(--leading-base); background: var(--color-bg); }
   .ui a { color: inherit; text-decoration: none; }
+  .ui a:focus-visible { border-radius: var(--radius-sm); }
   .ui button { cursor: pointer; }
   .ui button:disabled { cursor: not-allowed; }
   .ui h1, .ui h2, .ui h3, .ui p { margin: 0; }
@@ -16,6 +17,18 @@
   /* Khung trang */
   .app { display: flex; flex-wrap: wrap; min-height: 100dvh; align-items: stretch; }
   .app > .nav { flex: 1 1 var(--sidebar-width); background: var(--color-dark); }
+  .app > .nav-scroll, .app .nav-scroll {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(250, 245, 238, 0.28) transparent;
+  }
+  .app .nav-scroll::-webkit-scrollbar { width: 5px; }
+  .app .nav-scroll::-webkit-scrollbar-track { background: transparent; }
+  .app .nav-scroll::-webkit-scrollbar-thumb { background: rgba(250, 245, 238, 0.25); border-radius: 9999px; }
+  .app .nav-scroll::-webkit-scrollbar-thumb:hover { background: rgba(250, 245, 238, 0.42); }
+  @media (min-width: 785px) {
+    .app > .nav { position: sticky; top: 0; height: 100dvh; max-height: 100dvh; overflow: hidden; }
+  }
   .app > .main { flex: 999 1 560px; min-width: 0; padding: 26px 30px; display: flex; flex-direction: column; gap: 18px; }
   .pos { width: 100%; min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; }
   .pos > .body { flex: 1; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -62,6 +75,9 @@
   /* Nút */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--touch-target-min); padding: 0 18px; border-radius: var(--radius-pill); border: 1px solid var(--color-border); background: var(--color-card); color: var(--color-text); font-weight: 600; white-space: nowrap; }
   .btn:disabled { opacity: .55; }
+  /* Nút dạng <a class="btn"> (vd. "Quản trị" trên thanh tối): `.ui a { color: inherit }` mạnh hơn `.btn`
+     nên chữ bị lấy màu sáng của nền tối. Đặt lại màu ở đây; các biến thể bên dưới (cùng độ ưu tiên, viết sau) vẫn thắng. */
+  .ui .btn { color: var(--color-text); }
   .btn.p { background: var(--color-dark); color: var(--color-text-on-dark); border-color: var(--color-dark); }
   .btn.a { background: var(--color-accent); color: var(--color-accent-contrast); border-color: var(--color-accent); }
   .btn.d { color: var(--color-danger); border-color: var(--color-danger-border); }

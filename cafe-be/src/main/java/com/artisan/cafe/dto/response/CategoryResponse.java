@@ -11,4 +11,6 @@ public class CategoryResponse {
     private String name;
     private String description;
     private String imageUrl;
+    private boolean active;
+    private int displayOrder;
 }

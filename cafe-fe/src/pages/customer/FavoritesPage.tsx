@@ -80,7 +80,7 @@ export function FavoritesPage() {
               <div className="grow col g6">
                 <Link className="b7" to={`/menu/${item.productId}`}>{item.name}</Link>
                 <div className="sb">
-                  <span className={`b ${item.status === 'ACTIVE' ? 'g' : 'y'}`}>{item.status}</span>
+                  <span className={`b ${item.status === 'ACTIVE' ? 'g' : 'y'}`}>{productStatusLabel(item.status)}</span>
                   <button type="button" className="btn s" onClick={() => void handleRemove(item.productId)}>
                     Bỏ thích
                   </button>
@@ -93,3 +93,4 @@ export function FavoritesPage() {
     </main>
   );
 }
+import { productStatusLabel } from '../../utils/labels';

@@ -7,7 +7,7 @@ import { crmService } from '../../services/admin/crm.service';
 import { useSession } from '../../stores/session';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
-import { paymentStatusLabel } from '../../utils/labels';
+import { orderChannelLabel, orderSourceLabel, orderStatusLabel, paymentStatusLabel } from '../../utils/labels';
 
 export function AdminOrdersPage() {
   const [params, setParams] = useSearchParams();
@@ -105,8 +105,8 @@ export function AdminOrdersPage() {
                   >
                     <b>{o.code}</b>
                     <span>{formatDateTime(o.createdAt)}</span>
-                    <span>{o.channel} · {o.cashierName ?? o.source}</span>
-                    <span className={`b ${o.status === 'COMPLETED' ? 'g' : 'u'}`}>{o.status}</span>
+                    <span>{orderChannelLabel(o.channel)} · {o.cashierName ?? orderSourceLabel(o.source)}</span>
+                    <span className={`b ${o.status === 'COMPLETED' ? 'g' : 'u'}`}>{orderStatusLabel(o.status)}</span>
                     <span className="r">{formatVnd(o.netRevenue)}</span>
                   </button>
                 ))}
@@ -116,7 +116,7 @@ export function AdminOrdersPage() {
             {selected ? (
               <aside className="s card col" aria-label="Chi tiết đơn">
                 <h2>{selected.code}</h2>
-                <p className="sm mut">{formatDateTime(selected.createdAt)} · {selected.channel} · {selected.cashierName ?? selected.source}</p>
+                <p className="sm mut">{formatDateTime(selected.createdAt)} · {orderChannelLabel(selected.channel)} · {selected.cashierName ?? orderSourceLabel(selected.source)}</p>
                 <div className="sb"><span>Tạm tính</span><span className="num">{formatVnd(selected.subtotal)}</span></div>
                 <div className="sb"><span>Giảm giá</span><span className="num">{formatVnd(selected.discountAmount)}</span></div>
                 <div className="sb"><span>Giảm bằng điểm</span><span className="num">{formatVnd(selected.pointsDiscount)}</span></div>

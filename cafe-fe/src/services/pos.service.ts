@@ -1,6 +1,6 @@
 import { http } from './http';
 import type { PageResponse } from '../types/api';
-import type { CustomerProfile, OrderChannel, OrderItemRequest, VnpayCreateResponse } from '../types/customer';
+import type { CustomerProfile, OrderChannel, OrderItemRequest, RegistrationSentResponse, VnpayCreateResponse } from '../types/customer';
 import type {
   ApprovalResponse,
   CashShiftResponse,
@@ -31,6 +31,14 @@ export const posService = {
 
   async createCustomer(payload: PosCustomerCreateRequest): Promise<CustomerProfile> {
     return (await http.post<CustomerProfile>('/api/pos/customers', payload)).data;
+  },
+
+  async updateCustomerEmail(id: number, email: string): Promise<CustomerProfile> {
+    return (await http.put<CustomerProfile>(`/api/pos/customers/${id}/email`, { email })).data;
+  },
+
+  async resendCustomerActivation(id: number): Promise<RegistrationSentResponse> {
+    return (await http.post<RegistrationSentResponse>(`/api/pos/customers/${id}/activation/resend`)).data;
   },
 
   async attachCustomer(orderId: number, customerId: number | null): Promise<PosOrderResponse> {

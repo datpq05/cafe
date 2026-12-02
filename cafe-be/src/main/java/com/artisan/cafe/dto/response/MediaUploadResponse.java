@@ -11,4 +11,8 @@ public class MediaUploadResponse {
     private final String filename;
     private final String contentType;
     private final long size;
+    private final String provider;
+    private final String publicId;
+    private final Integer width;
+    private final Integer height;
 }

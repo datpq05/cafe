@@ -52,6 +52,10 @@ abstract class OrderTestBase {
         r.add("spring.flyway.placeholders.app_password", () -> "app-test");
         r.add("spring.flyway.placeholders.app_user", () -> "cafe_be_app");
         r.add("app.jwt.secret", () -> "khoa-chi-dung-cho-kiem-thu-0123456789");
+        // application.yaml nạp ../.env của máy dev: cố định các giá trị có trong .env để test không phụ thuộc máy chạy
+        // (không gọi Cloudinary thật, MoMo dùng loại giao dịch mặc định).
+        r.add("app.media.cloudinary-url", () -> "");
+        r.add("app.momo.request-type", () -> "captureWallet");
     }
 
     @Autowired

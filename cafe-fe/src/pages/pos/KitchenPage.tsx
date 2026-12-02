@@ -72,6 +72,10 @@ export function KitchenPage() {
     }
   }
 
+  const activeTickets = (query.data ?? []).filter((ticket) =>
+    ticket.items.some((i) => i.kitchenStatus === 'QUEUED' || i.kitchenStatus === 'PREPARING'),
+  );
+
   return (
     <>
       <div className="head">
@@ -99,11 +103,11 @@ export function KitchenPage() {
         <Skeleton title="Đang tải hàng chờ pha chế" />
       ) : query.isError ? (
         <ErrorState description={query.error.message} onRetry={() => void query.refetch()} />
-      ) : !query.data.length ? (
+      ) : !activeTickets.length ? (
         <EmptyState title="Không có đơn cần pha" description="Đơn mới xác nhận sẽ tự động hiện tại đây." />
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 14 }}>
-          {query.data.map((ticket) => {
+          {activeTickets.map((ticket) => {
             const hasQueued = ticket.items.some((i) => i.kitchenStatus === 'QUEUED');
             const hasPreparing = ticket.items.some((i) => i.kitchenStatus === 'PREPARING');
             return (

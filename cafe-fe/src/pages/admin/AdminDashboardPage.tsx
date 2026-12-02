@@ -6,7 +6,7 @@ import { ErrorState, Skeleton } from '../../components/ui';
 import { dashboardService } from '../../services/admin/dashboard.service';
 import { useSession } from '../../stores/session';
 import type { DashboardPeriod } from '../../types/admin-dashboard';
-import { paymentMethodLabel } from '../../utils/labels';
+import { paymentMethodLabel, paymentProviderLabel } from '../../utils/labels';
 import { formatVnd } from '../../utils/money';
 
 export function AdminDashboardPage() {
@@ -76,7 +76,7 @@ export function AdminDashboardPage() {
       <section className="card col">
         <h2>Doanh thu theo kênh thanh toán</h2>
         {!d.paymentRevenue?.length ? <p className="mut">Chưa có doanh thu thanh toán.</p> : d.paymentRevenue.map((p) => <div key={`${p.method}-${p.provider ?? ''}`} className="col g6">
-          <div className="sb"><span>{paymentMethodLabel(p.method)}{p.provider ? ` · ${p.provider}` : ''}</span><b>{formatVnd(p.revenue)}</b></div>
+          <div className="sb"><span>{paymentMethodLabel(p.method)}{p.provider ? ` · ${paymentProviderLabel(p.provider)}` : ''}</span><b>{formatVnd(p.revenue)}</b></div>
           <div className="bar" role="meter" aria-label={`Tỷ trọng ${paymentMethodLabel(p.method)}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={d.revenue > 0 ? Math.max(0, Math.min(100, p.revenue / d.revenue * 100)) : 0}><span style={{ display: 'block', width: `${d.revenue > 0 ? Math.max(0, Math.min(100, p.revenue / d.revenue * 100)) : 0}%`, background: 'var(--color-accent)', height: 8 }} /></div>
         </div>)}
       </section>

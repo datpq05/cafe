@@ -96,6 +96,7 @@ class PublicOrderTests extends OrderTestBase {
         if (qr != null) {
             body.put("qrToken", qr.toString());
         }
+        body.put("guestPhone", "0900000001");
         body.put("items", List.of(lines));
         return body;
     }
@@ -139,6 +140,14 @@ class PublicOrderTests extends OrderTestBase {
         mvc.perform(get("/api/public/orders/" + UUID.randomUUID())).andExpect(status().isNotFound());
         mvc.perform(get("/api/public/orders/khong-phai-uuid")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/public/tables/" + UUID.randomUUID())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void guestOrderRequiresPhoneWhenNotLoggedIn() throws Exception {
+        Map<String, Object> body = web("TAKEAWAY", null, line(latteS, 1));
+        body.remove("guestPhone");
+        order(body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
 
     @Test

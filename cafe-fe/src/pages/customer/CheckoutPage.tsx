@@ -45,11 +45,16 @@ export function CheckoutPage() {
 
   const createKeyRef = useRef<string>(createIdempotencyKey());
   const lastPayload = useRef('');
+  const missingGuestPhone = !session && !guestPhone.trim();
   const pendingQueries = lines.some((l) => l.query.isPending);
   const unavailable = lines.some(l => !l.query.isPending && (l.query.isError || l.product?.status !== 'ACTIVE' || l.product?.availableForSale === false || !l.product?.variants.some(v => v.id === l.line.variantId)));
 
   async function handleCreateOrder() {
     if (!cartItems.length || unavailable || invalidPoints || (!legacy && !quote.ready)) return;
+    if (missingGuestPhone) {
+      setErrorMsg('Vui lòng nhập số điện thoại để đặt món.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg('');
     setPriceChangedMsg('');
@@ -202,8 +207,20 @@ export function CheckoutPage() {
             <label className="f">Tên khách hàng
               <input className="in" value={guestName} onChange={(e) => setGuestName(e.target.value)} />
             </label>
-            <label className="f">Số điện thoại
-              <input className="in" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
+            <label className="f">{session ? 'Số điện thoại' : 'Số điện thoại *'}
+              <input
+                className="in"
+                type="tel"
+                required={!session}
+                value={guestPhone}
+                onChange={(e) => setGuestPhone(e.target.value)}
+                placeholder={!session ? 'Nhập số điện thoại để theo dõi & tích điểm' : undefined}
+              />
+              {!session && (
+                <small className="mut">
+                  Đơn hàng sẽ tự động đồng bộ khi bạn đăng nhập hoặc đăng ký bằng số điện thoại này.
+                </small>
+              )}
             </label>
             <label className="f">Ghi chú đơn hàng
               <input className="in" value={note} onChange={(e) => setNote(e.target.value)} />

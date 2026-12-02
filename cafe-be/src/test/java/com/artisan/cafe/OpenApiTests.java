@@ -11,6 +11,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OpenApiTests extends IntegrationTestBase {
 
     @Test
+    void mediaContractIsDocumented() throws Exception {
+        var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        var upload = api.at("/paths/~1api~1admin~1media/post");
+        assertThat(upload.path("parameters").toString()).contains("kind", "PRODUCT", "CATEGORY");
+        assertThat(upload.path("responses").toString()).contains("201", "413", "502");
+        for (String field : List.of("provider", "publicId", "width", "height")) {
+            assertThat(api.at("/components/schemas/MediaUploadResponse/properties").has(field)).isTrue();
+        }
+        assertThat(api.at("/components/schemas/CategoryResponse/properties").has("active")).isTrue();
+        assertThat(api.at("/components/schemas/CategoryResponse/properties").has("displayOrder")).isTrue();
+    }
+
+    @Test
     void posAddItemsDocumentsRequiredIdempotencyHeader() throws Exception {
         var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
@@ -98,6 +112,7 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/admin/attendances/approve-day", "/api/admin/attendances/{id}/overtime",
             "/api/me/attendances", "/api/me/check-in", "/api/me/check-out",
             "/api/customer/auth/otp", "/api/customer/auth/otp/verify",
+            "/api/customer/auth/register", "/api/customer/auth/register/verify", "/api/customer/auth/activate",
             "/api/customer/auth/login", "/api/customer/auth/password/reset",
             "/api/customer/me", "/api/customer/me/password",
             "/api/customer/orders", "/api/customer/orders/{id}",
@@ -107,7 +122,7 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/customer/favorites", "/api/customer/favorites/{productId}",
             "/api/customer/notifications", "/api/customer/notifications/read",
             "/api/customer/reviews",
-            "/api/pos/customers", "/api/pos/orders/{id}/customer",
+            "/api/pos/customers", "/api/pos/customers/{id}/email", "/api/pos/customers/{id}/activation/resend", "/api/pos/orders/{id}/customer",
             "/api/pos/orders/{id}/promotions/available",
             "/api/pos/orders/{id}/promotion", "/api/pos/orders/{id}/points", "/api/pos/orders/{id}/voucher",
             "/api/public/orders/{guestToken}/promotion", "/api/public/orders/{guestToken}/points",

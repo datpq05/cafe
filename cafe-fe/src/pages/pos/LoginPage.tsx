@@ -1,6 +1,8 @@
 import { matchPath, Navigate, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { posPages, adminPages } from '../../app/navigation';
+import { LOGIN_COVER_URL } from '../../app/brand';
+import { imageUrl } from '../../utils/image';
 import { useLogin } from '../../hooks/useLogin';
 import { useSession } from '../../stores/session';
 import type { LoginRequest } from '../../types/auth';
@@ -21,9 +23,19 @@ export function LoginPage() {
   }
   return (
     <div className="ui" style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap' }}>
-      <section style={{ flex: '1 1 420px', background: 'var(--color-dark)', color: 'var(--color-text-on-dark)', padding: 56, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 32 }}>
+      {/* Ảnh chỉ để trang trí nên đặt làm nền; lớp phủ tối giữ chữ trắng đủ tương phản */}
+      <section style={{
+        flex: '1 1 420px', minHeight: 260, color: 'var(--color-text-on-dark)', padding: 56,
+        display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 32,
+        backgroundColor: 'var(--color-dark)',
+        backgroundImage: `linear-gradient(180deg, color-mix(in srgb, var(--color-dark) 55%, transparent) 0%, color-mix(in srgb, var(--color-dark) 25%, transparent) 45%, color-mix(in srgb, var(--color-dark) 85%, transparent) 100%), url("${imageUrl(LOGIN_COVER_URL, { w: 1200, h: 1600 })}")`,
+        backgroundSize: 'cover', backgroundPosition: 'center',
+      }}>
         <span className="serif" style={{ fontSize: 28, letterSpacing: 4, fontWeight: 700 }}>ARTISAN</span>
-        <p>Hệ thống quản lý quán cà phê</p>
+        <div className="col g6">
+          <p className="serif" style={{ fontSize: 26, lineHeight: 1.25, fontWeight: 700, maxWidth: 420 }}>Mỗi ly cà phê, một ca làm trọn vẹn.</p>
+          <p style={{ color: 'var(--color-text-on-dark-muted)' }}>Hệ thống quản lý quán cà phê</p>
+        </div>
       </section>
       <section style={{ flex: '1 1 420px', padding: 56, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <form className="col" style={{ maxWidth: 420, width: '100%' }}

@@ -1,6 +1,6 @@
 # Chạy: docker compose up -d --wait
 # Không cần .env: mặc định user/password database là cafe/cafe. Muốn đổi thì chép .env.example thành .env.
-# Lần đầu tự tạo database cafe_be, chạy migration (database/migrations) và nạp dữ liệu mẫu (database/seed).
+# Chỉ dùng MỘT database: cafe_be (CAFE_DB_NAME). Lần đầu tự chạy migration (database/migrations) và nạp dữ liệu mẫu (database/seed).
 # BE/FE chạy local, xem phần comment bên dưới.
 name: database # giữ tên cũ để dùng lại volume dữ liệu đã có
 
@@ -8,13 +8,20 @@ x-db-env: &db-env # tài khoản chủ sở hữu lược đồ, dùng chung cho
   PGHOST: db
   PGUSER: ${CAFE_DB_USER:-cafe}
   PGPASSWORD: ${CAFE_DB_PASSWORD:-cafe}
+  PGDATABASE: ${CAFE_DB_NAME:-cafe_be} # database duy nhất của ứng dụng
 
 services:
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   db:
     image: postgres:16-alpine
     container_name: cafe-db
     environment:
-      POSTGRES_DB: ${CAFE_DB_NAME:-cafe}
+      POSTGRES_DB: ${CAFE_DB_NAME:-cafe_be}
       POSTGRES_USER: ${CAFE_DB_USER:-cafe}
       POSTGRES_PASSWORD: ${CAFE_DB_PASSWORD:-cafe}
       TZ: Asia/Ho_Chi_Minh
@@ -29,7 +36,7 @@ services:
       timeout: 3s
       retries: 30
 
-  db-init: # tạo database cafe_be nếu chưa có
+  db-init: # tạo database ứng dụng nếu chưa có (volume cũ từng được tạo với POSTGRES_DB khác)
     image: postgres:16-alpine
     depends_on:
       db:
@@ -39,7 +46,7 @@ services:
       - sh
       - -c
       - |
-        echo "SELECT 'CREATE DATABASE cafe_be' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'cafe_be') \gexec" | psql -v ON_ERROR_STOP=1 -d postgres
+        echo "SELECT format('CREATE DATABASE %I', '$$PGDATABASE') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '$$PGDATABASE') \gexec" | psql -v ON_ERROR_STOP=1 -d postgres
     restart: "no"
 
   # Cùng migration và callback với Flyway của backend, nên backend khởi động sau sẽ thấy lược đồ đã cập nhật.
@@ -52,7 +59,7 @@ services:
       - ./database/migrations:/flyway/migrations:ro
       - ./cafe-be/src/main/resources/db/callback:/flyway/callback:ro
     command:
-      - -url=jdbc:postgresql://db:5432/cafe_be
+      - -url=jdbc:postgresql://db:5432/${CAFE_DB_NAME:-cafe_be}
       - -user=${CAFE_DB_USER:-cafe}
       - -password=${CAFE_DB_PASSWORD:-cafe}
       - -locations=filesystem:/flyway/migrations,filesystem:/flyway/callback
@@ -73,10 +80,10 @@ services:
       - sh
       - -c
       - |
-        if [ "$$(psql -d cafe_be -tAc 'SELECT EXISTS (SELECT 1 FROM employees)')" = t ]; then
-          echo "cafe_be đã có dữ liệu, bỏ qua seed"
+        if [ "$$(psql -tAc 'SELECT EXISTS (SELECT 1 FROM employees)')" = t ]; then
+          echo "$$PGDATABASE đã có dữ liệu, bỏ qua seed"
         else
-          psql -v ON_ERROR_STOP=1 -q --single-transaction -d cafe_be -f /seed/seed.sql && echo "Đã nạp dữ liệu mẫu"
+          psql -v ON_ERROR_STOP=1 -q --single-transaction -f /seed/seed.sql && echo "Đã nạp dữ liệu mẫu vào $$PGDATABASE"
         fi
     restart: "no"
 

@@ -27,7 +27,7 @@ class ReviewR2Tests extends OrderTestBase {
         var cart = takeaway(line(variant, 1), line(variant, 1));
         send("/api/public/quote", null, cart, null).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PRODUCT_UNAVAILABLE"));
-        send("/api/public/orders", null, cart, UUID.randomUUID()).andExpect(status().isConflict());
+        send("/api/public/orders", null, withGuestPhone(cart), UUID.randomUUID()).andExpect(status().isConflict());
         create(cashier, cart).andExpect(status().isCreated()).andExpect(jsonPath("$.warnings[0]").exists());
         cart.put("pos", true);
         send("/api/public/quote", cashier, cart, null).andExpect(status().isOk()).andExpect(jsonPath("$.warnings[0]").exists());
@@ -42,18 +42,18 @@ class ReviewR2Tests extends OrderTestBase {
         var cart = takeaway(line(variant, 2));
         send("/api/public/quote", null, cart, null).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-        send("/api/public/orders", null, cart, UUID.randomUUID()).andExpect(status().isBadRequest())
+        send("/api/public/orders", null, withGuestPhone(cart), UUID.randomUUID()).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         create(cashier, cart).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         var twoLines = takeaway(line(variant, 1), line(variant, 1));
         send("/api/public/quote", null, twoLines, null).andExpect(status().isBadRequest());
-        send("/api/public/orders", null, twoLines, UUID.randomUUID()).andExpect(status().isBadRequest());
+        send("/api/public/orders", null, withGuestPhone(twoLines), UUID.randomUUID()).andExpect(status().isBadRequest());
         long group = fixtures.optionGroup(Fixtures.unique("R2"), "TOPPING", 0, 1);
         fixtures.attachOptionGroup(product, group);
         long expensive = fixtures.optionValue(group, "Lớn", Long.MAX_VALUE);
         var optionCart = takeaway(line(variant, 1, expensive));
         send("/api/public/quote", null, optionCart, null).andExpect(status().isBadRequest());
-        send("/api/public/orders", null, optionCart, UUID.randomUUID()).andExpect(status().isBadRequest());
+        send("/api/public/orders", null, withGuestPhone(optionCart), UUID.randomUUID()).andExpect(status().isBadRequest());
         String code = Fixtures.unique("PROMO");
         owner.sql("""
                 INSERT INTO promotions (name, code, kind, value, starts_at, ends_at)
@@ -64,7 +64,13 @@ class ReviewR2Tests extends OrderTestBase {
         long expected = BigDecimal.valueOf(Long.MAX_VALUE / 2 + 1).multiply(new BigDecimal("0.15")).longValue();
         send("/api/public/quote", null, one, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.promotionDiscount").value(expected));
-        send("/api/public/orders", null, one, UUID.randomUUID()).andExpect(status().isCreated());
+        send("/api/public/orders", null, withGuestPhone(one), UUID.randomUUID()).andExpect(status().isCreated());
+    }
+
+    private static Map<String, Object> withGuestPhone(Map<String, Object> body) {
+        var copy = new java.util.LinkedHashMap<>(body);
+        copy.put("guestPhone", "0900000005");
+        return copy;
     }
 
     @Test

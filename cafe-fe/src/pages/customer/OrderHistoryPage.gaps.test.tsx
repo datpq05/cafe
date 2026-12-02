@@ -22,6 +22,8 @@ it('tải chi tiết đơn riêng với phiên khách và hiển thị món, tr�
   );
   useCustomerSession.getState().login({ accessToken: 'customer-token', expiresAt: '2099-01-01T00:00:00Z', customer: {} as never });
   render(<Providers><MemoryRouter><OrderHistoryPage /></MemoryRouter></Providers>);
+  expect(screen.queryByLabelText(/guestToken/i)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Nhận đơn' })).toBeNull();
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Chi tiết' }));
   const dialog = await screen.findByRole('dialog');

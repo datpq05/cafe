@@ -80,8 +80,8 @@ it('trang chủ hiển thị bán chạy, món mới và thích món khi chưa �
   await user.click(await screen.findByRole('button', { name: 'Yêu thích' }));
 
   expect(await screen.findByRole('heading', { name: 'Đăng nhập khách hàng' })).toBeTruthy();
-  await user.click(screen.getByRole('tab', { name: 'Bằng mật khẩu' }));
-  await user.type(screen.getByLabelText('Số điện thoại'), '0909');
+  await user.click(screen.getByRole('tab', { name: 'Đăng nhập' }));
+  await user.type(screen.getByLabelText('Số điện thoại'), '0909123456');
   await user.type(screen.getByLabelText('Mật khẩu'), 'secret123');
   await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
