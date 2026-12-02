@@ -81,3 +81,11 @@ Ngày 02/12/2026 · Chủ dự án chọn 2 luồng: (1) khách tự đăng ký 
   `GET /api/pos/customers`), gửi lại email kích hoạt. Khách đã kích hoạt → `409 CUSTOMER_ALREADY_REGISTERED`.
 - `POST /api/pos/customers/{id}/activation/resend` không có body → `202 { "sent": true, "expiresInSeconds": 600, "maskedEmail": "..." }`.
 - Khách trả về ở POS/admin có thêm: `email`, `activated` (boolean), `registeredByStaff` (boolean).
+
+## Quyết định sau review bảo mật (02/12/2026)
+
+- **Mục 4 (đăng ký tiết lộ trạng thái số/email) — chấp nhận rủi ro, giữ thông báo cụ thể.** Thông tin lộ ra chỉ là
+  "số/email này có phải khách của quán", không lộ điểm, tên hay đơn. Thông báo cụ thể giúp khách do quầy tạo biết cần
+  dùng email đã đăng ký hoặc nhờ quầy, tránh dồn việc cho nhân viên. Giảm thiểu: giới hạn gửi mã theo IP (mục 2),
+  theo số điện thoại và email; luồng Quên mật khẩu trả phản hồi giống nhau cho mọi trường hợp (mục 3).
+  Xem lại nếu phát hiện dò hàng loạt trong nhật ký.
