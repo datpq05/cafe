@@ -27,16 +27,25 @@ SELECT e.id, e.hired_on, v.t, v.a, v.d, v.al FROM (VALUES
 ) v(c, t, a, d, al) JOIN employees e ON e.code = v.c;
 
 -- Thực đơn
-INSERT INTO categories (name, display_order) VALUES ('Cà phê', 1), ('Trà', 2), ('Trà sữa', 3), ('Đá xay', 4), ('Nước ép', 5), ('Bánh ngọt', 6), ('Bánh mặn', 7), ('Sữa chua', 8);
+-- Ảnh: Pexels (giấy phép Pexels) lưu trên Cloudinary; nguồn từng ảnh ở docs/menu-images.md, tải lại bằng scripts/dev/seed-menu-images.py
+INSERT INTO categories (name, display_order, image_url) VALUES
+  ('Cà phê', 1, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196826/artisan-cafe/products/cf03.jpg'),
+  ('Trà', 2, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196830/artisan-cafe/products/tr01.jpg'),
+  ('Trà sữa', 3, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196835/artisan-cafe/products/ts01.jpg'),
+  ('Đá xay', 4, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196843/artisan-cafe/products/dx02.jpg'),
+  ('Nước ép', 5, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196845/artisan-cafe/products/ne01.jpg'),
+  ('Bánh ngọt', 6, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196852/artisan-cafe/products/ba03.jpg'),
+  ('Bánh mặn', 7, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196854/artisan-cafe/products/bm01.jpg'),
+  ('Sữa chua', 8, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196859/artisan-cafe/products/sc02.jpg');
 INSERT INTO products (category_id, sku, name, badge, station, image_url)
 SELECT c.id, v.sku, v.n, v.b, CASE WHEN v.cat LIKE 'Bánh%' THEN 'BAKERY' ELSE 'BAR' END, v.img FROM (VALUES
-  ('Cà phê', 'CF01', 'Cà phê sữa đá', 'BEST', NULL), ('Cà phê', 'CF02', 'Bạc xỉu', NULL, NULL), ('Cà phê', 'CF03', 'Artisan Latte', 'BEST', '/images/artisan-latte.jpg'),
-  ('Cà phê', 'CF04', 'Caramel Macchiato', NULL, '/images/caramel-macchiato.jpg'), ('Cà phê', 'CF05', 'Espresso Tonic', 'POPULAR', NULL),
-  ('Trà', 'TR01', 'Trà đào cam sả', NULL, NULL), ('Trà', 'TR02', 'Trà vải', NULL, NULL), ('Trà', 'TR03', 'Matcha latte đá', NULL, NULL),
-  ('Trà sữa', 'TS01', 'Trà sữa oolong', 'NEW', '/images/oolong-milk-tea.jpg'), ('Trà sữa', 'TS02', 'Trà sữa đường đen', 'BEST', NULL), ('Trà sữa', 'TS03', 'Trà sữa lài', NULL, NULL),
-  ('Đá xay', 'DX01', 'Cookie đá xay', NULL, NULL), ('Đá xay', 'DX02', 'Matcha đá xay', NULL, NULL), ('Nước ép', 'NE01', 'Nước cam', NULL, NULL), ('Nước ép', 'NE02', 'Nước dưa hấu', NULL, NULL),
-  ('Bánh ngọt', 'BA01', 'Bánh su matcha', NULL, '/images/matcha-puff.jpg'), ('Bánh ngọt', 'BA02', 'Croissant hạnh nhân', NULL, NULL), ('Bánh ngọt', 'BA03', 'Tiramisu', NULL, NULL),
-  ('Bánh mặn', 'BM01', 'Bánh mì phô mai', NULL, NULL), ('Bánh mặn', 'BM02', 'Sandwich gà', NULL, NULL), ('Sữa chua', 'SC01', 'Sữa chua đá', NULL, NULL), ('Sữa chua', 'SC02', 'Sữa chua trái cây', NULL, NULL)
+  ('Cà phê', 'CF01', 'Cà phê sữa đá', 'BEST', 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196823/artisan-cafe/products/cf01.jpg'), ('Cà phê', 'CF02', 'Bạc xỉu', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196824/artisan-cafe/products/cf02.jpg'), ('Cà phê', 'CF03', 'Artisan Latte', 'BEST', 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196826/artisan-cafe/products/cf03.jpg'),
+  ('Cà phê', 'CF04', 'Caramel Macchiato', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196827/artisan-cafe/products/cf04.jpg'), ('Cà phê', 'CF05', 'Espresso Tonic', 'POPULAR', 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196829/artisan-cafe/products/cf05.jpg'),
+  ('Trà', 'TR01', 'Trà đào cam sả', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196830/artisan-cafe/products/tr01.jpg'), ('Trà', 'TR02', 'Trà vải', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196832/artisan-cafe/products/tr02.jpg'), ('Trà', 'TR03', 'Matcha latte đá', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196834/artisan-cafe/products/tr03.jpg'),
+  ('Trà sữa', 'TS01', 'Trà sữa oolong', 'NEW', 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196835/artisan-cafe/products/ts01.jpg'), ('Trà sữa', 'TS02', 'Trà sữa đường đen', 'BEST', 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196838/artisan-cafe/products/ts02.jpg'), ('Trà sữa', 'TS03', 'Trà sữa lài', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196840/artisan-cafe/products/ts03.jpg'),
+  ('Đá xay', 'DX01', 'Cookie đá xay', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196841/artisan-cafe/products/dx01.jpg'), ('Đá xay', 'DX02', 'Matcha đá xay', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196843/artisan-cafe/products/dx02.jpg'), ('Nước ép', 'NE01', 'Nước cam', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196845/artisan-cafe/products/ne01.jpg'), ('Nước ép', 'NE02', 'Nước dưa hấu', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196847/artisan-cafe/products/ne02.jpg'),
+  ('Bánh ngọt', 'BA01', 'Bánh su matcha', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196849/artisan-cafe/products/ba01.jpg'), ('Bánh ngọt', 'BA02', 'Croissant hạnh nhân', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196851/artisan-cafe/products/ba02.jpg'), ('Bánh ngọt', 'BA03', 'Tiramisu', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196852/artisan-cafe/products/ba03.jpg'),
+  ('Bánh mặn', 'BM01', 'Bánh mì phô mai', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196854/artisan-cafe/products/bm01.jpg'), ('Bánh mặn', 'BM02', 'Sandwich gà', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196855/artisan-cafe/products/bm02.jpg'), ('Sữa chua', 'SC01', 'Sữa chua đá', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196857/artisan-cafe/products/sc01.jpg'), ('Sữa chua', 'SC02', 'Sữa chua trái cây', NULL, 'https://res.cloudinary.com/dzvxgyg88/image/upload/v1796196859/artisan-cafe/products/sc02.jpg')
 ) v(cat, sku, n, b, img) JOIN categories c ON c.name = v.cat;
 UPDATE products SET status = 'SOLD_OUT' WHERE sku = 'BA03';
 INSERT INTO product_variants (product_id, name, price)
