@@ -1,0 +1,61 @@
+\chapter{Tình huống thường gặp}
+\section{Thanh toán và phục vụ}
+\subsection{Khách đã trả MoMo nhưng màn hình chưa báo}
+\textbf{Tình huống:} Khách đã hoàn tất trên ví, POS hoặc web vẫn đang chờ.
+\textbf{Cách xử lý:} Kiểm tra trạng thái giao dịch, chờ tra cứu hoặc nhờ quản lý đối chiếu trước khi thu lại.
+\begin{rangbuoc}Chỉ ghi nhận sau xác nhận hợp lệ; một giao dịch cổng chờ tại một thời điểm.\end{rangbuoc}
+\subsection{Mất mạng khi đang thu tiền}
+\textbf{Tình huống:} Không rõ lần bấm thu đã thành công chưa.
+\textbf{Cách xử lý:} Khi mạng phục hồi, mở lại đơn và kiểm tra giao dịch trước khi thử lại; nếu vẫn không rõ, nhờ quản lý đối chiếu.
+\begin{rangbuoc}Hệ thống có cơ chế chống ghi trùng khi thử lại cùng yêu cầu; không giả định mọi lần bấm mới đều là cùng yêu cầu. Không bán hàng ngoại tuyến.\end{rangbuoc}
+\subsection{Hoàn tiền một phần}
+\textbf{Tình huống:} Khách cần hoàn một món trong đơn đã trả.
+\textbf{Cách xử lý:} Mở hóa đơn, kiểm tra số còn hoàn, chọn \textbf{Hoàn tiền} và nhờ quản lý duyệt.
+\begin{rangbuoc}Không vượt số đã thu; hoàn qua đúng cổng gốc. Sau hoàn một phần, đơn có thể vẫn \textbf{Đã thanh toán}.\end{rangbuoc}
+\subsection{Khách muốn tách hóa đơn}
+\textbf{Tình huống:} Nhiều người muốn trả riêng.
+\textbf{Cách xử lý:} Mở màn tách/gộp, chọn món để tách hoặc chia tiền theo lựa chọn được hỗ trợ; đối chiếu các phần.
+\begin{rangbuoc}Tổng các phần không đổi; thao tác phụ thuộc trạng thái đơn và quyền.\end{rangbuoc}
+\subsection{Món hết giữa chừng}
+\textbf{Tình huống:} Món trong giỏ đã hết hoặc ngoài giờ khi xác nhận.
+\textbf{Cách xử lý:} Chọn món khác, cập nhật giỏ và kiểm tra giá mới; thu ngân báo khách nếu POS cảnh báo thiếu nguyên liệu.
+\begin{rangbuoc}Món \textbf{Tạm hết} hoặc ngoài giờ không được bán. Web có thể từ chối thiếu nguyên liệu, trong khi POS cảnh báo.\end{rangbuoc}
+\subsection{Hủy món đã gửi pha}
+\textbf{Tình huống:} Khách đổi ý sau khi món được gửi cho quầy.
+\textbf{Cách xử lý:} Mở đơn, chọn \textbf{Hủy món (PIN)} và nhờ quản lý duyệt.\begin{rangbuoc}Hủy món đã gửi pha cần quyền quản lý hoặc PIN; PIN sai 5 lần khóa 5 phút.\end{rangbuoc}
+\subsection{Gọi thêm sau khi đã thanh toán}
+\textbf{Tình huống:} Khách tại bàn muốn gọi thêm sau khi đã trả.
+\textbf{Cách xử lý:} Mở đơn, chọn \textbf{Gọi thêm món}, kiểm tra đơn mới cùng bàn.\begin{rangbuoc}Không sửa trực tiếp đơn đã trả; đơn tiếp theo chỉ mở theo điều kiện cho đơn tại chỗ chưa kết thúc.\end{rangbuoc}
+\section{Tài khoản và nhân sự}
+\subsection{Khách quên mật khẩu}
+\textbf{Tình huống:} Khách không nhớ mật khẩu.
+\textbf{Cách xử lý:} Chọn \textbf{Quên mật khẩu}, kiểm tra email đã xác thực, nhập mã và đặt mật khẩu mới.\begin{rangbuoc}Phản hồi gửi mã không tiết lộ số có tài khoản hay không.\end{rangbuoc}
+\subsection{Khách do quầy tạo muốn đăng nhập}
+\textbf{Tình huống:} Khách có điểm nhưng chưa có mật khẩu.
+\textbf{Cách xử lý:} Quầy xác minh và thêm email nếu thiếu, gửi lại email kích hoạt; khách nhập mã và đặt mật khẩu.\begin{rangbuoc}Email phải khớp hồ sơ chưa kích hoạt; điểm và lịch sử cũ được giữ.\end{rangbuoc}
+\subsection{Nhân viên quên chấm ra}
+\textbf{Tình huống:} Lượt chấm công còn thiếu giờ ra.
+\textbf{Cách xử lý:} Báo quản lý, mở \textbf{Chấm công}, chọn \textbf{Sửa công / tăng ca}, nhập giờ và lý do trước khi duyệt.\begin{rangbuoc}Công đã duyệt không được sửa trực tiếp; sửa công phải có lý do.\end{rangbuoc}
+\subsection{Yêu cầu tạm ứng bị từ chối}
+\textbf{Tình huống:} Nhân viên không gửi được hoặc yêu cầu không được duyệt.
+\textbf{Cách xử lý:} Kiểm tra trạng thái, lý do và hạn mức với chủ quán; nếu cần gửi yêu cầu phù hợp mới.\begin{rangbuoc}Hạn mức theo \textbf{Cài đặt}; mặc định 1.000.000 VND mỗi yêu cầu, quản lý đổi được.\end{rangbuoc}
+\section{Kho và ca két}
+\subsection{Lệch két khi chốt ca}
+\textbf{Tình huống:} Số tiền đếm khác số hệ thống sau khi nhập xong.
+\textbf{Cách xử lý:} Kiểm đếm lại, đối chiếu thu, hoàn và chi; ghi lý do và bàn giao, đề nghị duyệt khi cần.\begin{rangbuoc}Chênh lệch tuyệt đối từ mặc định 10.000 VND phải ghi lý do; quản lý đổi được tại \textbf{Cài đặt}.\end{rangbuoc}
+\subsection{Sai số lượng phiếu nhập đã ghi sổ}
+\textbf{Tình huống:} Phát hiện nhầm lượng sau khi ghi sổ.
+\textbf{Cách xử lý:} Không sửa phiếu gốc; lập phiếu điều chỉnh có lý do và nhờ người có quyền ghi sổ.\begin{rangbuoc}Phiếu đã ghi sổ bị khóa; điều chỉnh phải được truy vết.\end{rangbuoc}
+\subsection{Phiếu kiểm kho có chênh lệch}
+\textbf{Tình huống:} Số đếm sau khi gửi khác tồn tại thời điểm đếm.
+\textbf{Cách xử lý:} Tìm nguyên nhân, ghi lý do và trình người có quyền duyệt; kiểm tra cảnh báo hao hụt.\begin{rangbuoc}Phiếu kiểm đã gửi không sửa trực tiếp; ngưỡng cảnh báo theo \textbf{Cài đặt}.\end{rangbuoc}
+\chapter{Thuật ngữ}
+\begin{description}[leftmargin=4cm,style=nextline]
+\item[POS] Màn bán hàng và thu tiền tại quầy.
+\item[KDS] Màn hàng chờ pha chế, nhận phiếu và cập nhật tiến trình món.
+\item[PIN] Mã số bảo vệ thao tác nhạy cảm, do người có thẩm quyền sử dụng.
+\item[Kiểm mù] Nhập số thực đếm trước khi hệ thống hiển thị số dùng để đối chiếu.
+\item[Ghi sổ] Xác nhận phiếu để phản ánh biến động kho vào sổ; phiếu sau đó bị khóa.
+\item[Đơn gọi thêm] Đơn mới liên kết đơn tại chỗ trước đó khi đơn cũ đã sẵn sàng hoặc đã trả và đủ điều kiện.
+\item[Đối chiếu] So sánh thông tin giữa chứng từ, tiền thực tế và trạng thái hệ thống để tìm chênh lệch.
+\end{description}

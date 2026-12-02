@@ -1,0 +1,41 @@
+\chapter{Giá trị mặc định trong Cài đặt}
+Các giá trị dưới đây là mặc định khi khởi tạo; quản lý có quyền có thể đổi tại \textbf{Cài đặt}. Kiểm tra giá trị thực tế trước khi áp dụng. Riêng giá trị \texttt{null} được ghi theo yêu cầu là ``Chưa đặt — phải cấu hình trước khi dùng''; với tên máy in, điều này chỉ áp dụng nếu muốn dùng cấu hình tên máy in đó, không có nghĩa toàn bộ hệ thống không thể in.
+\begin{longtable}{p{4.3cm}p{2.7cm}p{4.2cm}p{2.5cm}}
+\toprule Khóa & Mặc định & Ý nghĩa & Khu vực ảnh hưởng\\\midrule\endhead
+\path{store.name} & Artisan & Tên quán & Thông tin quán\\
+\path{store.open_time} & 07:00 & Giờ mở cửa & Giờ hẹn\\
+\path{store.close_time} & 22:00 & Giờ đóng cửa & Giờ hẹn\\
+\path{order.prep_minutes} & 10 & Thời gian pha dự kiến, phút & KDS, theo dõi\\
+\path{order.allow_dine_in} & true & Cho bán tại chỗ & Đặt hàng\\
+\path{order.allow_takeaway} & true & Cho bán mang đi & Đặt hàng\\
+\path{loyalty.vnd_per_point} & 10000 & Số tiền chi để được 1 điểm & Tích điểm\\
+\path{loyalty.vnd_per_point_redeemed} & 100 & Giá trị 1 điểm khi đổi & Thanh toán\\
+\path{cash.reason_threshold} & 10000 & Lệch két từ mức này phải ghi lý do & Ca két\\
+\path{tax.rate_percent} & Chưa đặt — phải cấu hình trước khi dùng & Thuế suất trên hóa đơn, chờ kế toán xác nhận & Hóa đơn\\
+\path{payroll.insurance_employee_percent} & Chưa đặt — phải cấu hình trước khi dùng & Tỷ lệ bảo hiểm phần nhân viên & Lương\\
+\path{payroll.insurance_employer_percent} & Chưa đặt — phải cấu hình trước khi dùng & Tỷ lệ bảo hiểm phần quán & Lương\\
+\path{payroll.overtime_percent} & 150 & Hệ số tăng ca ngày thường (\%) & Lương\\
+\path{attendance.grace_minutes} & 5 & Số phút trễ được bỏ qua & Chấm công\\
+\path{order.takeaway_prepaid} & true & Đơn mang đi phải trả trước & Bán hàng\\
+\path{order.web_expire_minutes} & 30 & Thời gian hết hạn đơn web, phút & Đơn web\\
+\path{payment.vnpay_expire_minutes} & 15 & Thời gian hết hạn VNPAY, phút & Thanh toán\\
+\path{attendance.allowed_ips} & [] & Danh sách IP Wi-Fi cho phép; rỗng thì bỏ qua & Chấm công\\
+\path{attendance.early_minutes} & 60 & Số phút trước giờ bắt đầu ca được gắn ca khi chấm vào & Chấm công\\
+\path{payroll.advance_request_max_vnd} & 1000000 & Số tiền tối đa mỗi yêu cầu tạm ứng, VND & Lương\\
+\path{printer.receipt_name} & Chưa đặt — phải cấu hình trước khi dùng & Tên máy in hóa đơn & In hóa đơn\\
+\path{printer.paper_width_mm} & 80 & Khổ giấy máy in hóa đơn; chọn 58 hoặc 80 mm & In hóa đơn\\
+\path{printer.auto_print_on_payment} & false & Tự in hóa đơn khi thanh toán & In hóa đơn\\
+\path{printer.kitchen_name} & Chưa đặt — phải cấu hình trước khi dùng & Tên máy in pha chế & In pha chế\\
+\path{inventory.stocktake_loss_limit_percent} & 2 & Định mức hao hụt theo giá trị cho một phiếu kiểm kho, \% & Kiểm kho\\
+\bottomrule
+\end{longtable}
+Nguồn mặc định: \nguon{database/migrations/V1__foundation.sql}, \nguon{database/migrations/V11__orders_foundation.sql}, \nguon{database/migrations/V12__hr.sql}, \nguon{database/migrations/V18__payslip_delivery_and_advance_requests.sql}, \nguon{database/migrations/V19__printer_settings_and_stocktake_loss.sql}. \texttt{true} là bật, \texttt{false} là tắt.
+\section{Giới hạn ngoài bảng Cài đặt}
+\begin{rangbuoc}
+\begin{itemize}
+\item Mã email 6 số, hạn 10 phút, sai 5 lần phải xin lại; tối đa 5 mã/10 phút theo số điện thoại hoặc email; mặc định 20 mã/giờ theo IP, thay đổi bằng cấu hình hệ thống. Nguồn: \nguon{specs/020-customer-email-registration/spec.md}, \nguon{cafe-be/src/main/resources/application.yaml}.
+\item Hạn giao dịch MoMo mặc định 15 phút, có thể đổi bằng cấu hình hệ thống: \nguon{cafe-be/src/main/resources/application.yaml}.
+\item PIN sai 5 lần bị khóa 5 phút: \nguon{specs/003-orders/spec.md}.
+\item Ảnh món PNG, JPEG hoặc WebP; tối đa mặc định 5 MiB theo cấu hình hệ thống: \nguon{specs/018-cloudinary-media/spec.md}, \nguon{cafe-be/src/main/resources/application.yaml}.
+\end{itemize}
+\end{rangbuoc}

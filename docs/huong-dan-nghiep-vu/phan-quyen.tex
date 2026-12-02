@@ -1,0 +1,21 @@
+\section{Bảng quyền theo menu}
+Bảng sau là quyền mở menu từ \nguon{cafe-fe/src/app/navigation.ts}, không bảo đảm quyền với từng nút bên trong. Ký hiệu: C = Chủ quán; Q = Quản lý; T = Thu ngân; P = Pha chế; V = Phục vụ. Dấu * nghĩa là quyền mẫu cần PIN. \textbf{Nguồn quyền mẫu là migration V1}, không phải dữ liệu khách mẫu trong \nguon{database/seed/seed.sql}; phân quyền thực tế có thể đã thay đổi.
+\begin{longtable}{p{4.7cm}p{5.1cm}p{4.2cm}}
+\toprule Menu & Mã quyền & Vai trò mẫu\\\midrule\endhead
+POS: Bán hàng; Bàn; Đơn & \texttt{ORDER\_CREATE} & C, Q, T, V\\
+POS: Pha chế & \texttt{KITCHEN\_UPDATE} & C, Q, T, P, V\\
+POS: Hóa đơn & \texttt{ORDER\_PAYMENT} & C, Q, T\\
+POS: Chốt ca & \texttt{CASH\_SHIFT} & C, Q, T\\
+Tổng quan; Xếp ca; Chấm công & \texttt{SHIFT\_MANAGE} & C, Q\\
+Đơn hàng & \texttt{ORDER\_CREATE} & C, Q, T, V\\
+Khách hàng; Món; Danh mục, topping; Công thức; Khuyến mãi & \texttt{PRODUCT\_MANAGE} & C, Q\\
+Tồn kho; Nhập kho; Kiểm kho; Xuất hủy; Nhà cung cấp & \texttt{STOCK\_MANAGE} & C, Q, P*\\
+Nhân viên; Phân quyền; Cài đặt & \texttt{USER\_MANAGE} & C\\
+Bảng lương & \texttt{PAYROLL\_VIEW} & C, Q*\\
+Doanh thu; Lãi lỗ; Hiệu quả món; Thu chi; Hóa đơn điện tử; Nhật ký & \texttt{REPORT\_VIEW} & C, Q*\\
+Ca két & \texttt{CASH\_APPROVE} & C, Q\\
+\bottomrule
+\end{longtable}
+\begin{rangbuoc}
+Thu ngân cần duyệt PIN cho hủy món đã gửi pha, hoàn tiền và giảm giá tay; quản lý mẫu cần PIN chủ quán đối với quyền lương và báo cáo được đánh dấu *. Pha chế mẫu có quyền quản lý kho cần PIN. Không suy ra quyền duyệt phiếu kho, chốt lương hoặc duyệt két chỉ từ quyền mở menu. Nguồn: \nguon{database/migrations/V1__foundation.sql}.
+\end{rangbuoc}

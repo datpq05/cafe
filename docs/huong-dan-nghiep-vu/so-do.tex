@@ -1,0 +1,35 @@
+\section{Sơ đồ chuyển trạng thái}
+Mũi tên thể hiện chuyển trạng thái, không thay thế kiểm tra quyền và điều kiện trên từng đơn.
+\subsection{Đơn hàng}
+\begin{center}
+\begin{tikzpicture}[node distance=7mm and 5mm, every node/.style={draw,rounded corners,align=center,minimum height=8mm,font=\small}, every path/.style={-{Stealth}}]
+\node (a) {Mới}; \node[right=of a] (b) {Đã nhận}; \node[right=of b] (c) {Đang pha}; \node[right=of c] (d) {Sẵn sàng}; \node[right=of d] (e) {Hoàn thành};
+\node[below=15mm of c] (x) {Đã hủy};
+\draw (a)--(b); \draw (b)--(c); \draw (c)--(d); \draw (d)--(e);
+\draw (a.south) |- (x.west); \draw (b.south) |- (x.west); \draw (c)--(x); \draw (d.south) |- (x.east);
+\end{tikzpicture}
+\end{center}
+\begin{rangbuoc}Nhánh hủy cần thỏa điều kiện thanh toán và duyệt. Không hủy khi còn giao dịch đang chờ hoặc đã thanh toán chưa xử lý hoàn; hoàn thành và đã hủy là trạng thái kết thúc. Nguồn: \nguon{database/migrations/V7__sales_rules.sql}.\end{rangbuoc}
+\subsection{Thanh toán: trạng thái giao dịch và trạng thái đơn}
+\begin{center}
+\begin{tikzpicture}[node distance=12mm and 12mm, every node/.style={draw,rounded corners,align=center,font=\small,minimum height=8mm},every path/.style={-{Stealth}}]
+\node (p) {Đang chờ}; \node[right=of p] (paid) {Đã thanh toán}; \node[below=of p] (f) {Thất bại}; \node[right=of paid] (r) {Đã hoàn tiền};
+\draw (p)--(paid); \draw (p)--(f); \draw (f)--node[draw=none,fill=white,font=\scriptsize]{thành công đến muộn}(paid); \draw (paid)--(r);
+\end{tikzpicture}
+\end{center}
+\begin{rangbuoc}Đây là chuyển trạng thái \emph{giao dịch cổng}: giao dịch mới bắt đầu \textbf{Đang chờ}; thành công đến muộn chỉ được ghi khi đơn và số tiền còn cho phép. \textbf{Chưa trả} là trạng thái thanh toán của đơn, không phải trạng thái khởi đầu giao dịch cổng. Thanh toán tiền mặt có thể được ghi trực tiếp; trạng thái đơn được hệ thống tính từ giao dịch và hoàn tiền. Nguồn: \nguon{database/migrations/V10__vnpay.sql}, \nguon{database/migrations/V7__sales_rules.sql}.\end{rangbuoc}
+\subsection{Phiếu kho}
+\begin{center}
+\begin{tikzpicture}[node distance=13mm and 13mm,every node/.style={draw,rounded corners,align=center,font=\small},every path/.style={-{Stealth}}]
+\node (a) {Nháp}; \node[right=of a] (b) {Chờ duyệt}; \node[right=of b] (c) {Đã ghi sổ}; \node[below=of b] (d) {Đã hủy};
+\draw (a)--(b); \draw (b)--(c); \draw (a)--(d); \draw (b)--(d);
+\end{tikzpicture}
+\end{center}
+\begin{rangbuoc}Đây là luồng gửi duyệt, đặc biệt của phiếu kiểm; một số loại phiếu có thể ghi sổ trực tiếp từ nháp theo nghiệp vụ và quyền. Phiếu kiểm đã gửi không quay về nháp; đã ghi sổ không sửa trực tiếp. Nguồn: \nguon{database/migrations/V5__inventory.sql}, \nguon{database/migrations/V22__review_order_and_stock_guards.sql}.\end{rangbuoc}
+\subsection{Kỳ lương}
+\begin{center}
+\begin{tikzpicture}[node distance=14mm,every node/.style={draw,rounded corners,font=\small},every path/.style={-{Stealth}}]
+\node (a) {Nháp}; \node[right=of a] (b) {Đã chốt}; \node[right=of b] (c) {Đã trả}; \draw (a)--(b); \draw (b)--(c);
+\end{tikzpicture}
+\end{center}
+\begin{rangbuoc}Phải chốt trước khi trả; kỳ đã chốt không sửa trực tiếp. Nguồn: \nguon{database/migrations/V18__payslip_delivery_and_advance_requests.sql}.\end{rangbuoc}
