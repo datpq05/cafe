@@ -29,6 +29,8 @@ public interface PayrollService {
 
     byte[] exportExcel(long id);
 
+    void requireAdvanceAccess();
+
     CashTransactionEntry createAdvance(long employeeId, CreateAdvanceRequest request);
 
     SendPayslipsResponse sendPayslips(long periodId);

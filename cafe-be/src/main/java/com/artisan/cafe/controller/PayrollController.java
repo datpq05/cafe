@@ -1,6 +1,7 @@
 package com.artisan.cafe.controller;
 
 import com.artisan.cafe.configuration.CurrentUser;
+import com.artisan.cafe.configuration.IdempotencyRequest;
 import com.artisan.cafe.dto.request.CreateAdvanceRequest;
 import com.artisan.cafe.dto.request.CreatePayrollPeriodRequest;
 import com.artisan.cafe.dto.request.PatchPayslipRequest;
@@ -10,8 +11,14 @@ import com.artisan.cafe.dto.response.PayrollPeriodResponse;
 import com.artisan.cafe.dto.response.PayslipResponse;
 import com.artisan.cafe.dto.response.SendPayslipsResponse;
 import com.artisan.cafe.service.CashTransactionWriter.CashTransactionEntry;
+import com.artisan.cafe.service.IdempotencyService;
 import com.artisan.cafe.service.PayrollService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -35,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PayrollController {
 
     private final PayrollService service;
+    private final IdempotencyService idempotency;
 
     @GetMapping("/api/admin/payrolls")
     @Operation(summary = "Danh sách các kỳ lương")
@@ -91,10 +99,17 @@ public class PayrollController {
     }
 
     @PostMapping("/api/admin/employees/{id}/advances")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Tạo phiếu chi tạm ứng lương cho nhân viên")
-    public CashTransactionEntry createAdvance(@PathVariable long id, @Valid @RequestBody CreateAdvanceRequest request) {
-        return service.createAdvance(id, request);
+    @PreAuthorize("hasAuthority('PAYROLL_FINALIZE')")
+    @Operation(summary = "Tạo phiếu chi tạm ứng lương cho nhân viên",
+            parameters = @Parameter(name = IdempotencyRequest.HEADER, in = ParameterIn.HEADER, required = true,
+                    schema = @Schema(type = "string", format = "uuid")))
+    @ApiResponse(responseCode = "201", description = "Phiếu chi tạm ứng đã tạo",
+            content = @Content(schema = @Schema(implementation = CashTransactionEntry.class)))
+    public ResponseEntity<?> createAdvance(@Parameter(hidden = true) IdempotencyRequest key,
+                                          @PathVariable long id,
+                                          @Valid @RequestBody CreateAdvanceRequest request) throws Throwable {
+        return idempotency.execute(key, service::requireAdvanceAccess,
+                () -> ResponseEntity.status(HttpStatus.CREATED).body(service.createAdvance(id, request)));
     }
 
     @GetMapping("/api/me/payslips")

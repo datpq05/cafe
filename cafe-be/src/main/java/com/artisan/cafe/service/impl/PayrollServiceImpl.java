@@ -255,6 +255,12 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     @Override
+    @PreAuthorize("hasAuthority('PAYROLL_FINALIZE')")
+    public void requireAdvanceAccess() {
+        // Kiểm quyền cả khi phát lại kết quả đã lưu theo Idempotency-Key.
+    }
+
+    @Override
     @Transactional
     @PreAuthorize("hasAuthority('PAYROLL_FINALIZE')")
     public CashTransactionEntry createAdvance(long employeeId, CreateAdvanceRequest request) {

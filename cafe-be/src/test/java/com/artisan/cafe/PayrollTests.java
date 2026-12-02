@@ -1,6 +1,7 @@
 package com.artisan.cafe;
 
 import java.io.ByteArrayInputStream;
+import java.util.UUID;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -219,6 +220,7 @@ class PayrollTests extends IntegrationTestBase {
         // 8. API tạm ứng của chủ quán
         mvc.perform(post("/api/admin/employees/" + t3Id + "/advances")
                         .header("Authorization", chu)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fund\": \"BANK\", \"amount\": 150000, \"note\": \"Tạm ứng thử\"}"))
                 .andExpect(status().isCreated())
