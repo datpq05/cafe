@@ -31,7 +31,7 @@ class OpenApiTests extends IntegrationTestBase {
         for (String property : List.of("PublicCreateOrderRequest/cupName", "PublicOrderResponse/timeline",
                 "PublicOrderResponse/estimatedWaitMinutes", "PublicOrderResponse/estimatedPoints",
                 "CustomerProfileResponse/unreadNotificationCount", "CustomerProfileResponse/invoiceEmail",
-                "OrderResponse/guestToken", "CustomerLoyaltyResponse/tierProgressPercent",
+                "OrderResponse/guestToken", "OrderResponse/pointsDiscount", "CustomerLoyaltyResponse/tierProgressPercent",
                 "CustomerLoyaltyResponse/pointsToCheapestReward", "KitchenOrderResponse/pickupAt",
                 "EInvoiceResponse/buyerAddress")) {
             String[] parts = property.split("/");

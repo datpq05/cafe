@@ -30,6 +30,32 @@ class CustomerCanvasTests extends IntegrationTestBase {
     }
 
     @Test
+    void customerOrderHistoryIncludesRedeemedPointsDiscount() throws Exception {
+        long id = customer();
+        long employee = Long.parseLong(ownerValue("SELECT id FROM employees LIMIT 1"));
+        owner("INSERT INTO points_ledger (customer_id, created_by, kind, points, reason) VALUES ("
+                + id + ", " + employee + ", 'ADJUST', 50, 'R2 test')");
+        long variant = Long.parseLong(ownerValue("""
+                SELECT pv.id FROM product_variants pv JOIN products p ON p.id = pv.product_id
+                WHERE p.sku = 'A1' AND pv.name = 'M'"""));
+        String body = mvc.perform(post("/api/public/orders").header("Authorization", bearer(id))
+                .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"channel":"TAKEAWAY","points":50,"items":[{"variantId":%d,"quantity":1}]}
+                        """.formatted(variant))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String guestToken = json.readTree(body).path("guestToken").asString();
+        long orderId = Long.parseLong(ownerValue("SELECT id FROM orders WHERE guest_token = '" + guestToken + "'"));
+        long discount = Long.parseLong(ownerValue("SELECT points_discount FROM orders WHERE id = " + orderId));
+        assertThat(discount).isPositive();
+        mvc.perform(get("/api/customer/orders/" + orderId).header("Authorization", bearer(id)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pointsDiscount").value(discount));
+        mvc.perform(get("/api/customer/orders").header("Authorization", bearer(id)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].pointsDiscount").value(discount));
+        mvc.perform(get("/api/customer/orders/" + orderId).header("Authorization", bearer(customer())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void profileBirthdayPasswordAndUnreadCountArePrivateAndValidated() throws Exception {
         long id = customer(), other = customer();
         String auth = bearer(id);
@@ -78,7 +104,8 @@ class CustomerCanvasTests extends IntegrationTestBase {
         String guestToken = json.readTree(body).path("guestToken").asString();
         long orderId = Long.parseLong(ownerValue("SELECT id FROM orders WHERE guest_token = '" + guestToken + "'"));
         mvc.perform(get("/api/customer/orders/" + orderId).header("Authorization", bearer(id)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.guestToken").value(guestToken));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.guestToken").value(guestToken))
+                .andExpect(jsonPath("$.pointsDiscount").value(0));
         mvc.perform(get("/api/customer/orders").header("Authorization", bearer(id)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].guestToken").value(guestToken));
         mvc.perform(get("/api/customer/orders/" + orderId).header("Authorization", bearer(other)))

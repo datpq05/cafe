@@ -24,6 +24,7 @@ import com.artisan.cafe.repository.ProductAdminReader.OptionScaleInput;
 import com.artisan.cafe.repository.ProductVariantRepository;
 import com.artisan.cafe.repository.RecipeItemRepository;
 import com.artisan.cafe.service.RecipeService;
+import com.artisan.cafe.utils.RecipeCosts;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -145,8 +146,7 @@ public class RecipeServiceImpl implements RecipeService {
         for (RecipeItem r : rows) {
             IngredientCostRow ing = ings.get(r.getIngredientId());
             // Nhân ở độ chính xác gốc; làm tròn HALF_UP từng dòng về VND rồi cộng các dòng áp dụng.
-            long lineCost = r.getQuantity().multiply(ing.getLastUnitCost())
-                    .setScale(0, RoundingMode.HALF_UP).longValueExact();
+            long lineCost = RecipeCosts.line(r.getQuantity(), ing.getLastUnitCost());
             itemDtos.add(mapper.toRecipeItem(r, ing, lineCost));
             if (r.getAppliesTo() != RecipeAppliesTo.TAKEAWAY) {
                 dineInCost = Math.addExact(dineInCost, lineCost);

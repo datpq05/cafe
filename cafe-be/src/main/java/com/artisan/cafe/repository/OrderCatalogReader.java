@@ -4,12 +4,15 @@ import com.artisan.cafe.common.enums.OptionGroupKind;
 import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.dto.response.MenuOptionGroupResponse;
 import com.artisan.cafe.dto.response.OptionValueResponse;
+import com.artisan.cafe.dto.request.OrderItemRequest;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -89,13 +92,40 @@ public class OrderCatalogReader {
         return found;
     }
 
-    /** Tên món đang không đủ nguyên liệu ở kênh này theo v_variant_availability. */
-    public List<String> productsOutOfStock(Collection<Long> variantIds, String channel) {
-        return jdbc.sql("""
-                        SELECT DISTINCT p.name FROM v_variant_availability a JOIN products p ON p.id = a.product_id
-                        WHERE a.variant_id IN (:ids) AND a.channel = :channel AND NOT a.available
-                        ORDER BY p.name""")
-                .param("ids", variantIds).param("channel", channel).query(String.class).list();
+    /** Cùng định lượng với deduct_order_item: scale nhỏ nhất, cộng công thức tùy chọn. */
+    public List<String> productsOutOfStock(List<OrderItemRequest> lines, String channel) {
+        Map<Long, BigDecimal> totals = new HashMap<>();
+        Map<Long, BigDecimal> stock = new HashMap<>();
+        Map<Long, Set<String>> names = new HashMap<>();
+        for (OrderItemRequest line : lines) {
+            List<Long> options = line.getOptionValueIds().isEmpty() ? List.of(-1L) : line.getOptionValueIds();
+            jdbc.sql("""
+                    SELECT q.ingredient_id, sum(q.qty) AS qty, g.on_hand, p.name, p.auto_sold_out
+                    FROM (
+                      SELECT r.ingredient_id, r.quantity * :quantity *
+                        coalesce((SELECT min(s.percent) FROM option_scales s
+                                  WHERE s.option_value_id IN (:options) AND s.ingredient_id = r.ingredient_id), 100) / 100 AS qty
+                      FROM recipe_items r WHERE r.variant_id = :variant AND r.applies_to IN ('ALL', :channel)
+                      UNION ALL
+                      SELECT r.ingredient_id, r.quantity * :quantity
+                      FROM option_recipe_items r WHERE r.option_value_id IN (:options)
+                    ) q JOIN ingredients g ON g.id = q.ingredient_id
+                    JOIN product_variants v ON v.id = :variant JOIN products p ON p.id = v.product_id
+                    GROUP BY q.ingredient_id, g.on_hand, p.name, p.auto_sold_out
+                    HAVING sum(q.qty) > 0
+                    """).param("quantity", line.getQuantity()).param("options", options)
+                    .param("variant", line.getVariantId()).param("channel", channel)
+                    .query(row -> {
+                        long id = row.getLong("ingredient_id");
+                        totals.merge(id, row.getBigDecimal("qty"), BigDecimal::add);
+                        stock.put(id, row.getBigDecimal("on_hand"));
+                        if (row.getBoolean("auto_sold_out")) {
+                            names.computeIfAbsent(id, ignored -> new java.util.TreeSet<>()).add(row.getString("name"));
+                        }
+                    });
+        }
+        return totals.entrySet().stream().filter(e -> e.getValue().compareTo(stock.get(e.getKey())) > 0)
+                .flatMap(e -> names.getOrDefault(e.getKey(), Set.of()).stream()).distinct().sorted().toList();
     }
 
     @Getter

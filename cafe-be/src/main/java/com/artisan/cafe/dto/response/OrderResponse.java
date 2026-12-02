@@ -18,6 +18,8 @@ public class OrderResponse extends OrderSummaryResponse {
     /** Capability theo dõi chỉ được bổ sung ở service khách sau khi kiểm tra sở hữu. */
     private UUID guestToken;
     private String note;
+    /** Số tiền VND đã giảm khi đổi điểm. */
+    private long pointsDiscount;
     private String cancelReason;
     private OffsetDateTime completedAt;
     private List<OrderItemResponse> items = new ArrayList<>();
