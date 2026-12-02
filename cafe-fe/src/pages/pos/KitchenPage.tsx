@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, Skeleton, Switch, Tabs } from '../../components
 import { posService } from '../../services/pos.service';
 import { createStompRealtimeClient, REALTIME_TOPICS } from '../../services/realtime';
 import { useSession } from '../../stores/session';
-import { formatTime } from '../../utils/datetime';
+import { formatDateTime, formatTime } from '../../utils/datetime';
 import { kitchenStatusLabel } from '../../utils/labels';
 
 export function KitchenPage() {
@@ -124,11 +124,14 @@ export function KitchenPage() {
                     <span className="b u">{formatTime(ticket.createdAt)}</span>
                   )}
                 </div>
+                {ticket.pickupAt && <p className="note">Giờ lấy: {formatDateTime(ticket.pickupAt)}</p>}
+                {ticket.cupName && <p className="note">Tên trên ly: {ticket.cupName}</p>}
                 <ul className="col g6" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
                   {ticket.items.map((item) => (
                     <li key={item.id} className="sb" style={{ fontWeight: 600 }}>
                       <span>
                         {item.quantity} × {item.productName} ({item.variantName})
+                        {item.options ? ` · ${item.options}` : ''}
                         {item.note ? ` · ${item.note}` : ''}
                       </span>
                       <span className="b">{kitchenStatusLabel(item.kitchenStatus)}</span>

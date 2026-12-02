@@ -104,11 +104,13 @@ export function LoyaltyPage() {
             <b style={{ fontSize: 36 }}>{loyalty.pointsBalance} điểm</b>
             <span className="b">{loyalty.currentTier.name}</span>
           </div>
+          {loyalty.tierProgressPercent != null && <div className="bar" role="progressbar" aria-label="Tiến độ hạng thành viên" aria-valuemin={0} aria-valuemax={100} aria-valuenow={loyalty.tierProgressPercent}><i style={{ width: `${loyalty.tierProgressPercent}%` }} /></div>}
           <span className="sm">
             {loyalty.nextTier
               ? `Còn ${formatVnd(loyalty.amountToNextTier)} để lên hạng ${loyalty.nextTier.name}`
               : 'Bạn đang ở hạng cao nhất'}
           </span>
+          {loyalty.pointsToCheapestReward != null && <span className="sm">{loyalty.pointsToCheapestReward === 0 ? 'Bạn đã đủ điểm đổi quà' : `Còn ${loyalty.pointsToCheapestReward} điểm để đổi quà`}</span>}
         </section>
 
         <Tabs

@@ -28,7 +28,7 @@ export function ProductGrid({ products, onSelect, onQuickAdd }: GridProps) {
         </div>
         <div className="sb">
           <span className="num b7">{variant && formatVnd(variant.price)}</span>
-          <button type="button" className="back" disabled={!available} aria-label={`Thêm ${product.name} vào giỏ`} onClick={() => onQuickAdd(product)}><Plus aria-hidden="true" /></button>
+          <button type="button" className="back" disabled={!available} aria-label={`Thêm ${product.name} vào giỏ`} onClick={() => product.optionGroups?.length ? onSelect(product.id) : onQuickAdd(product)}><Plus aria-hidden="true" /></button>
         </div>
       </article>;
     })}

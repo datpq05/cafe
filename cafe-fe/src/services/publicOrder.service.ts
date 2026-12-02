@@ -1,5 +1,6 @@
 import { http } from './http';
 import { useCustomerSession } from '../stores/customerSession';
+import type { CartQuote, CartQuoteRequest } from '../types/menu';
 import type {
   PaymentGatewayOption,
   PublicCreateOrderRequest,
@@ -15,11 +16,16 @@ function optionalCustomerHeaders(): Record<string, string> | undefined {
 }
 
 export const publicOrderService = {
+  async quote(payload: CartQuoteRequest, signal?: AbortSignal): Promise<CartQuote> {
+    return (await http.post<CartQuote>('/api/public/quote', payload, {
+      signal, headers: optionalCustomerHeaders(),
+    })).data;
+  },
   async lookupTable(qrToken: string, signal?: AbortSignal): Promise<PublicTableResponse> {
     return (await http.get<PublicTableResponse>(`/api/public/tables/${encodeURIComponent(qrToken)}`, { signal })).data;
   },
 
-  async createOrder(payload: PublicCreateOrderRequest, idempotencyKey: string): Promise<PublicOrderResponse> {
+  async createOrder(payload: PublicCreateOrderRequest & { promotionCode?: string; points?: number; cupName?: string }, idempotencyKey: string): Promise<PublicOrderResponse> {
     return (await http.post<PublicOrderResponse>('/api/public/orders', payload, {
       idempotencyKey,
       headers: optionalCustomerHeaders(),

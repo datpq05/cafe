@@ -84,6 +84,8 @@ it('tìm SĐT, gắn khách, hiển thị ưu đãi hạng và xác nhận đổ
   await user.type(screen.getByLabelText('Số điện thoại khách'), customer.phone);
   await user.click(screen.getByRole('button', { name: 'Tìm khách' }));
   await user.click(await screen.findByRole('button', { name: /Gắn Khách thử/ }));
+  // Đợi danh sách kết quả tìm kiếm đóng, nếu không nút "Gắn …" cũng khớp chữ hạng/điểm.
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Gắn Khách thử/ })).toBeNull());
   expect(await screen.findByText(/Vàng · 240 điểm/)).toBeTruthy();
   expect(await screen.findByText(/Ưu đãi hạng/)).toBeTruthy();
   await user.type(screen.getByLabelText('Số điểm đổi'), '40');

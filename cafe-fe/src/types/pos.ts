@@ -1,4 +1,28 @@
-import type { CustomerOrderResponse, KitchenStatus, OrderChannel, OrderSource, OrderStatus, PaymentStatus } from './customer';
+import type { CustomerOrderResponse, KitchenStatus, OrderChannel, OrderItemRequest, OrderSource, OrderStatus, PaymentStatus } from './customer';
+
+export interface PosOptionGroup {
+  id: number;
+  name: string;
+  required: boolean;
+  minSelect: number;
+  maxSelect: number;
+  values: { id: number; name: string; price: number; available: boolean; default: boolean }[];
+}
+
+export interface PosQuoteRequest {
+  channel: OrderChannel;
+  pos: true;
+  items: OrderItemRequest[];
+}
+
+export interface PosQuoteResponse {
+  items: { variantId: number; quantity: number; unitPrice: number; lineTotal: number }[];
+  subtotal: number;
+  promotionDiscount: number;
+  pointsDiscount: number;
+  total: number;
+  warnings: string[];
+}
 
 export interface PosCustomerCreateRequest {
   fullName: string;
@@ -59,6 +83,8 @@ export interface OrderPaymentSummary {
 export interface PosOrderResponse extends CustomerOrderResponse {
   warnings?: string[];
   payments: OrderPaymentSummary[];
+  pickupAt?: string | null;
+  cupName?: string | null;
 }
 
 export interface KitchenItemResponse {
@@ -80,6 +106,8 @@ export interface KitchenOrderResponse {
   queueNumber: number | null;
   overdue: boolean;
   createdAt: string;
+  pickupAt?: string | null;
+  cupName?: string | null;
   items: KitchenItemResponse[];
 }
 

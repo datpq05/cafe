@@ -133,6 +133,8 @@ export function PosOrdersPage() {
                 <span className="sm mut">
                   {o.channel === 'DINE_IN' ? `Bàn ${o.tableCode ?? ''}` : `Mang đi #${o.queueNumber ?? '--'}`} · {formatDateTime(o.createdAt)}
                 </span>
+                {o.pickupAt && <span className="sm mut">Giờ lấy: {formatDateTime(o.pickupAt)}</span>}
+                {o.cupName && <span className="sm mut">Tên trên ly: {o.cupName}</span>}
                 <span className="b7 num">{formatVnd(o.total)}</span>
                 <div className="row">
                   {canConfirm && (
@@ -264,6 +266,8 @@ function OrderItems({ order, canCreate, canPay }: { order: PosOrderResponse; can
         </div>
       </div>
       {!editor && !cancel && error}
+      {order.pickupAt && <p className="note">Giờ lấy: {formatDateTime(order.pickupAt)}</p>}
+      {order.cupName && <p className="note">Tên trên ly: {order.cupName}</p>}
       {order.warnings?.length ? <p role="status" className="note y">{order.warnings.join('; ')}</p> : null}
       {!order.items.length && <p className="note">Đơn chưa có món.</p>}
       {order.items.map(item => (

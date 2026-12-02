@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui';
 import { customerService } from '../../services/customer.service';
@@ -14,6 +14,15 @@ export function NotificationsPage() {
     queryKey: ['customer-notifications'],
     queryFn: ({ signal }) => customerService.notifications(signal),
     enabled: Boolean(session),
+  });
+  const markRead = useMutation({
+    mutationFn: () => customerService.markNotificationsRead(),
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['customer-notifications'] }),
+        qc.invalidateQueries({ queryKey: ['customer-me'] }),
+      ]);
+    },
   });
 
   if (!session) {
@@ -49,22 +58,18 @@ export function NotificationsPage() {
     );
   }
 
-  async function markAllRead() {
-    await customerService.markNotificationsRead();
-    await qc.invalidateQueries({ queryKey: ['customer-notifications'] });
-  }
-
   return (
     <main className="ph">
       <div className="scr">
         <div className="sb">
           <h1>Thông báo</h1>
           {notifQuery.data.some((n) => !n.readAt) && (
-            <button type="button" className="btn s" onClick={() => void markAllRead()}>
+            <button type="button" className="btn s" disabled={markRead.isPending} onClick={() => markRead.mutate()}>
               Đánh dấu đã đọc tất cả
             </button>
           )}
         </div>
+        {markRead.isError && <p role="alert">{markRead.error.message}</p>}
 
         {!notifQuery.data.length ? (
           <EmptyState title="Chưa có thông báo nào" description="Các cập nhật mới về đơn và ưu đãi sẽ hiển thị tại đây." />

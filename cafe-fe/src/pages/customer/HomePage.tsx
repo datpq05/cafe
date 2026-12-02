@@ -14,8 +14,13 @@ export function HomePage() {
   const productsQuery = useProducts({ page: 0, size: 20 });
 
   const loyaltyQuery = useQuery({
-    queryKey: ['customer-loyalty-home'],
+    queryKey: ['customer-loyalty'],
     queryFn: ({ signal }) => customerService.loyalty(signal),
+    enabled: Boolean(session),
+  });
+  const meQuery = useQuery({
+    queryKey: ['customer-me'],
+    queryFn: ({ signal }) => customerService.me(signal),
     enabled: Boolean(session),
   });
 
@@ -41,7 +46,7 @@ export function HomePage() {
         <div className="scr">
           <div className="sb">
             <h1 className="serif b7" style={{ fontSize: 22, letterSpacing: 3 }}>ARTISAN</h1>
-            {session && <Link className="btn s" to="/notifications">Thông báo</Link>}
+            {session && <Link className="btn s" to="/notifications">Thông báo{meQuery.data?.unreadNotificationCount != null ? ` (${meQuery.data.unreadNotificationCount} chưa đọc)` : ''}</Link>}
           </div>
           <p className="mut sm">Cà phê rang xay & bánh ngọt tươi mỗi ngày</p>
           {qrTable && (
@@ -61,6 +66,17 @@ export function HomePage() {
                 </span>
                 <span className="acc b7">Điểm & Quà</span>
               </Link>
+              {loyaltyQuery.isPending && <p>Đang tải điểm thành viên...</p>}
+              {loyaltyQuery.isError && <p role="alert">{loyaltyQuery.error.message}</p>}
+              {loyaltyQuery.data?.tierProgressPercent != null && (
+                <div className="col g6">
+                  <div className="bar" role="progressbar" aria-label="Tiến độ hạng thành viên" aria-valuemin={0} aria-valuemax={100} aria-valuenow={loyaltyQuery.data.tierProgressPercent}>
+                    <i style={{ width: `${loyaltyQuery.data.tierProgressPercent}%` }} />
+                  </div>
+                  <span className="sm">{loyaltyQuery.data.nextTier ? `Còn ${formatVnd(loyaltyQuery.data.amountToNextTier)} chi tiêu để lên hạng ${loyaltyQuery.data.nextTier.name}` : 'Bạn đang ở hạng cao nhất'}</span>
+                </div>
+              )}
+              {meQuery.isError && <p role="alert">{meQuery.error.message}</p>}
               <Link className="btn" to="/favorites">Yêu thích</Link>
             </>
           ) : (

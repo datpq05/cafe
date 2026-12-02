@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { EmptyState, ErrorState, Skeleton, Toast } from '../../components/ui';
 import { customerService } from '../../services/customer.service';
@@ -81,6 +81,25 @@ function ProfileDetails({
   const [address, setAddress] = useState(profile.address ?? '');
   const [taxCode, setTaxCode] = useState(profile.taxCode ?? '');
   const [companyName, setCompanyName] = useState(profile.companyName ?? '');
+  const [birthday, setBirthday] = useState(profile.birthday ?? '');
+  const [invoiceEmail, setInvoiceEmail] = useState(profile.invoiceEmail ?? '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const qc = useQueryClient();
+  const passwordMutation = useMutation({
+    mutationFn: () => customerService.changePassword(currentPassword || undefined, newPassword),
+    onSuccess: async () => {
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordError('');
+      setSavedToast('Đã đổi mật khẩu');
+      await qc.invalidateQueries({ queryKey: ['customer-me'] });
+    },
+    onError: (err) => setPasswordError(err instanceof Error ? err.message : 'Không đổi được mật khẩu.'),
+  });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [savedToast, setSavedToast] = useState('');
@@ -97,11 +116,15 @@ function ProfileDetails({
         fullName: fullName.trim(),
         phone: profile.phone,
         email: email.trim() || null,
+        avatarUrl: profile.avatarUrl,
+        birthday: birthday || null,
         address: address.trim() || null,
         taxCode: taxCode.trim() || null,
         companyName: companyName.trim() || null,
+        invoiceEmail: invoiceEmail.trim(),
       });
       onUpdated(updated);
+      await qc.invalidateQueries({ queryKey: ['customer-me'] });
       setSavedToast('Đã cập nhật hồ sơ');
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Không lưu được hồ sơ.');
@@ -145,7 +168,7 @@ function ProfileDetails({
         <Link className="opt" to="/orders"><b>Đơn hàng</b><span className="mut">›</span></Link>
         <Link className="opt" to="/favorites"><b>Món yêu thích</b><span className="mut">›</span></Link>
         <Link className="opt" to="/loyalty"><b>Điểm & Quà</b><span className="mut">›</span></Link>
-        <Link className="opt" to="/notifications"><b>Thông báo</b><span className="mut">›</span></Link>
+        <Link className="opt" to="/notifications"><b>Thông báo{profile.unreadNotificationCount != null ? ` (${profile.unreadNotificationCount} chưa đọc)` : ''}</b><span className="mut">›</span></Link>
 
         <section className="card col">
           <h2>Thông tin cá nhân</h2>
@@ -162,6 +185,11 @@ function ProfileDetails({
             <input className="in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <label className="f">
+            Ngày sinh
+            <input className="in" type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} />
+          </label>
+          <h3>Thông tin xuất hóa đơn mặc định</h3>
+          <label className="f">
             Địa chỉ
             <input className="in" value={address} onChange={(e) => setAddress(e.target.value)} />
           </label>
@@ -173,10 +201,27 @@ function ProfileDetails({
             Mã số thuế
             <input className="in" value={taxCode} onChange={(e) => setTaxCode(e.target.value)} />
           </label>
+          <label className="f">
+            Email hóa đơn
+            <input className="in" type="email" maxLength={254} value={invoiceEmail} onChange={(e) => setInvoiceEmail(e.target.value)} />
+          </label>
           {saveError && <p role="alert" className="bad sm">{saveError}</p>}
           <button type="button" className="btn p" disabled={saving} onClick={() => void handleSave()}>
             {saving ? 'Đang lưu...' : 'Lưu thông tin'}
           </button>
+        </section>
+        <section className="card col">
+          <h2>{profile.hasPassword ? 'Đổi mật khẩu' : 'Đặt mật khẩu'}</h2>
+          {profile.hasPassword && <label className="f">Mật khẩu hiện tại<input className="in" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} /></label>}
+          <label className="f">Mật khẩu mới<input className="in" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></label>
+          <label className="f">Xác nhận mật khẩu mới<input className="in" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} /></label>
+          {passwordError && <p role="alert">{passwordError}</p>}
+          <button type="button" className="btn" disabled={passwordMutation.isPending} onClick={() => {
+            if (newPassword.length < 8) setPasswordError('Mật khẩu tối thiểu 8 ký tự.');
+            else if (newPassword !== confirmPassword) setPasswordError('Mật khẩu xác nhận không khớp.');
+            else if (profile.hasPassword && !currentPassword) setPasswordError('Vui lòng nhập mật khẩu hiện tại.');
+            else { setPasswordError(''); passwordMutation.mutate(); }
+          }}>Lưu mật khẩu</button>
         </section>
 
         <button type="button" className="btn d" onClick={onLogout}>Đăng xuất</button>

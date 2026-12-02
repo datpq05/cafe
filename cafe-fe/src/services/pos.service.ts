@@ -14,12 +14,17 @@ import type {
   PosCustomerCreateRequest,
   PosUpdateItemRequest,
   PosOrderResponse,
+  PosQuoteRequest,
+  PosQuoteResponse,
   ReservationResponse,
   SplitOrderResponse,
   TableStatusResponse,
 } from '../types/pos';
 
 export const posService = {
+  async quote(payload: PosQuoteRequest, signal?: AbortSignal): Promise<PosQuoteResponse> {
+    return (await http.post<PosQuoteResponse>('/api/public/quote', payload, { signal })).data;
+  },
   async searchCustomers(q?: string, signal?: AbortSignal): Promise<CustomerProfile[]> {
     return (await http.get<CustomerProfile[]>('/api/pos/customers', { params: { q }, signal })).data;
   },

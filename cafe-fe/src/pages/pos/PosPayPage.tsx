@@ -418,6 +418,8 @@ function OrderBenefits({ order, blocked, onBusy }: {
   const qc = useQueryClient();
   const [phone, setPhone] = useState('');
   const [search, setSearch] = useState('');
+  // Danh sách khách hiện như cũ; đóng lại sau khi đã gắn khách, mở lại khi tìm hoặc tạo khách.
+  const [showResults, setShowResults] = useState(true);
   const [fullName, setFullName] = useState('');
   const [code, setCode] = useState('');
   const [voucher, setVoucher] = useState('');
@@ -502,16 +504,17 @@ function OrderBenefits({ order, blocked, onBusy }: {
         <input className="in" type="tel" value={phone} onChange={e => setPhone(e.target.value)} />
       </label>
       <button type="button" className="btn" disabled={disabled || !phone.trim()} onClick={() => {
+        setShowResults(true);
         if (search === phone.trim()) void customers.refetch();
         else setSearch(phone.trim());
       }}>Tìm khách</button>
-      {customers.isPending ? <p role="status">Đang tìm khách...</p>
+      {!showResults ? null : customers.isPending ? <p role="status">Đang tìm khách...</p>
         : customers.isError ? <ErrorState description={customers.error.message} onRetry={() => void customers.refetch()} />
           : !customers.data.length ? <p className="note">Không tìm thấy khách. Có thể tạo khách mới.</p>
             : customers.data.map(c => (
               <button type="button" className="btn" key={c.id} disabled={disabled || pointsUsed > 0} onClick={() => {
                 qc.setQueryData(['pos-customer', c.id], c);
-                action.mutate(() => posService.attachCustomer(order.id, c.id));
+                action.mutate(() => posService.attachCustomer(order.id, c.id), { onSuccess: () => setShowResults(false) });
               }}>Gắn {c.fullName} · {c.phone} · {c.tierName} · {c.pointsBalance} điểm</button>
             ))}
       <label className="f">Tên khách mới
@@ -521,6 +524,7 @@ function OrderBenefits({ order, blocked, onBusy }: {
         const created = await posService.createCustomer({ fullName: fullName.trim(), phone: phone.trim() });
         qc.setQueryData(['pos-customer', created.id], created);
         setSearch(phone.trim());
+        setShowResults(true);
         setFullName('');
       })}>Tạo khách</button>
       <hr className="hr" />

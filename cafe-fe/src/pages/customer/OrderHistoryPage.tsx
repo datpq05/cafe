@@ -227,6 +227,7 @@ export function OrderHistoryPage() {
               <div className="sb">
                 <b className="num">{formatVnd(order.total)}</b>
                 <div className="row">
+                  {order.guestToken && <Link className="btn s" to={`/orders/${order.guestToken}`}>Theo dõi</Link>}
                   <button type="button" className="btn s" onClick={() => setDetailId(order.id)}>Chi tiết</button>
                   <button type="button" className="btn s" onClick={() => void handleReorder(order)}>Đặt lại</button>
                   {order.status === 'COMPLETED' && (
