@@ -1,5 +1,6 @@
 package com.artisan.cafe;
 
+import com.artisan.cafe.service.CustomerMailSender;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -8,9 +9,13 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.JsonNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
+import org.mockito.ArgumentCaptor;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -21,6 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("dev")
 @ExtendWith(OutputCaptureExtension.class)
 class CustomerAuthTests extends IntegrationTestBase {
+    @MockitoBean
+    CustomerMailSender mailSender;
 
     private static final Pattern OTP_LOG = Pattern.compile("OTP \\[(\\w+)] cho ([0-9]+): (\\d{6})");
 
@@ -187,10 +194,15 @@ class CustomerAuthTests extends IntegrationTestBase {
                 .andExpect(jsonPath("$.customerId").value(idA));
 
         // Quên mật khẩu bằng OTP
+        owner("UPDATE customers SET email = 'reset-auth@example.com', email_verified_at = now() WHERE id = " + idA);
         mvc.perform(post("/api/customer/auth/otp").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"phone\": \"" + phoneA + "\", \"purpose\": \"RESET_PASSWORD\"}"))
                 .andExpect(status().isOk());
-        String resetOtp = lastOtp(output, phoneA);
+        ArgumentCaptor<String> mailText = ArgumentCaptor.forClass(String.class);
+        verify(mailSender).send(anyString(), anyString(), mailText.capture(), anyString());
+        Matcher codeMatcher = Pattern.compile("\\b\\d{6}\\b").matcher(mailText.getValue());
+        assertThat(codeMatcher.find()).isTrue();
+        String resetOtp = codeMatcher.group();
         mvc.perform(post("/api/customer/auth/password/reset").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"phone\": \"" + phoneA + "\", \"otp\": \"" + resetOtp + "\", \"newPassword\": \"mat-khau-moi-999\"}"))
                 .andExpect(status().isOk());

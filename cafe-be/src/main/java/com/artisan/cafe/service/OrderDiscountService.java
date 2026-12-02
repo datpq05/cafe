@@ -26,6 +26,10 @@ public interface OrderDiscountService {
 
     CustomerProfileResponse createPosCustomer(PosCustomerCreateRequest request);
 
+    CustomerProfileResponse updatePosCustomerEmail(long id, String email);
+
+    com.artisan.cafe.dto.response.CodeSentResponse resendPosActivation(long id);
+
     OrderResponse attachCustomer(long orderId, Long customerId);
 
     List<AvailablePromotionResponse> availablePromotions(long orderId);
