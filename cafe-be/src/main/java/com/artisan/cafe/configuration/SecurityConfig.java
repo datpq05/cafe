@@ -37,9 +37,12 @@ public class SecurityConfig {
                                 "/api/customer/auth/login", "/api/customer/auth/password/reset").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/media/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/tables/*", "/api/public/orders/*",
-                                "/api/public/queue", "/api/public/vnpay/ipn", "/api/public/vnpay/return").permitAll()
+                                "/api/public/queue", "/api/public/payment-gateways",
+                                "/api/public/vnpay/ipn", "/api/public/vnpay/return",
+                                "/api/public/momo/return").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/public/orders", "/api/public/orders/*/items",
-                                "/api/public/orders/*/vnpay",
+                                "/api/public/orders/*/vnpay", "/api/public/orders/*/momo",
+                                "/api/public/momo/ipn",
                                 "/api/public/orders/*/promotion", "/api/public/orders/*/points",
                                 "/api/public/orders/*/voucher")
                         .permitAll()
@@ -53,6 +56,7 @@ public class SecurityConfig {
                         .hasAuthority("CASH_SHIFT")
                         .requestMatchers(HttpMethod.POST, "/api/pos/cash-shifts/*/approve").hasAuthority("CASH_APPROVE")
                         .requestMatchers(HttpMethod.POST, "/api/pos/orders/*/payments", "/api/pos/orders/*/vnpay",
+                                "/api/pos/orders/*/momo",
                                 "/api/pos/payments/*/cancel", "/api/pos/payments/*/refunds",
                                 "/api/pos/orders/*/discounts/manual")
                         .hasAuthority("ORDER_PAYMENT")

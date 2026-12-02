@@ -67,6 +67,15 @@ export interface PublicQueueResponse {
   preparing: number[];
 }
 
+export type PaymentProvider = 'VNPAY' | 'MOMO';
+
+export interface PaymentGatewayOption {
+  provider: PaymentProvider;
+  name: string;
+  minAmount: number;
+  maxAmount: number;
+}
+
 export interface VnpayCreateResponse {
   paymentId: number;
   orderId: number;
@@ -75,6 +84,9 @@ export interface VnpayCreateResponse {
   amount: number;
   paymentUrl: string;
   expiresAt: string;
+  provider?: PaymentProvider;
+  qrCodeUrl?: string | null;
+  deeplink?: string | null;
 }
 
 export interface OtpSentResponse {

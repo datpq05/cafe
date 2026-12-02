@@ -95,10 +95,28 @@ export const posService = {
     return (await http.post<PaymentResponse>(`/api/pos/orders/${orderId}/payments`, payload, { idempotencyKey })).data;
   },
 
-  async createVnpay(orderId: number, register = 'POS-1', idempotencyKey: string): Promise<VnpayCreateResponse> {
+  async createVnpay(
+    orderId: number,
+    register = 'POS-1',
+    idempotencyKey: string,
+    amount?: number,
+  ): Promise<VnpayCreateResponse> {
     return (await http.post<VnpayCreateResponse>(
       `/api/pos/orders/${orderId}/vnpay`,
-      { register },
+      amount != null ? { register, amount } : { register },
+      { idempotencyKey },
+    )).data;
+  },
+
+  async createMomo(
+    orderId: number,
+    register = 'POS-1',
+    idempotencyKey: string,
+    amount?: number,
+  ): Promise<VnpayCreateResponse> {
+    return (await http.post<VnpayCreateResponse>(
+      `/api/pos/orders/${orderId}/momo`,
+      amount != null ? { register, amount } : { register },
       { idempotencyKey },
     )).data;
   },

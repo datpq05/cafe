@@ -16,7 +16,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Kiểm tra các giao dịch VNPAY quá hạn: luôn tra cứu cổng ngoài transaction trước khi chuyển FAILED hoặc ghi nhận PAID.
+ * Kiểm tra các giao dịch cổng quá hạn (VNPAY, MoMo): luôn tra cứu đúng cổng ngoài transaction trước khi FAILED/PAID.
  */
 @Component
 @RequiredArgsConstructor
@@ -27,21 +27,15 @@ public class ExpirePaymentsJob {
 
     private final PaymentRepository payments;
     private final GatewayResultService gatewayResults;
-    private final PaymentGateway gateway;
+    private final PaymentGatewayRegistry registry;
 
     @Scheduled(fixedDelay = 1, initialDelay = 1, timeUnit = TimeUnit.MINUTES)
     public int expire() {
-        if (!gateway.isConfigured()) {
-            return 0;
-        }
         return expireOlderThan(OffsetDateTime.now());
     }
 
     public int expireOlderThan(OffsetDateTime cutoff) {
-        if (!gateway.isConfigured()) {
-            return 0;
-        }
-        List<Long> ids = payments.findExpiredPendingVnpayIds(cutoff, BATCH);
+        List<Long> ids = payments.findExpiredPendingGatewayIds(cutoff, BATCH);
         int processed = 0;
         for (Long paymentId : ids) {
             var metaOpt = gatewayResults.findPaymentMetadata(paymentId);
@@ -49,16 +43,22 @@ public class ExpirePaymentsJob {
                 continue;
             }
             var meta = metaOpt.get();
+            PaymentGateway gw = registry.get(meta.getProvider());
+            if (!gw.isConfigured()) {
+                gatewayResults.recordUnconfiguredReview(paymentId);
+                continue;
+            }
             GatewayQueryResult queried;
             try {
-                queried = gateway.queryTransaction(new QueryCommand(
+                queried = gw.queryTransaction(new QueryCommand(
                         UUID.randomUUID().toString().replace("-", ""),
                         meta.getTxnRef(),
                         meta.getCreatedAt(),
                         "127.0.0.1",
                         "Tra cuu het han don " + meta.getOrderCode()));
             } catch (AppException e) {
-                log.warn("Không tra cứu được giao dịch quá hạn {}: {}", meta.getTxnRef(), e.getMessage());
+                log.warn("Không tra cứu được giao dịch quá hạn {} ({}): {}",
+                        meta.getTxnRef(), meta.getProvider(), e.getMessage());
                 continue;
             }
             if (gatewayResults.applyExpiryQuery(paymentId, queried)) {
@@ -66,7 +66,7 @@ public class ExpirePaymentsJob {
             }
         }
         if (processed > 0) {
-            log.info("Đã xử lý {} giao dịch VNPAY quá hạn", processed);
+            log.info("Đã xử lý {} giao dịch cổng quá hạn", processed);
         }
         return processed;
     }
