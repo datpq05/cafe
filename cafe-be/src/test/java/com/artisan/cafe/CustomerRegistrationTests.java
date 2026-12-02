@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -15,12 +16,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class CustomerRegistrationTests extends IntegrationTestBase {
     @MockitoBean CustomerMailSender mail;
     @Autowired CustomerRepository customers;
+    @Autowired JwtDecoder jwtDecoder;
 
     private String register(String phone, String email) {
         return """
@@ -48,17 +51,35 @@ class CustomerRegistrationTests extends IntegrationTestBase {
         String otp = code();
         send("/api/customer/auth/register/verify", """
                 {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp), 200);
-        send("/api/customer/auth/login", """
-                {"phone":"%s","password":"matkhau123"}""".formatted(phone), 200);
+        assertThat(customers.findByPhone(phone).orElseThrow().getPasswordChangedAt()).isNotNull();
+        String login = mvc.perform(post("/api/customer/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                {"phone":"%s","password":"matkhau123"}""".formatted(phone)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String oldToken = json.readTree(login).get("accessToken").asString();
+        long issuedSecond = jwtDecoder.decode(oldToken).getIssuedAt().getEpochSecond();
+        // Same-second password changes must not reject a token, even with later fractional time.
+        owner("UPDATE customers SET password_changed_at = to_timestamp(" + issuedSecond + ") + interval '900 milliseconds' WHERE phone = '" + phone + "'");
+        mvc.perform(get("/api/customer/me").header("Authorization", "Bearer " + oldToken))
+                .andExpect(status().isOk());
         send("/api/customer/auth/register", register(phone, email), 409);
         org.mockito.Mockito.reset(mail);
         send("/api/customer/auth/otp", """
                 {"phone":"%s","purpose":"RESET_PASSWORD"}""".formatted(phone), 200);
         String resetCode = code();
+        long remaining = (issuedSecond + 1) * 1000 - System.currentTimeMillis();
+        if (remaining > 0) Thread.sleep(remaining + 10);
         send("/api/customer/auth/password/reset", """
                 {"phone":"%s","otp":"%s","newPassword":"matkhaumoi123"}""".formatted(phone, resetCode), 200);
-        send("/api/customer/auth/login", """
-                {"phone":"%s","password":"matkhaumoi123"}""".formatted(phone), 200);
+        mvc.perform(get("/api/customer/me").header("Authorization", "Bearer " + oldToken))
+                .andExpect(status().isUnauthorized());
+        String newLogin = mvc.perform(post("/api/customer/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                {"phone":"%s","password":"matkhaumoi123"}""".formatted(phone)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String newToken = json.readTree(newLogin).get("accessToken").asString();
+        mvc.perform(get("/api/customer/me").header("Authorization", "Bearer " + newToken))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -130,6 +151,7 @@ class CustomerRegistrationTests extends IntegrationTestBase {
                 .content("{\"phone\":\"0977000006\",\"code\":\"123456\",\"password\":\"matkhau123\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.customer.id").value(customer.getId()));
         assertThat(customers.findById(customer.getId()).orElseThrow().getEmailVerifiedAt()).isNotNull();
+        assertThat(customers.findById(customer.getId()).orElseThrow().getPasswordChangedAt()).isNotNull();
     }
 
     @Test

@@ -27,6 +27,7 @@ public class Customer {
     private String phone;
     private String email;
     private String passwordHash;
+    private OffsetDateTime passwordChangedAt;
     private OffsetDateTime emailVerifiedAt;
     private Long registeredBy;
     private OffsetDateTime activatedAt;

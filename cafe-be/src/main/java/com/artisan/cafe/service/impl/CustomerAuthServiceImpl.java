@@ -133,6 +133,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         if (customer.getId() == null) customer.setFullName(details.name());
         customer.setEmail(email);
         customer.setPasswordHash(details.passwordHash());
+        customer.setPasswordChangedAt(OffsetDateTime.now());
         customer.setEmailVerifiedAt(OffsetDateTime.now());
         customer.setActivatedAt(OffsetDateTime.now());
         return issueToken(customers.saveAndFlush(customer));
@@ -154,6 +155,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
             throw new AppException(ErrorCode.OTP_INVALID, "Mã OTP không hợp lệ");
         consumeOtp(otp, request.getCode());
         customer.setPasswordHash(encoder.encode(request.getPassword()));
+        customer.setPasswordChangedAt(OffsetDateTime.now());
         customer.setActivatedAt(OffsetDateTime.now());
         customer.setEmailVerifiedAt(OffsetDateTime.now());
         return issueToken(customers.saveAndFlush(customer));
@@ -301,6 +303,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         }
         consumeOtp(otp, request.getOtp());
         customer.setPasswordHash(encoder.encode(request.getNewPassword()));
+        customer.setPasswordChangedAt(OffsetDateTime.now());
         customers.saveAndFlush(customer);
         otpAttempts.resetLock(customer.getId());
     }

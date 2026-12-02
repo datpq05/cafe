@@ -50,6 +50,9 @@ gửi mã qua email sau commit; lỗi gửi được ghi nhận nội bộ.
 `POST /api/customer/auth/password/reset` nhận
 `{"phone":"0901234567","otp":"123456","newPassword":"matkhaumoi123"}`:
 200 khi thành công; 400 `OTP_INVALID` khi mã sai, hết hạn, đã dùng, hoặc email đã đổi.
+Sau khi đặt lại, kích hoạt, xác minh đăng ký hoặc đổi mật khẩu qua
+`PUT /api/customer/me/password`, token khách có `iat` trước giây đổi mật khẩu bị
+từ chối 401; token cấp cùng giây vẫn hợp lệ. Token nhân viên không bị ảnh hưởng.
 
 Mã email có hiệu lực 10 phút, tối đa 5 lần nhập sai, tối đa 5 mã trong 10 phút
 theo số điện thoại hoặc email, và mặc định tối đa 20 mã mỗi giờ theo IP
