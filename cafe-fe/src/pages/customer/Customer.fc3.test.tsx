@@ -35,7 +35,7 @@ it('hiển thị tiến độ hạng theo chi tiêu và số điểm thiếu đ�
   expect(screen.getByText(/1.000.000.*lên hạng Vàng/)).toBeTruthy();
 });
 
-it('lưu ngày sinh và hóa đơn, kiểm tra xác nhận mật khẩu và gửi đổi mật khẩu', async () => {
+it('lưu thông tin cá nhân, ẩn mục xuất hóa đơn mặc định, kiểm tra xác nhận mật khẩu và gửi đổi mật khẩu', async () => {
   login();
   let saved: Record<string, unknown> = {};
   let password: Record<string, unknown> = {};
@@ -46,9 +46,11 @@ it('lưu ngày sinh và hóa đơn, kiểm tra xác nhận mật khẩu và gử
   );
   renderPage('/profile', '/profile', <ProfilePage />);
   const user = userEvent.setup();
-  await user.type(await screen.findByLabelText('Email hóa đơn'), 'bill@example.com');
+  expect(await screen.findByLabelText('Họ tên')).toBeTruthy();
+  expect(screen.queryByText('Thông tin xuất hóa đơn mặc định')).toBeNull();
+  expect(screen.queryByLabelText('Email hóa đơn')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Lưu thông tin' }));
-  await waitFor(() => expect(saved).toMatchObject({ birthday: '2000-01-01', invoiceEmail: 'bill@example.com', avatarUrl: 'avatar' }));
+  await waitFor(() => expect(saved).toMatchObject({ birthday: '2000-01-01', avatarUrl: 'avatar' }));
   await user.type(screen.getByLabelText('Mật khẩu hiện tại'), 'oldpassword');
   await user.type(screen.getByLabelText('Mật khẩu mới'), 'newpassword');
   await user.type(screen.getByLabelText('Xác nhận mật khẩu mới'), 'notmatching');

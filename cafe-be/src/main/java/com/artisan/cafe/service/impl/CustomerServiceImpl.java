@@ -102,15 +102,37 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public List<OrderResponse> myOrders(long customerId) {
-        return orders.findByCustomerIdOrderByCreatedAtDescIdDesc(customerId).stream()
+        Customer c = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        return orders.findAllForCustomer(customerId, blankToNull(c.getPhone())).stream()
                 .map(this::toOrderResponse).toList();
     }
 
     @Override
     public OrderResponse myOrder(long customerId, long orderId) {
-        Order o = orders.findWithTableByIdAndCustomerId(orderId, customerId)
+        Customer c = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        Order o = orders.findWithTableByIdForCustomer(orderId, customerId, blankToNull(c.getPhone()))
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
         return toOrderResponse(o);
+    }
+
+    @Override
+    @Transactional
+    public void claimPendingOrdersByPhone(long customerId, String phone) {
+        String normalized = blankToNull(phone);
+        if (normalized == null) {
+            return;
+        }
+        Customer c = customers.findById(customerId).orElse(null);
+        if (c == null) {
+            return;
+        }
+        for (Order order : orders.lockClaimableGuestOrdersByPhone(normalized)) {
+            order.setCustomerId(customerId);
+            orders.saveAndFlush(order);
+            applyTierDiscountIfEligible(order.getId(), c.getTotalSpent());
+        }
     }
 
     @Override
@@ -136,7 +158,9 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public OrderResponse reorder(long customerId, long orderId) {
-        Order sourceOrder = orders.findWithTableByIdAndCustomerId(orderId, customerId)
+        Customer sourceCustomer = customers.findById(customerId)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        Order sourceOrder = orders.findWithTableByIdForCustomer(orderId, customerId, blankToNull(sourceCustomer.getPhone()))
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn hàng"));
         List<OrderItem> sourceItems = items.findByOrder(sourceOrder.getId()).stream()
                 .filter(i -> !"CANCELLED".equals(i.getKitchenStatus().name()))

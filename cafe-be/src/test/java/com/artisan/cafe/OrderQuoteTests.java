@@ -209,9 +209,13 @@ class OrderQuoteTests extends OrderTestBase {
     }
 
     private ResultActions createPublic(String token, Map<String, Object> body) throws Exception {
+        Map<String, Object> payload = new java.util.LinkedHashMap<>(body);
+        if (token == null) {
+            payload.putIfAbsent("guestPhone", "0900000003");
+        }
         var request = post("/api/public/orders").contentType(MediaType.APPLICATION_JSON)
                 .header("Idempotency-Key", UUID.randomUUID().toString())
-                .content(json.writeValueAsString(body))
+                .content(json.writeValueAsString(payload))
                 .with(r -> {
                     r.setRemoteAddr("192.0.2.55");
                     return r;

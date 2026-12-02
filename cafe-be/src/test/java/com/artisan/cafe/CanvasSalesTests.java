@@ -41,7 +41,9 @@ class CanvasSalesTests extends OrderTestBase {
         assertThat(open.get("availableTo").asString()).isEqualTo("23:59:59.999999");
         mvc.perform(get(menuPath)).andExpect(jsonPath("$.availableForSale").value(true));
         create(cashier, takeaway(line(variant, 1))).andExpect(status().isCreated());
-        send("/api/public/orders", null, takeaway(line(variant, 1)), UUID.randomUUID())
+        var publicOrder = takeaway(line(variant, 1));
+        publicOrder.put("guestPhone", "0900000001");
+        send("/api/public/orders", null, publicOrder, UUID.randomUUID())
                 .andExpect(status().isCreated());
 
         // Dùng khung một thời điểm cách giờ hiện tại hai giờ để test không phụ thuộc giờ chạy.
@@ -61,7 +63,7 @@ class CanvasSalesTests extends OrderTestBase {
                 .andExpect(jsonPath("$.items[0].availableForSale").value(false));
         create(cashier, takeaway(line(variant, 1))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("PRODUCT_OUTSIDE_SALE_WINDOW"));
-        send("/api/public/orders", null, takeaway(line(variant, 1)), UUID.randomUUID())
+        send("/api/public/orders", null, publicOrder, UUID.randomUUID())
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRODUCT_OUTSIDE_SALE_WINDOW"));
         assertThat(count("SELECT count(*) FROM order_items WHERE variant_id = ?", variant)).isEqualTo(2);
 

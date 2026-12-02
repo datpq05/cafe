@@ -1,12 +1,37 @@
+import { useState } from 'react';
 import { Coffee, Plus } from 'lucide-react';
 import { formatVnd } from '../../utils/money';
 import type { MenuProduct } from '../../types/menu';
 import { imageUrl } from '../../utils/image';
 
 const badgeLabels: Record<string, string> = { BEST: 'Bán chạy', NEW: 'Món mới', POPULAR: 'Được yêu thích' };
-export function ProductImage({ product, width = 320, height = 240 }: { product: MenuProduct; width?: number; height?: number }) {
-  return product.imageUrl ? <img src={imageUrl(product.imageUrl, { w: width, h: height }) ?? undefined} alt={product.name} loading="lazy" className="size-full object-cover" />
-    : <span className="grid size-full place-items-center bg-[var(--color-pill)]"><Coffee aria-hidden="true" /></span>;
+export function ProductImage({
+  product,
+  width = 320,
+  height = 240,
+  fit = 'cover',
+}: {
+  product: MenuProduct;
+  width?: number;
+  height?: number;
+  fit?: 'cover' | 'contain';
+}) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const src = imageUrl(product.imageUrl, { w: width, h: height });
+  const failed = !src || failedUrl === product.imageUrl;
+  return !failed ? (
+    <img
+      src={src}
+      alt={product.name}
+      loading="lazy"
+      onError={() => setFailedUrl(product.imageUrl ?? null)}
+      className={fit === 'contain' ? 'size-full object-contain' : 'size-full object-cover object-center'}
+    />
+  ) : (
+    <span className="grid size-full place-items-center bg-[var(--color-pill)]">
+      <Coffee aria-hidden="true" />
+    </span>
+  );
 }
 interface GridProps {
   products: MenuProduct[];
@@ -20,7 +45,7 @@ export function ProductGrid({ products, onSelect, onQuickAdd }: GridProps) {
       const available = product.status === 'ACTIVE' && product.availableForSale !== false && !!variant;
       return <article key={product.id} className="card col g6" style={{ padding: 10, justifyContent: 'space-between' }}>
         <button type="button" className="col g6" style={{ textAlign: 'left', background: 'transparent', border: 0, padding: 0 }} onClick={() => onSelect(product.id)}>
-          <span className="block aspect-square overflow-hidden rounded-[var(--radius-lg)]"><ProductImage product={product} /></span>
+          <span className="block w-full aspect-square overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-pill)]"><ProductImage product={product} width={400} height={400} /></span>
           <b>{product.name}</b>
         </button>
         <div className="row g6">

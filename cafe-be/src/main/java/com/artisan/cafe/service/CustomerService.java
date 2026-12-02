@@ -21,5 +21,7 @@ public interface CustomerService {
 
     OrderResponse claimOrder(long customerId, UUID guestToken);
 
+    void claimPendingOrdersByPhone(long customerId, String phone);
+
     OrderResponse reorder(long customerId, long orderId);
 }

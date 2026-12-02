@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProductDetailModal } from './ProductDetailModal';
 import type { MenuProduct } from '../../types/menu';
@@ -19,4 +19,13 @@ it('đổi món khi đang mở sẽ đặt lại cỡ, ghi chú và số lượn
   rerender(<ProductDetailModal product={{ ...product, id: 2, name: 'Trà đào' }} {...props} />);
   await user.click(screen.getByRole('button', { name: /Thêm vào giỏ/ }));
   expect(onAdd).toHaveBeenCalledWith({ productId: 2, variantId: 1, optionIds: [], notes: '', quantity: 1 });
+});
+
+it('hiển thị trọn vẹn ảnh món trong modal với object-contain và fallback khi ảnh lỗi', () => {
+  const withImage: MenuProduct = { ...product, imageUrl: 'https://example.com/latte.jpg' };
+  render(<ProductDetailModal product={withImage} onClose={vi.fn()} onAdd={vi.fn()} />);
+  const img = screen.getByRole('img', { name: 'Cà phê sữa' });
+  expect(img.className).toContain('object-contain');
+  fireEvent.error(img);
+  expect(screen.queryByRole('img', { name: 'Cà phê sữa' })).toBeNull();
 });

@@ -24,7 +24,9 @@ public class KitchenQueueReader {
                        o.cup_name, o.pickup_at
                 FROM v_kitchen_queue q JOIN order_items i ON i.id = q.id
                 JOIN orders o ON o.id = i.order_id
-                WHERE (CAST(:station AS text) IS NULL OR q.station = CAST(:station AS text))
+                WHERE o.status IN ('CONFIRMED', 'PREPARING')
+                  AND q.kitchen_status IN ('QUEUED', 'PREPARING')
+                  AND (CAST(:station AS text) IS NULL OR q.station = CAST(:station AS text))
                 """)
                 .param("station", station)
                 .query((r, n) -> new QueueRow(r.getLong("order_id"), r.getLong("id"), r.getString("code"),

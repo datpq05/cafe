@@ -108,8 +108,26 @@ it('lỗi lúc tạo đơn hiển thị lời giải thích tiếng Việt từ 
   );
   show();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt món' })).toHaveProperty('disabled', false));
+  await userEvent.type(screen.getByLabelText(/Số điện thoại/), '0901234567');
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt món' }));
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Món Latte hiện ngoài giờ bán.');
+});
+
+it('bắt buộc nhập số điện thoại khi đặt món vãng lai', async () => {
+  cart();
+  let createdCount = 0;
+  server.use(
+    http.post('*/api/public/quote', () => HttpResponse.json(quote)),
+    http.post('*/api/public/orders', () => {
+      createdCount++;
+      return HttpResponse.json({}, { status: 201 });
+    }),
+  );
+  show();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt món' })).toHaveProperty('disabled', false));
+  await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt món' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Vui lòng nhập số điện thoại để đặt món.');
+  expect(createdCount).toBe(0);
 });
 
 it('QR báo giá đúng kênh tại chỗ và không gửi giờ lấy hoặc tên trên ly', async () => {
@@ -132,9 +150,10 @@ it('QR báo giá đúng kênh tại chỗ và không gửi giờ lấy hoặc t�
   expect(screen.queryByLabelText('Giờ lấy món (giờ Việt Nam)')).toBeNull();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt món' })).toHaveProperty('disabled', false));
   expect(requestBody?.channel).toBe('DINE_IN');
+  await userEvent.type(screen.getByLabelText(/Số điện thoại/), '0901234567');
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt món' }));
   await screen.findByText('Xác nhận & Thanh toán đơn A018');
-  expect(payload).toMatchObject({ channel: 'DINE_IN', qrToken: 'qr-fc1' });
+  expect(payload).toMatchObject({ channel: 'DINE_IN', qrToken: 'qr-fc1', guestPhone: '0901234567' });
   expect(payload).not.toHaveProperty('pickupAt');
   expect(payload).not.toHaveProperty('cupName');
 });

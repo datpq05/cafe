@@ -24,6 +24,7 @@ import com.artisan.cafe.repository.CustomerRepository;
 import com.artisan.cafe.repository.OtpAttempts;
 import com.artisan.cafe.service.CustomerAuthService;
 import com.artisan.cafe.service.CustomerMailSender;
+import com.artisan.cafe.service.CustomerService;
 import com.artisan.cafe.utils.CustomerEmailTemplates;
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -62,6 +63,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     private final Environment env;
     private final String dummyHash;
     private final CustomerMailSender mailSender;
+    private final CustomerService customerService;
     private final TransactionTemplate transactions;
     @Value("${app.customer.fe-url:http://localhost:5173}")
     private String feUrl;
@@ -69,7 +71,8 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     public CustomerAuthServiceImpl(CustomerRepository customers, OtpAttempts otpAttempts,
                                    CustomerMapper mapper, PasswordEncoder encoder,
                                    JwtEncoder jwt, AppProperties props, Environment env,
-                                   CustomerMailSender mailSender, TransactionTemplate transactions) {
+                                   CustomerMailSender mailSender, CustomerService customerService,
+                                   TransactionTemplate transactions) {
         this.customers = customers;
         this.otpAttempts = otpAttempts;
         this.mapper = mapper;
@@ -78,6 +81,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         this.props = props;
         this.env = env;
         this.mailSender = mailSender;
+        this.customerService = customerService;
         this.transactions = transactions;
         this.dummyHash = encoder.encode("khong-co-khach-hang");
     }
@@ -132,7 +136,9 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         customer.setPasswordHash(details.passwordHash());
         customer.setEmailVerifiedAt(OffsetDateTime.now());
         customer.setActivatedAt(OffsetDateTime.now());
-        return issueToken(customers.saveAndFlush(customer));
+        Customer saved = customers.saveAndFlush(customer);
+        customerService.claimPendingOrdersByPhone(saved.getId(), saved.getPhone());
+        return issueToken(saved);
     }
 
     @Override
@@ -153,7 +159,9 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         customer.setPasswordHash(encoder.encode(request.getPassword()));
         customer.setActivatedAt(OffsetDateTime.now());
         customer.setEmailVerifiedAt(OffsetDateTime.now());
-        return issueToken(customers.saveAndFlush(customer));
+        Customer saved = customers.saveAndFlush(customer);
+        customerService.claimPendingOrdersByPhone(saved.getId(), saved.getPhone());
+        return issueToken(saved);
     }
 
     private void checkRegistration(String phone, String email) {
@@ -246,6 +254,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         if (!customer.isActive()) {
             throw new LockedException("Tài khoản khách đang bị khóa");
         }
+        customerService.claimPendingOrdersByPhone(customer.getId(), customer.getPhone());
         return issueToken(customer);
     }
 
@@ -269,6 +278,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         if (result != LoginAttemptResult.ACCEPTED) {
             throw new BadCredentialsException("Số điện thoại hoặc mật khẩu không đúng");
         }
+        customerService.claimPendingOrdersByPhone(customer.getId(), customer.getPhone());
         return issueToken(customer);
     }
 

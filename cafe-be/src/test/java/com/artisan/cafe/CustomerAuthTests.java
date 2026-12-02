@@ -157,7 +157,7 @@ class CustomerAuthTests extends IntegrationTestBase {
                         .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"channel": "TAKEAWAY", "items": [{"variantId": %d, "quantity": 1}]}
+                                {"channel": "TAKEAWAY", "guestPhone": "0999888777", "items": [{"variantId": %d, "quantity": 1}]}
                                 """.formatted(variantId)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
@@ -209,5 +209,115 @@ class CustomerAuthTests extends IntegrationTestBase {
         mvc.perform(post("/api/customer/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"phone\": \"" + phoneA + "\", \"password\": \"mat-khau-moi-999\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void registerAndLoginMatchAndClaimGuestOrdersByPhone() throws Exception {
+        String phone = "0988777666";
+        String otherPhone = "0988777555";
+        long variantId = Long.parseLong(ownerValue(
+                "SELECT pv.id FROM product_variants pv JOIN products p ON p.id = pv.product_id WHERE p.sku = 'A1' AND pv.name = 'M'"));
+
+        // 1. Khách vãng lai đặt 1 đơn đã hoàn thành và 1 đơn đang chờ cùng SĐT, cộng 1 đơn SĐT khác
+        String completedRes = mvc.perform(post("/api/public/orders")
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"channel": "TAKEAWAY", "guestPhone": "%s", "items": [{"variantId": %d, "quantity": 1}]}
+                                """.formatted(phone, variantId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long completedId = Long.parseLong(ownerValue("SELECT id FROM orders WHERE guest_token = '"
+                + json.readTree(completedRes).path("guestToken").asString() + "'"));
+        String staff = token("quanly");
+        long total = Long.parseLong(ownerValue("SELECT total FROM orders WHERE id = " + completedId));
+        mvc.perform(post("/api/pos/orders/" + completedId + "/payments").header("Authorization", staff)
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"method\":\"CARD\",\"amount\":" + total + "}"))
+                .andExpect(status().isCreated());
+        for (String step : new String[]{"confirm", "start", "ready", "complete"}) {
+            mvc.perform(post("/api/pos/orders/" + completedId + "/" + step).header("Authorization", staff))
+                    .andExpect(status().isOk());
+        }
+
+        String openRes = mvc.perform(post("/api/public/orders")
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"channel": "TAKEAWAY", "guestPhone": "%s", "items": [{"variantId": %d, "quantity": 1}]}
+                                """.formatted(phone, variantId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long openId = Long.parseLong(ownerValue("SELECT id FROM orders WHERE guest_token = '"
+                + json.readTree(openRes).path("guestToken").asString() + "'"));
+
+        String otherRes = mvc.perform(post("/api/public/orders")
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"channel": "TAKEAWAY", "guestPhone": "%s", "items": [{"variantId": %d, "quantity": 1}]}
+                                """.formatted(otherPhone, variantId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long otherId = Long.parseLong(ownerValue("SELECT id FROM orders WHERE guest_token = '"
+                + json.readTree(otherRes).path("guestToken").asString() + "'"));
+
+        // 2. Đăng ký thành công bằng SĐT đó -> tự gắn đơn đang mở và truy xuất được cả 2 đơn qua SĐT
+        mvc.perform(post("/api/customer/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone": "%s", "fullName": "Khách SĐT", "email": "sdt-claim@example.com", "password": "mat-khau-123"}
+                                """.formatted(phone)))
+                .andExpect(status().isAccepted());
+        ArgumentCaptor<String> mailText = ArgumentCaptor.forClass(String.class);
+        verify(mailSender).send(anyString(), anyString(), mailText.capture(), anyString());
+        Matcher codeMatcher = Pattern.compile("\\b\\d{6}\\b").matcher(mailText.getValue());
+        assertThat(codeMatcher.find()).isTrue();
+        String verifyRes = mvc.perform(post("/api/customer/auth/register/verify")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phone": "%s", "email": "sdt-claim@example.com", "code": "%s"}
+                                """.formatted(phone, codeMatcher.group())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String customerToken = "Bearer " + json.readTree(verifyRes).get("accessToken").asString();
+        long customerId = json.readTree(verifyRes).get("customer").get("id").asLong();
+
+        assertThat(ownerValue("SELECT customer_id FROM orders WHERE id = " + openId)).isEqualTo(Long.toString(customerId));
+        assertThat(ownerValue("SELECT customer_id FROM orders WHERE id = " + completedId)).isNull();
+        assertThat(ownerValue("SELECT customer_id FROM orders WHERE id = " + otherId)).isNull();
+
+        mvc.perform(get("/api/customer/orders").header("Authorization", customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(openId))
+                .andExpect(jsonPath("$[1].id").value(completedId));
+        mvc.perform(get("/api/customer/orders/" + completedId).header("Authorization", customerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(completedId));
+        mvc.perform(get("/api/customer/orders/" + otherId).header("Authorization", customerToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/customer/orders/" + completedId + "/reorder").header("Authorization", customerToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.customerId").value(customerId));
+
+        // 3. Đặt thêm 1 đơn vãng lai khi đã đăng xuất -> đăng nhập lại tự gắn đơn vào tài khoản
+        String lateRes = mvc.perform(post("/api/public/orders")
+                        .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"channel": "TAKEAWAY", "guestPhone": "%s", "items": [{"variantId": %d, "quantity": 1}]}
+                                """.formatted(phone, variantId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long lateId = Long.parseLong(ownerValue("SELECT id FROM orders WHERE guest_token = '"
+                + json.readTree(lateRes).path("guestToken").asString() + "'"));
+        assertThat(ownerValue("SELECT customer_id FROM orders WHERE id = " + lateId)).isNull();
+
+        mvc.perform(post("/api/customer/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\": \"" + phone + "\", \"password\": \"mat-khau-123\"}"))
+                .andExpect(status().isOk());
+        assertThat(ownerValue("SELECT customer_id FROM orders WHERE id = " + lateId)).isEqualTo(Long.toString(customerId));
     }
 }

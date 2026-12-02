@@ -128,13 +128,19 @@ public class PublicOrderServiceImpl implements PublicOrderService {
 
         List<OrderItem> lines = buildAvailable(request.getItems(), request.getChannel());
 
+        Long customerId = CurrentUser.customerId().orElse(null);
+        String guestPhone = OrderItemAssembler.blankToNull(request.getGuestPhone());
+        if (customerId == null && guestPhone == null) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Vui lòng nhập số điện thoại");
+        }
+
         Order order = new Order();
         order.setChannel(request.getChannel());
         order.setSource(source);
         order.setTable(table);
-        order.setCustomerId(CurrentUser.customerId().orElse(null));
+        order.setCustomerId(customerId);
         order.setGuestName(OrderItemAssembler.blankToNull(request.getGuestName()));
-        order.setGuestPhone(OrderItemAssembler.blankToNull(request.getGuestPhone()));
+        order.setGuestPhone(guestPhone);
         order.setNote(OrderItemAssembler.blankToNull(request.getNote()));
         order.setPickupAt(request.getPickupAt());
         order.setCupName(OrderItemAssembler.blankToNull(request.getCupName()));

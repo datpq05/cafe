@@ -17,6 +17,18 @@
   /* Khung trang */
   .app { display: flex; flex-wrap: wrap; min-height: 100dvh; align-items: stretch; }
   .app > .nav { flex: 1 1 var(--sidebar-width); background: var(--color-dark); }
+  .app > .nav-scroll, .app .nav-scroll {
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(250, 245, 238, 0.28) transparent;
+  }
+  .app .nav-scroll::-webkit-scrollbar { width: 5px; }
+  .app .nav-scroll::-webkit-scrollbar-track { background: transparent; }
+  .app .nav-scroll::-webkit-scrollbar-thumb { background: rgba(250, 245, 238, 0.25); border-radius: 9999px; }
+  .app .nav-scroll::-webkit-scrollbar-thumb:hover { background: rgba(250, 245, 238, 0.42); }
+  @media (min-width: 785px) {
+    .app > .nav { position: sticky; top: 0; height: 100dvh; max-height: 100dvh; overflow: hidden; }
+  }
   .app > .main { flex: 999 1 560px; min-width: 0; padding: 26px 30px; display: flex; flex-direction: column; gap: 18px; }
   .pos { width: 100%; min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; }
   .pos > .body { flex: 1; padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }

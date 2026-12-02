@@ -274,4 +274,20 @@ class KitchenTests extends OrderTestBase {
         assertThat(body.andReturn().getResponse().getContentAsString()).contains("ORDER_INVALID_TRANSITION");
         assertThat(deductions(id)).isEqualTo(1);
     }
+
+    @Test
+    void readyOrderDisappearsFromQueueEvenWhenOverdue() throws Exception {
+        long id = confirmedOrder();
+        owner.sql("UPDATE order_items SET created_at = now() - interval '2 hours' WHERE order_id = ?")
+                .param(id).update();
+
+        action(id, "start", barista).andExpect(status().isOk());
+        action(id, "ready", barista).andExpect(status().isOk());
+
+        JsonNode all = tree(mvc.perform(get("/api/pos/kitchen").header("Authorization", barista))
+                .andExpect(status().isOk()));
+        List<Long> ids = new ArrayList<>();
+        all.forEach(o -> ids.add(o.get("orderId").asLong()));
+        assertThat(ids).doesNotContain(id);
+    }
 }

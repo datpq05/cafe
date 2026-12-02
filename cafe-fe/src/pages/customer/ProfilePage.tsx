@@ -78,11 +78,7 @@ function ProfileDetails({
 }) {
   const [fullName, setFullName] = useState(profile.fullName ?? '');
   const [email, setEmail] = useState(profile.email ?? '');
-  const [address, setAddress] = useState(profile.address ?? '');
-  const [taxCode, setTaxCode] = useState(profile.taxCode ?? '');
-  const [companyName, setCompanyName] = useState(profile.companyName ?? '');
   const [birthday, setBirthday] = useState(profile.birthday ?? '');
-  const [invoiceEmail, setInvoiceEmail] = useState(profile.invoiceEmail ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -118,10 +114,10 @@ function ProfileDetails({
         email: email.trim() || null,
         avatarUrl: profile.avatarUrl,
         birthday: birthday || null,
-        address: address.trim() || null,
-        taxCode: taxCode.trim() || null,
-        companyName: companyName.trim() || null,
-        invoiceEmail: invoiceEmail.trim(),
+        address: profile.address,
+        taxCode: profile.taxCode,
+        companyName: profile.companyName,
+        invoiceEmail: profile.invoiceEmail ?? undefined,
       });
       onUpdated(updated);
       await qc.invalidateQueries({ queryKey: ['customer-me'] });
@@ -187,23 +183,6 @@ function ProfileDetails({
           <label className="f">
             Ngày sinh
             <input className="in" type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} />
-          </label>
-          <h3>Thông tin xuất hóa đơn mặc định</h3>
-          <label className="f">
-            Địa chỉ
-            <input className="in" value={address} onChange={(e) => setAddress(e.target.value)} />
-          </label>
-          <label className="f">
-            Tên công ty (xuất HĐĐT)
-            <input className="in" value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
-          </label>
-          <label className="f">
-            Mã số thuế
-            <input className="in" value={taxCode} onChange={(e) => setTaxCode(e.target.value)} />
-          </label>
-          <label className="f">
-            Email hóa đơn
-            <input className="in" type="email" maxLength={254} value={invoiceEmail} onChange={(e) => setInvoiceEmail(e.target.value)} />
           </label>
           {saveError && <p role="alert" className="bad sm">{saveError}</p>}
           <button type="button" className="btn p" disabled={saving} onClick={() => void handleSave()}>

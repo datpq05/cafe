@@ -20,7 +20,9 @@ abstract class ForwardedHeadersBase extends OrderTestBase {
 
     String actorOfForwardedOrder(String forwardedFor) throws Exception {
         UUID key = UUID.randomUUID();
-        String body = json.writeValueAsString(takeaway(line(latteS, 1)));
+        var payload = takeaway(line(latteS, 1));
+        payload.put("guestPhone", "0900000004");
+        String body = json.writeValueAsString(payload);
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/public/orders"))
                 .header("Content-Type", "application/json").header("Idempotency-Key", key.toString())
                 .header("X-Forwarded-For", forwardedFor).POST(HttpRequest.BodyPublishers.ofString(body)).build();

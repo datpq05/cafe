@@ -75,6 +75,62 @@ it('KDS hiển thị nhãn Quá giờ kèm chữ không chỉ màu và thao tác
   expect(await screen.findByRole('button', { name: 'Báo xong' })).toBeTruthy();
 });
 
+it('KDS không hiển thị đơn đã pha xong (READY) dù đang quá giờ', async () => {
+  server.use(
+    http.get('*/api/pos/kitchen', () =>
+      HttpResponse.json([
+        {
+          orderId: 202,
+          code: 'A202',
+          channel: 'DINE_IN',
+          tableCode: 'B02',
+          queueNumber: null,
+          overdue: true,
+          createdAt: '2026-12-02T01:00:00Z',
+          items: [
+            {
+              id: 2,
+              productName: 'Americano',
+              variantName: 'L',
+              quantity: 1,
+              station: 'BAR',
+              kitchenStatus: 'READY',
+              note: null,
+              options: null,
+            },
+          ],
+        },
+        {
+          orderId: 203,
+          code: 'A203',
+          channel: 'TAKEAWAY',
+          tableCode: null,
+          queueNumber: 8,
+          overdue: false,
+          createdAt: '2026-12-02T02:00:00Z',
+          items: [
+            {
+              id: 3,
+              productName: 'Trà đào',
+              variantName: 'M',
+              quantity: 1,
+              station: 'BAR',
+              kitchenStatus: 'QUEUED',
+              note: null,
+              options: null,
+            },
+          ],
+        },
+      ]),
+    ),
+  );
+
+  renderPos('/pos/kitchen');
+  expect(await screen.findByText(/A203/)).toBeTruthy();
+  expect(screen.queryByText(/A202/)).toBeNull();
+  expect(screen.queryByText('Quá giờ')).toBeNull();
+});
+
 it('tách đơn theo món và chuyển bàn bằng nút (không cần kéo thả)', async () => {
   server.use(
     http.get('*/api/pos/orders/301', () =>

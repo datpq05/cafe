@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { EmptyState, ErrorState, Modal, Skeleton, Toast } from '../../components/ui';
 import { customerService } from '../../services/customer.service';
@@ -18,13 +18,10 @@ export function OrderHistoryPage() {
 
 function OrderHistoryContent() {
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const add = useCart((s) => s.add);
-  const { session, lastGuestToken, setLastGuestToken } = useCustomerSession();
+  const { session, lastGuestToken } = useCustomerSession();
 
-  const [claimToken, setClaimToken] = useState(lastGuestToken ?? '');
-  const [claimError, setClaimError] = useState('');
-  const [claimOk, setClaimOk] = useState('');
+  const [notice, setNotice] = useState('');
   const [reorderInfo, setReorderInfo] = useState('');
   const [reviewOrder, setReviewOrder] = useState<CustomerOrderResponse | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
@@ -63,30 +60,13 @@ function OrderHistoryContent() {
           )}
           <EmptyState
             title="Đăng nhập để xem toàn bộ lịch sử"
-            description="Bạn cũng có thể nhận lại đơn vừa đặt sau khi đăng nhập."
+            description="Đăng nhập hoặc đăng ký bằng số điện thoại đã đặt món để xem toàn bộ lịch sử đơn hàng."
             actionLabel="Đăng nhập"
             onAction={() => void navigate('/login?redirect=/orders')}
           />
         </div>
       </main>
     );
-  }
-
-  async function handleClaim() {
-    if (!claimToken.trim()) return;
-    setClaimError('');
-    setClaimOk('');
-    try {
-      await customerService.claimOrder(claimToken.trim());
-      setClaimOk('Đã gắn đơn vào tài khoản của bạn.');
-      if (claimToken.trim() === lastGuestToken) {
-        setLastGuestToken(null);
-      }
-      setClaimToken('');
-      await qc.invalidateQueries({ queryKey: ['customer-orders'] });
-    } catch (err) {
-      setClaimError(err instanceof Error ? err.message : 'Không nhận được đơn.');
-    }
   }
 
   async function handleReorder(order: CustomerOrderResponse) {
@@ -141,7 +121,7 @@ function OrderHistoryContent() {
       });
       setReviewOrder(null);
       setReviewComment('');
-      setClaimOk('Cảm ơn bạn đã gửi đánh giá!');
+      setNotice('Cảm ơn bạn đã gửi đánh giá!');
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : 'Không gửi được đánh giá.');
     }
@@ -186,18 +166,7 @@ function OrderHistoryContent() {
           ))}
         </div>
 
-        <section className="card col g6">
-          <div className="row" style={{ alignItems: 'flex-end' }}>
-            <label className="f grow">
-              Nhận đơn đặt trước khi đăng nhập (guestToken)
-              <input className="in" value={claimToken} onChange={(e) => setClaimToken(e.target.value)} />
-            </label>
-            <button type="button" className="btn s" onClick={() => void handleClaim()}>Nhận đơn</button>
-          </div>
-          {claimError && <p role="alert" className="bad sm">{claimError}</p>}
-        </section>
-
-        {claimOk && <Toast variant="success" message={claimOk} onClose={() => setClaimOk('')} />}
+        {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
         {reorderInfo && (
           <div role="status" className="note col g6">
             <p>{reorderInfo}</p>
