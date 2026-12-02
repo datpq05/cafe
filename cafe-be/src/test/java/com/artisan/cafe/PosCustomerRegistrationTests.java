@@ -21,7 +21,9 @@ class PosCustomerRegistrationTests extends IntegrationTestBase {
     @MockitoBean CustomerMailSender mail;
 
     private long create(String phone, String email) throws Exception {
+        // IP riêng cho lớp test: hạn mức mã theo IP (20/giờ) không bị cộng dồn từ các lớp test khác dùng 127.0.0.1
         String body = mvc.perform(post("/api/pos/customers").header("Authorization", token("chu"))
+                .with(request -> { request.setRemoteAddr("192.0.2.97"); return request; })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"phone\":\"" + phone + "\",\"fullName\":\"Khách quầy\",\"email\":" +
                         (email == null ? "null" : "\"" + email + "\"") + "}"))
@@ -106,7 +108,8 @@ class PosCustomerRegistrationTests extends IntegrationTestBase {
     void resendReturnsMaskedEmail() throws Exception {
         long id = create("0977111004", "pos4@example.com");
         reset(mail);
-        mvc.perform(post("/api/pos/customers/{id}/activation/resend", id).header("Authorization", token("chu")))
+        mvc.perform(post("/api/pos/customers/{id}/activation/resend", id).header("Authorization", token("chu"))
+                        .with(request -> { request.setRemoteAddr("192.0.2.97"); return request; }))
                 .andExpect(status().isAccepted()).andExpect(jsonPath("$.sent").value(true))
                 .andExpect(jsonPath("$.expiresInSeconds").value(600))
                 .andExpect(jsonPath("$.maskedEmail").value("po***@example.com"));
