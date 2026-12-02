@@ -1,5 +1,40 @@
 import { createRoutesFromElements, Route, useRoutes } from 'react-router';
 import { SessionExpiryListener } from './SessionExpiryListener';
+import {
+  AdminCategoriesPage,
+  AdminOptionsPage,
+  AdminProductsPage,
+  AdminRecipesPage,
+} from '../pages/admin/AdminCatalogPages';
+import { AdminCustomersPage, AdminPromotionsPage } from '../pages/admin/AdminCrmPages';
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import {
+  AdminAuditLogsPage,
+  AdminCashbookPage,
+  AdminCashShiftsPage,
+  AdminEInvoicesPage,
+  AdminSettingsPage,
+} from '../pages/admin/AdminFinanceSystemPages';
+import {
+  AdminAttendancePage,
+  AdminEmployeesPage,
+  AdminPayrollPage,
+  AdminRolesPage,
+  AdminShiftsPage,
+} from '../pages/admin/AdminHrPages';
+import {
+  AdminInventoryPage,
+  AdminReceiptsPage,
+  AdminStocktakesPage,
+  AdminSuppliersPage,
+  AdminWastePage,
+} from '../pages/admin/AdminInventoryPages';
+import { AdminOrdersPage } from '../pages/admin/AdminOrdersPage';
+import {
+  AdminProductsReportPage,
+  AdminProfitReportPage,
+  AdminSalesReportPage,
+} from '../pages/admin/AdminReportsPages';
 import { CheckoutPage } from '../pages/customer/CheckoutPage';
 import { CustomerLoginPage } from '../pages/customer/CustomerLoginPage';
 import { FavoritesPage } from '../pages/customer/FavoritesPage';
@@ -32,14 +67,7 @@ import { StatusPage } from '../pages/StatusPages';
 import { AdminLayout, PosLayout } from '../layouts/StaffLayouts';
 import { CustomerLayout } from '../layouts/CustomerLayout';
 import { StaffGuard } from './guards';
-import { adminPages, type StaffPage } from './navigation';
 
-function Section({ title }: { title: string }) {
-  return <section className="grid gap-3 p-6"><h1>{title}</h1><p>Chức năng đang được phát triển.</p></section>;
-}
-function staffRoute({ path, label, permission }: Omit<StaffPage, 'group'>) {
-  return <Route key={path} path={path} element={<StaffGuard permission={permission}><Section title={label} /></StaffGuard>} />;
-}
 const routes = createRoutesFromElements(<>
     <Route path="/pos/login" element={<LoginPage />} />
     <Route element={<CustomerLayout />}>
@@ -78,9 +106,35 @@ const routes = createRoutesFromElements(<>
         <Route path="me" element={<MyShiftPage />} />
       </Route>
       <Route element={<AdminLayout />}>
-        {staffRoute({ path: '/admin/dashboard', label: 'Tổng quan', permission: 'SHIFT_MANAGE' })}
-        {staffRoute({ path: '/admin/reports', label: 'Báo cáo', permission: 'REPORT_VIEW' })}
-        {adminPages.map(staffRoute)}
+        <Route path="/admin" element={<StaffGuard permission="SHIFT_MANAGE"><AdminDashboardPage /></StaffGuard>} />
+        <Route path="/admin/dashboard" element={<StaffGuard permission="SHIFT_MANAGE"><AdminDashboardPage /></StaffGuard>} />
+        <Route path="/admin/orders" element={<StaffGuard permission="ORDER_CREATE"><AdminOrdersPage /></StaffGuard>} />
+        <Route path="/admin/customers" element={<StaffGuard permission="PRODUCT_MANAGE"><AdminCustomersPage /></StaffGuard>} />
+        <Route path="/admin/products" element={<StaffGuard permission="PRODUCT_MANAGE"><AdminProductsPage /></StaffGuard>} />
+        <Route path="/admin/products/:id" element={<StaffGuard permission="PRODUCT_MANAGE"><AdminProductsPage /></StaffGuard>} />
+        <Route path="/admin/categories" element={<StaffGuard permission="PRODUCT_MANAGE"><AdminCategoriesPage /></StaffGuard>} />
+        <Route path="/admin/options" element={<StaffGuard permission="PRODUCT_MANAGE"><AdminOptionsPage /></StaffGuard>} />
+        <Route path="/admin/recipes" element={<StaffGuard permission="PRODUCT_MANAGE"><AdminRecipesPage /></StaffGuard>} />
+        <Route path="/admin/promotions" element={<StaffGuard permission="PRODUCT_MANAGE"><AdminPromotionsPage /></StaffGuard>} />
+        <Route path="/admin/inventory" element={<StaffGuard permission="STOCK_MANAGE"><AdminInventoryPage /></StaffGuard>} />
+        <Route path="/admin/receipts" element={<StaffGuard permission="STOCK_MANAGE"><AdminReceiptsPage /></StaffGuard>} />
+        <Route path="/admin/stocktakes" element={<StaffGuard permission="STOCK_MANAGE"><AdminStocktakesPage /></StaffGuard>} />
+        <Route path="/admin/waste" element={<StaffGuard permission="STOCK_MANAGE"><AdminWastePage /></StaffGuard>} />
+        <Route path="/admin/suppliers" element={<StaffGuard permission="STOCK_MANAGE"><AdminSuppliersPage /></StaffGuard>} />
+        <Route path="/admin/employees" element={<StaffGuard permission="USER_MANAGE"><AdminEmployeesPage /></StaffGuard>} />
+        <Route path="/admin/shifts" element={<StaffGuard permission="SHIFT_MANAGE"><AdminShiftsPage /></StaffGuard>} />
+        <Route path="/admin/attendance" element={<StaffGuard permission="SHIFT_MANAGE"><AdminAttendancePage /></StaffGuard>} />
+        <Route path="/admin/payroll" element={<StaffGuard permission="PAYROLL_VIEW"><AdminPayrollPage /></StaffGuard>} />
+        <Route path="/admin/roles" element={<StaffGuard permission="USER_MANAGE"><AdminRolesPage /></StaffGuard>} />
+        <Route path="/admin/reports" element={<StaffGuard permission="REPORT_VIEW"><AdminSalesReportPage /></StaffGuard>} />
+        <Route path="/admin/reports/sales" element={<StaffGuard permission="REPORT_VIEW"><AdminSalesReportPage /></StaffGuard>} />
+        <Route path="/admin/reports/profit" element={<StaffGuard permission="REPORT_VIEW"><AdminProfitReportPage /></StaffGuard>} />
+        <Route path="/admin/reports/products" element={<StaffGuard permission="REPORT_VIEW"><AdminProductsReportPage /></StaffGuard>} />
+        <Route path="/admin/cashbook" element={<StaffGuard permission="REPORT_VIEW"><AdminCashbookPage /></StaffGuard>} />
+        <Route path="/admin/cash-shifts" element={<StaffGuard permission="CASH_APPROVE"><AdminCashShiftsPage /></StaffGuard>} />
+        <Route path="/admin/einvoices" element={<StaffGuard permission="REPORT_VIEW"><AdminEInvoicesPage /></StaffGuard>} />
+        <Route path="/admin/audit-logs" element={<StaffGuard permission="REPORT_VIEW"><AdminAuditLogsPage /></StaffGuard>} />
+        <Route path="/admin/settings" element={<StaffGuard permission="USER_MANAGE"><AdminSettingsPage /></StaffGuard>} />
       </Route>
     </Route>
     {import.meta.env.DEV && <Route path="dev/ui" element={<DevUiPage />} />}
