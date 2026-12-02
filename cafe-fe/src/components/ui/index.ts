@@ -8,6 +8,7 @@ export { Drawer, type DrawerProps } from './Drawer';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ErrorState, type ErrorStateProps } from './ErrorState';
 export { Input, type InputProps } from './Input';
+export { ImageUpload, type ImageUploadProps } from './ImageUpload';
 export { Modal, type ModalProps } from './Modal';
 export { MoneyInput, type MoneyInputProps } from './MoneyInput';
 export { Pagination, type PaginationProps } from './Pagination';

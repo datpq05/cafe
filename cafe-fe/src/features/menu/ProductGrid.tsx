@@ -1,10 +1,11 @@
 import { Coffee, Plus } from 'lucide-react';
 import { formatVnd } from '../../utils/money';
 import type { MenuProduct } from '../../types/menu';
+import { imageUrl } from '../../utils/image';
 
 const badgeLabels: Record<string, string> = { BEST: 'Bán chạy', NEW: 'Món mới', POPULAR: 'Được yêu thích' };
-export function ProductImage({ product }: { product: MenuProduct }) {
-  return product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" className="size-full object-cover" />
+export function ProductImage({ product, width = 320, height = 240 }: { product: MenuProduct; width?: number; height?: number }) {
+  return product.imageUrl ? <img src={imageUrl(product.imageUrl, { w: width, h: height }) ?? undefined} alt={product.name} loading="lazy" className="size-full object-cover" />
     : <span className="grid size-full place-items-center bg-[var(--color-pill)]"><Coffee aria-hidden="true" /></span>;
 }
 interface GridProps {

@@ -1,4 +1,12 @@
 export type ProductStatus = 'ACTIVE' | 'SOLD_OUT' | 'INACTIVE';
+export type MediaKind = 'PRODUCT' | 'CATEGORY';
+export interface MediaUploadResponse {
+  url: string; filename: string; contentType: string; size: number;
+  provider?: 'CLOUDINARY' | 'LOCAL'; publicId?: string | null; width?: number | null; height?: number | null;
+}
+export interface CategoryInput {
+  name: string; description: string | null; imageUrl: string | null; active: boolean; displayOrder: number;
+}
 export interface OptionValue {
   id: number; groupId: number; name: string; price: number;
   isDefault: boolean; available: boolean; displayOrder: number;

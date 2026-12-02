@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useBeforeUnload, useNavigate, useParams } from 'react-router';
-import { Button, ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton } from '../../components/ui';
-import { ApiRequestError, resolveApiBaseUrl } from '../../services/http';
+import { Button, ConfirmDialog, EmptyState, ErrorState, ImageUpload, Modal, Skeleton } from '../../components/ui';
+import { ApiRequestError } from '../../services/http';
 import { adminService } from '../../services/admin.service';
 import { catalogService } from '../../services/admin/catalog.service';
 import type { AdminProductRow } from '../../types/admin';
 import type { OptionValue, OptionValueInput, ProductStatus, RecipeInput } from '../../types/admin-catalog';
 import { formatVnd } from '../../utils/money';
 import { recipeChannelLabel } from '../../utils/labels';
+import { imageUrl as optimizedImageUrl } from '../../utils/image';
 
 function CatalogTabs({ current }: { current: 'categories' | 'options' }) {
   return (
@@ -128,7 +129,9 @@ export function AdminProductsPage() {
               {items.map((p) => (
                 <tr key={p.id}>
                   <td className="mut">{p.sku}</td>
-                  <td><b>{p.name}</b></td>
+                  <td><div className="row">{(p as AdminProductRow & { imageUrl?: string | null }).imageUrl
+                    ? <img src={optimizedImageUrl((p as AdminProductRow & { imageUrl?: string | null }).imageUrl, { w: 48, h: 48 }) ?? undefined} alt={p.name} width={48} height={48} loading="lazy" style={{ objectFit: 'cover' }} />
+                    : <span aria-hidden="true" style={{ width: 48, height: 48, background: 'var(--color-pill)' }} />}<b>{p.name}</b></div></td>
                   <td>{p.categoryName}</td>
                   <td>{p.variants.map((v) => `${v.name}: ${formatVnd(v.price)}`).join(' · ')}</td>
                   <td><label className="f">Trạng thái {p.name}
@@ -178,11 +181,7 @@ function ProductForm({
   const [availableFrom, setAvailableFrom] = useState(full?.availableFrom ?? '');
   const [availableTo, setAvailableTo] = useState(full?.availableTo ?? '');
   const [imageUrl, setImageUrl] = useState(full?.imageUrl ?? '');
-  const upload = useMutation({
-    mutationFn: catalogService.upload,
-    onSuccess: (data) => { setImageUrl(data.url); setDirty(true); setErrorMsg(''); },
-    onError: (error) => setErrorMsg(error.message),
-  });
+  const uploading = useIsMutating({ mutationKey: ['catalog-media-upload'] }) > 0;
 
   useBeforeUnload((e) => {
     if (dirty) e.preventDefault();
@@ -238,7 +237,7 @@ function ProductForm({
           {staleConflict && (
             <button type="button" className="btn" onClick={() => void onReloadLatest()}>Tải bản mới</button>
           )}
-          <button type="button" className="btn p" disabled={upload.isPending} onClick={() => void handleSave()}>Lưu món</button>
+          <button type="button" className="btn p" disabled={uploading} onClick={() => void handleSave()}>Lưu món</button>
         </div>
       </div>
       <section className="card col">
@@ -260,12 +259,8 @@ function ProductForm({
           </label>
           <label className="f">Bán từ giờ<input className="in" type="time" step="0.000001" value={availableFrom} onChange={(e) => { setAvailableFrom(e.target.value); setDirty(true); }} /></label>
           <label className="f">Bán đến giờ<input className="in" type="time" step="0.000001" value={availableTo} onChange={(e) => { setAvailableTo(e.target.value); setDirty(true); }} /></label>
-          <label className="f">Ảnh món (JPEG, PNG, WebP; tối đa 2 MB)
-            <input className="in" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const file = e.target.files?.[0]; if (file) upload.mutate(file); }} />
-          </label>
+          <ImageUpload label="Ảnh món" kind="PRODUCT" value={imageUrl || null} onChange={url => { setImageUrl(url ?? ''); setDirty(true); }} />
         </div>
-        {upload.isPending && <p>Đang tải ảnh…</p>}
-        {imageUrl && <img src={imageUrl.startsWith('/') ? `${resolveApiBaseUrl()}${imageUrl}` : imageUrl} alt="Ảnh món" width={160} />}
         {errorMsg && <p role="alert" className="bad">{errorMsg}</p>}
       </section>
       <ConfirmDialog
@@ -286,6 +281,16 @@ export function AdminCategoriesPage() {
   const [name, setName] = useState('');
   const [openAdd, setOpenAdd] = useState(false);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState<{ id: number; name: string; description: string; imageUrl: string | null; active: boolean | undefined; displayOrder: number | undefined } | null>(null);
+  const uploading = useIsMutating({ mutationKey: ['catalog-media-upload'] }) > 0;
+  const update = useMutation({
+    mutationFn: () => {
+      if (!editing || typeof editing.active !== 'boolean' || typeof editing.displayOrder !== 'number') throw new Error('Thiếu trạng thái hoặc thứ tự danh mục.');
+      return catalogService.updateCategory(editing.id, { name: editing.name.trim(), description: editing.description || null, imageUrl: editing.imageUrl, active: editing.active, displayOrder: editing.displayOrder });
+    },
+    onSuccess: () => { setEditing(null); setError(''); void qc.invalidateQueries({ queryKey: ['admin-categories'] }); void qc.invalidateQueries({ queryKey: ['menu', 'categories'] }); },
+    onError: err => setError(err.message),
+  });
   const reorder = useMutation({
     mutationFn: catalogService.reorder,
     onSuccess: () => { setError(''); void qc.invalidateQueries({ queryKey: ['admin-categories'] }); },
@@ -324,7 +329,12 @@ export function AdminCategoriesPage() {
        <section className="card col">
          {query.data.map((c, index) => (
            <div key={c.id} className="opt">
-             <b>{c.name}</b>
+              <b>{c.name}</b>
+              <button type="button" className="btn s" onClick={() => {
+                const category = c as typeof c & { description?: string | null; imageUrl?: string | null; active?: boolean; displayOrder?: number };
+                setError('');
+                setEditing({ id: c.id, name: c.name, description: category.description ?? '', imageUrl: category.imageUrl ?? null, active: category.active, displayOrder: category.displayOrder });
+              }}>Sửa {c.name}</button>
              {[-1, 1].map((direction) => <button type="button" className="btn s" key={direction} disabled={reorder.isPending || index + direction < 0 || index + direction >= query.data.length} aria-label={`${direction < 0 ? 'Lên' : 'Xuống'} ${c.name}`} onClick={() => {
                const ids = query.data.map((item) => item.id);
                [ids[index], ids[index + direction]] = [ids[index + direction], ids[index]];
@@ -333,6 +343,14 @@ export function AdminCategoriesPage() {
            </div>
          ))}
        </section>}
+      {editing && <Modal open title="Sửa danh mục" onClose={() => setEditing(null)} footer={<Button variant="primary" disabled={uploading || update.isPending || typeof editing.active !== 'boolean' || typeof editing.displayOrder !== 'number' || !editing.name.trim()} onClick={() => update.mutate()}>Lưu</Button>}>
+        <label className="f">Tên danh mục<input className="in" value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })} /></label>
+        <label className="f">Mô tả<textarea className="in" value={editing.description} onChange={e => setEditing({ ...editing, description: e.target.value })} /></label>
+        <ImageUpload label="Ảnh danh mục" kind="CATEGORY" value={editing.imageUrl} onChange={url => setEditing(current => current && { ...current, imageUrl: url })} />
+        <label className="f"><input type="checkbox" checked={editing.active ?? false} disabled={typeof editing.active !== 'boolean'} onChange={e => setEditing({ ...editing, active: e.target.checked })} /> Hiển thị</label>
+        {(typeof editing.active !== 'boolean' || typeof editing.displayOrder !== 'number') && <p className="note">Chưa thể lưu: máy chủ chưa cung cấp trạng thái hiển thị và thứ tự danh mục.</p>}
+        {error && <p role="alert">{error}</p>}
+      </Modal>}
       {openAdd && (
         <Modal open title="Thêm danh mục" onClose={() => setOpenAdd(false)} footer={<Button variant="primary" onClick={() => void handleAdd()}>Lưu</Button>}>
           <label className="f">Tên danh mục
