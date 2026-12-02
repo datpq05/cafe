@@ -74,3 +74,10 @@ Ngày 02/12/2026 · Chủ dự án chọn 2 luồng: (1) khách tự đăng ký 
 6. Người lạ đăng ký bằng số của khách do quầy tạo nhưng email khác → bị từ chối.
 7. Quên mật khẩu → mã tới email đã xác thực → đặt mật khẩu mới.
 8. SMTP lỗi → báo "Chưa gửi được email, thử lại sau", không tạo/khóa dữ liệu sai.
+
+## Bổ sung hợp đồng (02/12/2026)
+
+- `PUT /api/pos/customers/{id}/email` body `{ "email": "khach@example.com" }` → `200` trả khách (cùng shape với
+  `GET /api/pos/customers`), gửi lại email kích hoạt. Khách đã kích hoạt → `409 CUSTOMER_ALREADY_REGISTERED`.
+- `POST /api/pos/customers/{id}/activation/resend` không có body → `202 { "sent": true, "expiresInSeconds": 600, "maskedEmail": "..." }`.
+- Khách trả về ở POS/admin có thêm: `email`, `activated` (boolean), `registeredByStaff` (boolean).

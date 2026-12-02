@@ -11,6 +11,12 @@ x-db-env: &db-env # tài khoản chủ sở hữu lược đồ, dùng chung cho
   PGDATABASE: ${CAFE_DB_NAME:-cafe_be} # database duy nhất của ứng dụng
 
 services:
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
   db:
     image: postgres:16-alpine
     container_name: cafe-db

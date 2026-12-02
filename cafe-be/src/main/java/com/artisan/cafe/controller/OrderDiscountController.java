@@ -4,6 +4,8 @@ import com.artisan.cafe.dto.request.ApplyPromotionRequest;
 import com.artisan.cafe.dto.request.ApplyVoucherRequest;
 import com.artisan.cafe.dto.request.AttachCustomerRequest;
 import com.artisan.cafe.dto.request.PosCustomerCreateRequest;
+import com.artisan.cafe.dto.request.PosCustomerEmailRequest;
+import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.dto.request.RedeemPointsRequest;
 import com.artisan.cafe.dto.response.AvailablePromotionResponse;
 import com.artisan.cafe.dto.response.CustomerProfileResponse;
@@ -45,6 +47,19 @@ public class OrderDiscountController {
     @Operation(summary = "Tạo nhanh khách hàng tại POS")
     public CustomerProfileResponse createPosCustomer(@Valid @RequestBody PosCustomerCreateRequest request) {
         return service.createPosCustomer(request);
+    }
+
+    @PutMapping("/api/pos/customers/{id}/email")
+    @Operation(summary = "Thêm hoặc sửa email kích hoạt khách tại POS", description = "Cần ORDER_CREATE")
+    public CustomerProfileResponse updatePosCustomerEmail(@PathVariable long id, @Valid @RequestBody PosCustomerEmailRequest request) {
+        return service.updatePosCustomerEmail(id, request.getEmail());
+    }
+
+    @PostMapping("/api/pos/customers/{id}/activation/resend")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Gửi lại mã kích hoạt khách tại POS", description = "Cần ORDER_CREATE")
+    public CodeSentResponse resendPosActivation(@PathVariable long id) {
+        return service.resendPosActivation(id);
     }
 
     @PutMapping("/api/pos/orders/{id}/customer")

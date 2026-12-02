@@ -26,6 +26,49 @@ public class OtpAttempts {
                 .query(Long.class).single();
     }
 
+    public long countRecentOtpsForEmail(String email) {
+        return jdbc.sql("""
+                SELECT count(*) FROM otp_codes
+                WHERE lower(email) = lower(:email) AND created_at >= now() - interval '10 minutes'""")
+                .param("email", email).query(Long.class).single();
+    }
+
+    public void lockEmailOtpLimits(String phone, String email) {
+        jdbc.sql("""
+                SELECT pg_advisory_xact_lock(hashtextextended(key, 0))
+                FROM (SELECT unnest(ARRAY[cast(:phoneKey AS text), cast(:emailKey AS text)]) AS key
+                      ORDER BY key) keys""")
+                .param("phoneKey", "otp-phone:" + phone).param("emailKey", "otp-email:" + email)
+                .query((rs, row) -> 1).list();
+    }
+
+    public long saveEmailOtp(String phone, String email, String codeHash, String purpose,
+                             OffsetDateTime expiresAt, String ip, String name, String passwordHash) {
+        return jdbc.sql("""
+                INSERT INTO otp_codes (phone, email, code_hash, purpose, expires_at, request_ip,
+                                       registration_name, registration_password_hash)
+                VALUES (:phone, :email, :hash, :purpose, :expiresAt, nullif(:ip, '')::inet, :name, :passwordHash)
+                RETURNING id""")
+                .param("phone", phone).param("email", email).param("hash", codeHash)
+                .param("purpose", purpose).param("expiresAt", expiresAt).param("ip", ip == null ? "" : ip)
+                .param("name", name).param("passwordHash", passwordHash).query(Long.class).single();
+    }
+
+    public void invalidateOtp(long id) {
+        jdbc.sql("""
+                UPDATE otp_codes SET consumed_at = clock_timestamp(), registration_password_hash = NULL
+                WHERE id = :id AND consumed_at IS NULL""")
+                .param("id", id).update();
+    }
+
+    public Optional<RegistrationOtp> registrationDetails(long id) {
+        return jdbc.sql("SELECT email, registration_name, registration_password_hash FROM otp_codes WHERE id = :id")
+                .param("id", id).query((rs, n) -> new RegistrationOtp(rs.getString(1), rs.getString(2), rs.getString(3)))
+                .optional();
+    }
+
+    public record RegistrationOtp(String email, String name, String passwordHash) {}
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveOtp(String phone, String codeHash, String purpose, OffsetDateTime expiresAt, String ip) {
         jdbc.sql("""
@@ -43,15 +86,15 @@ public class OtpAttempts {
         StringBuilder sql = new StringBuilder("""
                 SELECT id, code_hash, attempts, expires_at, consumed_at
                 FROM otp_codes
-                WHERE phone = :phone
-                  AND consumed_at IS NULL
-                  AND expires_at > clock_timestamp()
-                  AND attempts < 5
+                WHERE id = (SELECT id FROM otp_codes WHERE phone = :phone
                 """);
         if (purpose != null) {
             sql.append(" AND purpose = :purpose");
         }
-        sql.append(" ORDER BY created_at DESC, id DESC LIMIT 1");
+        sql.append("""
+                 ORDER BY created_at DESC, id DESC LIMIT 1)
+                 AND consumed_at IS NULL AND expires_at > clock_timestamp() AND attempts < 5
+                """);
         var spec = jdbc.sql(sql.toString()).param("phone", phone);
         if (purpose != null) {
             spec = spec.param("purpose", purpose);
@@ -71,7 +114,9 @@ public class OtpAttempts {
                         ), updated AS (
                             UPDATE otp_codes o
                             SET attempts = CASE WHEN :matches THEN o.attempts ELSE least(o.attempts + 1, 5) END,
-                                consumed_at = CASE WHEN :matches THEN clock_timestamp() ELSE NULL END
+                                consumed_at = CASE WHEN :matches THEN clock_timestamp() ELSE NULL END,
+                                registration_password_hash = CASE WHEN :matches OR o.attempts = 4
+                                                                  THEN NULL ELSE o.registration_password_hash END
                             FROM target t
                             WHERE o.id = t.id
                               AND t.consumed_at IS NULL

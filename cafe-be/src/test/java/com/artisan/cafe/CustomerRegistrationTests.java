@@ -1,0 +1,123 @@
+package com.artisan.cafe;
+
+import com.artisan.cafe.model.Customer;
+import com.artisan.cafe.repository.CustomerRepository;
+import com.artisan.cafe.service.CustomerMailSender;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class CustomerRegistrationTests extends IntegrationTestBase {
+    @MockitoBean CustomerMailSender mail;
+    @Autowired CustomerRepository customers;
+
+    private String register(String phone, String email) {
+        return """
+                {"phone":"%s","fullName":"Khách mới","email":"%s","password":"matkhau123"}
+                """.formatted(phone, email);
+    }
+
+    private String code() {
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(mail).send(anyString(), anyString(), text.capture(), anyString());
+        var matcher = Pattern.compile("\\b\\d{6}\\b").matcher(text.getValue());
+        assertThat(matcher.find()).isTrue();
+        return matcher.group();
+    }
+
+    private void send(String path, String body, int statusCode) throws Exception {
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().is(statusCode));
+    }
+
+    @Test
+    void registrationAndReset() throws Exception {
+        String phone = "0977000001", email = "new-register@example.com";
+        send("/api/customer/auth/register", register(phone, email), 202);
+        String otp = code();
+        send("/api/customer/auth/register/verify", """
+                {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp), 200);
+        send("/api/customer/auth/login", """
+                {"phone":"%s","password":"matkhau123"}""".formatted(phone), 200);
+        send("/api/customer/auth/register", register(phone, email), 409);
+        org.mockito.Mockito.reset(mail);
+        send("/api/customer/auth/otp", """
+                {"phone":"%s","purpose":"RESET_PASSWORD"}""".formatted(phone), 200);
+        String resetCode = code();
+        send("/api/customer/auth/password/reset", """
+                {"phone":"%s","otp":"%s","newPassword":"matkhaumoi123"}""".formatted(phone, resetCode), 200);
+        send("/api/customer/auth/login", """
+                {"phone":"%s","password":"matkhaumoi123"}""".formatted(phone), 200);
+    }
+
+    @Test
+    void wrongCodeFiveTimesAndExpiry() throws Exception {
+        String phone = "0977000002", email = "wrong-register@example.com";
+        send("/api/customer/auth/register", register(phone, email), 202);
+        String otp = code();
+        String wrong = otp.equals("000000") ? "000001" : "000000";
+        for (int i = 0; i < 5; i++) send("/api/customer/auth/register/verify", """
+                {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, wrong), 400);
+        send("/api/customer/auth/register/verify", """
+                {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp), 400);
+        send("/api/customer/auth/register", register(phone, email), 202);
+        owner("UPDATE otp_codes SET expires_at = now() - interval '1 second' WHERE phone = '" + phone + "'");
+        send("/api/customer/auth/register/verify", """
+                {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp), 400);
+    }
+
+    @Test
+    void counterAccountsRejectMismatchedOrMissingEmailAndDuplicateEmail() throws Exception {
+        owner("""
+                INSERT INTO customers (phone, full_name, email, registered_by)
+                VALUES ('0977000003', 'Quầy', 'counter@example.com', (SELECT id FROM employees WHERE code='T1')),
+                       ('0977000004', 'Quầy', NULL, (SELECT id FROM employees WHERE code='T1'))""");
+        mvc.perform(post("/api/customer/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(register("0977000003", "stranger@example.com")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CUSTOMER_EMAIL_MISMATCH"));
+        mvc.perform(post("/api/customer/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(register("0977000004", "stranger@example.com")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CUSTOMER_NEEDS_COUNTER"));
+        mvc.perform(post("/api/customer/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(register("0977000005", "COUNTER@example.com")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EMAIL_IN_USE"));
+    }
+
+    @Test
+    void activationPreservesCustomer() throws Exception {
+        Customer customer = new Customer();
+        customer.setPhone("0977000006");
+        customer.setFullName("Khách quầy");
+        customer.setEmail("activate@example.com");
+        customer.setRegisteredBy(Long.valueOf(ownerValue("SELECT id FROM employees WHERE code='T1'")));
+        customer = customers.saveAndFlush(customer);
+        String hash = encoder.encode("123456").replace("'", "''");
+        owner("INSERT INTO otp_codes(phone,email,code_hash,purpose,expires_at) VALUES ('0977000006','activate@example.com','"
+                + hash + "','ACTIVATE',now() + interval '10 minutes')");
+        mvc.perform(post("/api/customer/auth/activate").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"phone\":\"0977000006\",\"code\":\"123456\",\"password\":\"matkhau123\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.customer.id").value(customer.getId()));
+        assertThat(customers.findById(customer.getId()).orElseThrow().getEmailVerifiedAt()).isNotNull();
+    }
+
+    @Test
+    void mailFailureInvalidatesCodeAndDoesNotCreateCustomer() throws Exception {
+        doThrow(new IllegalStateException("SMTP")).when(mail).send(anyString(), anyString(), anyString(), anyString());
+        mvc.perform(post("/api/customer/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(register("0977000007", "fail@example.com")))
+                .andExpect(status().isBadGateway()).andExpect(jsonPath("$.code").value("EMAIL_SEND_FAILED"));
+        assertThat(customers.findByPhone("0977000007")).isEmpty();
+        assertThat(ownerValue("SELECT consumed_at IS NOT NULL FROM otp_codes WHERE phone='0977000007'")).isEqualTo("t");
+    }
+}
