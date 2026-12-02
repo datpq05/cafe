@@ -30,4 +30,4 @@
 
 ## Phase 6: Polish
 
-- [ ] T012 Dockerfile FE, service `fe`, README; lint, build, kiểm thử
+- [X] T012 Dockerfile FE, service `fe`, README; lint, build, kiểm thử

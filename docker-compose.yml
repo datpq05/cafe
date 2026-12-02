@@ -45,3 +45,18 @@ services:
       interval: 5s
       timeout: 4s
       retries: 40
+
+  fe:
+    build:
+      context: cafe-fe
+    container_name: cafe-fe
+    depends_on:
+      be:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
