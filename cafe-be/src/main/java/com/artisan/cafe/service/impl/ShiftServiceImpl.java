@@ -5,6 +5,7 @@ import com.artisan.cafe.common.enums.ErrorCode;
 import com.artisan.cafe.common.enums.LeaveStatus;
 import com.artisan.cafe.common.enums.ShiftAssignmentStatus;
 import com.artisan.cafe.common.enums.SwapRequestStatus;
+import com.artisan.cafe.configuration.CurrentUser;
 import com.artisan.cafe.dto.request.CopyWeekRequest;
 import com.artisan.cafe.dto.request.CreateLeaveRequest;
 import com.artisan.cafe.dto.request.CreateSwapRequest;
@@ -14,6 +15,7 @@ import com.artisan.cafe.dto.request.ScheduleCellsRequest;
 import com.artisan.cafe.dto.request.ShiftTemplateRequest;
 import com.artisan.cafe.dto.response.CopyWeekResponse;
 import com.artisan.cafe.dto.response.LeaveRequestResponse;
+import com.artisan.cafe.dto.response.MySwapRequestResponse;
 import com.artisan.cafe.dto.response.PublishWeekResponse;
 import com.artisan.cafe.dto.response.ScheduleWeekResponse;
 import com.artisan.cafe.dto.response.ShiftAssignmentResponse;
@@ -23,6 +25,7 @@ import com.artisan.cafe.dto.response.SwapRequestResponse;
 import com.artisan.cafe.dto.response.UnderstaffedWarningResponse;
 import com.artisan.cafe.exception.AppException;
 import com.artisan.cafe.exception.NotFoundException;
+import com.artisan.cafe.mapper.SwapRequestMapper;
 import com.artisan.cafe.model.Employee;
 import com.artisan.cafe.model.LeaveRequest;
 import com.artisan.cafe.model.ShiftAssignment;
@@ -63,6 +66,7 @@ public class ShiftServiceImpl implements ShiftService {
     private final EmployeeRepository employees;
     private final ScheduleReader reader;
     private final HrAdminReader hrReader;
+    private final SwapRequestMapper swapMapper;
 
     @Override
     @PreAuthorize("hasAuthority('SHIFT_MANAGE')")
@@ -213,8 +217,13 @@ public class ShiftServiceImpl implements ShiftService {
     }
 
     @Override
-    public List<SwapRequestResponse> mySwaps(long employeeId) {
-        return reader.listSwaps(null, employeeId);
+    @PreAuthorize("isAuthenticated()")
+    public List<MySwapRequestResponse> mySwaps(long employeeId) {
+        if (employeeId != CurrentUser.staffId()) {
+            throw new AccessDeniedException("Chỉ được xem yêu cầu đổi ca của chính mình");
+        }
+        return reader.listSwaps(null, employeeId).stream()
+                .map(swap -> swapMapper.toMyResponse(swap, employeeId)).toList();
     }
 
     @Override

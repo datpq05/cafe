@@ -120,6 +120,17 @@ class OpenApiTests extends IntegrationTestBase {
     }
 
     @Test
+    void taiLieuApiCoGetYeuCauDoiCaCuaToiVaCoThaoTac() throws Exception {
+        var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        var mine = api.at("/paths/~1api~1me~1swaps");
+        assertThat(mine.has("get") && mine.has("post")).isTrue();
+        assertThat(mine.at("/get/responses/200").toString()).contains("MySwapRequestResponse");
+        String schema = api.at("/components/schemas/MySwapRequestResponse").toString();
+        assertThat(schema).contains("canAccept", "canDecline", "canCancel");
+    }
+
+    @Test
     void taiLieuApiMoTaCacTruongMoiCuaB1() throws Exception {
         var api = json.readTree(mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());

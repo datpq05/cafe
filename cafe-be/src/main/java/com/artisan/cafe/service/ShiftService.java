@@ -8,6 +8,7 @@ import com.artisan.cafe.dto.request.ScheduleCellsRequest;
 import com.artisan.cafe.dto.request.ShiftTemplateRequest;
 import com.artisan.cafe.dto.response.CopyWeekResponse;
 import com.artisan.cafe.dto.response.LeaveRequestResponse;
+import com.artisan.cafe.dto.response.MySwapRequestResponse;
 import com.artisan.cafe.dto.response.PublishWeekResponse;
 import com.artisan.cafe.dto.response.ScheduleWeekResponse;
 import com.artisan.cafe.dto.response.ShiftAssignmentResponse;
@@ -38,7 +39,7 @@ public interface ShiftService {
 
     List<SwapRequestResponse> listSwaps(String status);
 
-    List<SwapRequestResponse> mySwaps(long employeeId);
+    List<MySwapRequestResponse> mySwaps(long employeeId);
 
     SwapRequestResponse createSwap(long employeeId, CreateSwapRequest request);
 
