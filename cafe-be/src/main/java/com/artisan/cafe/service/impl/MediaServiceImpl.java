@@ -1,18 +1,15 @@
 package com.artisan.cafe.service.impl;
 
 import com.artisan.cafe.common.enums.ErrorCode;
+import com.artisan.cafe.common.enums.MediaKind;
 import com.artisan.cafe.configuration.AppProperties;
 import com.artisan.cafe.dto.response.MediaUploadResponse;
 import com.artisan.cafe.exception.AppException;
-import com.artisan.cafe.exception.NotFoundException;
 import com.artisan.cafe.service.MediaService;
+import com.artisan.cafe.service.MediaStorage;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.UUID;
-import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -21,65 +18,39 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class MediaServiceImpl implements MediaService {
 
-    private static final long MAX_BYTES = 2L * 1024 * 1024;
-    private static final Pattern SAFE_NAME = Pattern.compile("^[a-f0-9-]{36}\\.(png|jpg|webp)$");
-
     private final AppProperties props;
+    private final MediaStorage storage;
+    private final LocalMediaStorage localStorage;
 
     @Override
     @PreAuthorize("hasAuthority('PRODUCT_MANAGE')")
-    public MediaUploadResponse store(MultipartFile file) {
+    public MediaUploadResponse store(MultipartFile file, MediaKind kind) {
         if (file == null || file.isEmpty()) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Chưa chọn tệp ảnh");
+            throw new AppException(ErrorCode.MEDIA_INVALID, "Chưa chọn tệp ảnh");
         }
-        if (file.getSize() > MAX_BYTES) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Ảnh vượt quá giới hạn 2 MB");
+        if (file.getSize() > props.getMedia().getMaxBytes()) {
+            throw new AppException(ErrorCode.MEDIA_TOO_LARGE, "Ảnh vượt quá giới hạn cho phép");
         }
         byte[] bytes;
         try {
             bytes = file.getBytes();
         } catch (IOException e) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Không đọc được tệp ảnh");
+            throw new AppException(ErrorCode.MEDIA_INVALID, "Không đọc được tệp ảnh");
         }
-        if (bytes.length > MAX_BYTES) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Ảnh vượt quá giới hạn 2 MB");
+        if (bytes.length > props.getMedia().getMaxBytes()) {
+            throw new AppException(ErrorCode.MEDIA_TOO_LARGE, "Ảnh vượt quá giới hạn cho phép");
         }
         DetectedType detected = detectByMagicBytes(bytes);
         if (detected == null) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP hợp lệ");
+            throw new AppException(ErrorCode.MEDIA_INVALID, "Chỉ hỗ trợ ảnh JPEG, PNG hoặc WebP hợp lệ");
         }
         String filename = UUID.randomUUID() + "." + detected.ext;
-        try {
-            Path dir = Path.of(props.getMediaDir()).toAbsolutePath().normalize();
-            Files.createDirectories(dir);
-            Path target = dir.resolve(filename).normalize();
-            if (!target.startsWith(dir)) {
-                throw new AppException(ErrorCode.INVALID_INPUT, "Tên tệp không hợp lệ");
-            }
-            Files.write(target, bytes);
-        } catch (IOException e) {
-            throw new IllegalStateException("Không lưu được tệp ảnh", e);
-        }
-        return new MediaUploadResponse("/api/media/" + filename, filename, detected.contentType, bytes.length);
+        return storage.store(bytes, filename, detected.contentType, kind);
     }
 
     @Override
     public MediaFile load(String filename) {
-        if (filename == null || !SAFE_NAME.matcher(filename).matches()) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Tên tệp ảnh không hợp lệ");
-        }
-        Path dir = Path.of(props.getMediaDir()).toAbsolutePath().normalize();
-        Path file = dir.resolve(filename).normalize();
-        if (!file.startsWith(dir) || !Files.isRegularFile(file)) {
-            throw new NotFoundException("Không tìm thấy ảnh");
-        }
-        String contentType = switch (filename.substring(filename.lastIndexOf('.') + 1)) {
-            case "png" -> "image/png";
-            case "jpg" -> "image/jpeg";
-            case "webp" -> "image/webp";
-            default -> "application/octet-stream";
-        };
-        return new MediaFile(new FileSystemResource(file), contentType);
+        return localStorage.load(filename);
     }
 
     private static DetectedType detectByMagicBytes(byte[] b) {
