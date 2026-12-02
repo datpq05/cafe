@@ -36,12 +36,15 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     long sumAmountByOrderIdAndStatusIn(@Param("orderId") long orderId,
                                        @Param("statuses") Collection<PaymentStatus> statuses);
 
+    @Query("SELECT p FROM Payment p WHERE p.orderId = :orderId AND p.provider IS NOT NULL AND p.status = 'PENDING'")
+    Optional<Payment> findPendingGatewayByOrderId(@Param("orderId") long orderId);
+
     @Query(value = """
             SELECT id FROM payments
-            WHERE provider = 'VNPAY' AND status = 'PENDING' AND expires_at IS NOT NULL AND expires_at <= :cutoff
+            WHERE provider IS NOT NULL AND status = 'PENDING' AND expires_at IS NOT NULL AND expires_at <= :cutoff
             ORDER BY id LIMIT :batch
             """, nativeQuery = true)
-    List<Long> findExpiredPendingVnpayIds(@Param("cutoff") OffsetDateTime cutoff, @Param("batch") int batch);
+    List<Long> findExpiredPendingGatewayIds(@Param("cutoff") OffsetDateTime cutoff, @Param("batch") int batch);
 
     /** Đọc và khóa không chờ cho tác vụ hết hạn (chỉ gọi sau khi đã khóa order hoặc trong batch tách từng giao dịch). */
     @Query(value = "SELECT * FROM payments WHERE id = :id AND status = 'PENDING' FOR UPDATE SKIP LOCKED", nativeQuery = true)

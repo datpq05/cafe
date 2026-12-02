@@ -14,6 +14,7 @@ export function PayReturnPage() {
   const navigate = useNavigate();
   const lastGuestToken = useCustomerSession((s) => s.lastGuestToken);
   const guestToken = params.get('guestToken') ?? lastGuestToken ?? '';
+  const providerName = params.get('provider')?.toUpperCase() === 'MOMO' ? 'MoMo' : 'VNPAY';
   const [order, setOrder] = useState<PublicOrderResponse | null>(null);
   const [error, setError] = useState('');
   const [timedOut, setTimedOut] = useState(false);
@@ -73,9 +74,9 @@ export function PayReturnPage() {
 
   return (
     <main className="mx-auto grid max-w-md gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Kết quả thanh toán</h1>
+      <h1 className="font-serif text-2xl font-bold">Kết quả thanh toán ({providerName})</h1>
       {!order && !error ? (
-        <Skeleton title="Đang chờ máy chủ xác nhận giao dịch VNPAY" />
+        <Skeleton title={`Đang chờ máy chủ xác nhận giao dịch ${providerName}`} />
       ) : error ? (
         <ErrorState title="Chưa xác nhận được thanh toán" description={error} onRetry={retryPoll} />
       ) : order ? (
@@ -92,6 +93,7 @@ export function PayReturnPage() {
               </Badge>
             </div>
             <p className="text-sm">Tổng đơn: {formatVnd(order.total)}</p>
+            <p className="text-xs text-[var(--color-muted)]">Cổng thanh toán: {providerName}</p>
             {order.paymentStatus === 'PAID' ? (
               <Button variant="primary" onClick={() => void navigate(`/orders/${guestToken}`)}>
                 Theo dõi pha chế
@@ -100,10 +102,10 @@ export function PayReturnPage() {
               <>
                 <p role="status" className="text-sm text-[var(--color-muted)]">
                   {timedOut
-                    ? 'Đã hết 60 giây chờ xác nhận tự động. Bạn có thể kiểm tra lại hoặc thanh toán lại.'
+                    ? `Đã hết 60 giây chờ xác nhận tự động từ ${providerName}. Bạn có thể kiểm tra lại hoặc thanh toán lại.`
                     : order.paymentStatus === 'FAILED'
-                      ? 'Giao dịch chưa thành công. Bạn có thể thử thanh toán lại qua VNPAY.'
-                      : 'Hệ thống đang chờ xác nhận chính thức từ VNPAY (tối đa 60 giây).'}
+                      ? `Giao dịch ${providerName} chưa thành công. Bạn có thể thử thanh toán lại hoặc đổi cổng khác.`
+                      : `Hệ thống đang chờ xác nhận chính thức từ ${providerName} (tối đa 60 giây).`}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="primary" onClick={retryPoll}>

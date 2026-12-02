@@ -1,6 +1,7 @@
 import { http } from './http';
 import { useCustomerSession } from '../stores/customerSession';
 import type {
+  PaymentGatewayOption,
   PublicCreateOrderRequest,
   PublicOrderResponse,
   PublicQueueResponse,
@@ -66,9 +67,21 @@ export const publicOrderService = {
     )).data;
   },
 
+  async listPaymentGateways(signal?: AbortSignal): Promise<PaymentGatewayOption[]> {
+    return (await http.get<PaymentGatewayOption[]>('/api/public/payment-gateways', { signal })).data;
+  },
+
   async createVnpay(guestToken: string, idempotencyKey: string): Promise<VnpayCreateResponse> {
     return (await http.post<VnpayCreateResponse>(
       `/api/public/orders/${encodeURIComponent(guestToken)}/vnpay`,
+      undefined,
+      { idempotencyKey },
+    )).data;
+  },
+
+  async createMomo(guestToken: string, idempotencyKey: string): Promise<VnpayCreateResponse> {
+    return (await http.post<VnpayCreateResponse>(
+      `/api/public/orders/${encodeURIComponent(guestToken)}/momo`,
       undefined,
       { idempotencyKey },
     )).data;

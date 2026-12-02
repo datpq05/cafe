@@ -37,6 +37,16 @@ public class VnpayGateway implements PaymentGateway {
     }
 
     @Override
+    public long minAmountVnd() {
+        return props.getVnpay().getMinAmount();
+    }
+
+    @Override
+    public long maxAmountVnd() {
+        return props.getVnpay().getMaxAmount();
+    }
+
+    @Override
     public String createPaymentUrl(CreateUrlCommand command) {
         var cfg = requireConfig();
         Map<String, String> params = new LinkedHashMap<>();

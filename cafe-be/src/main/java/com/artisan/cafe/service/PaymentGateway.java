@@ -6,14 +6,30 @@ import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
-/** Giao diện cổng thanh toán tách khỏi chi tiết VNPAY. */
+/** Giao diện cổng thanh toán tách khỏi chi tiết từng cổng (VNPAY, MoMo). */
 public interface PaymentGateway {
 
     PaymentProvider provider();
 
+    default String displayName() {
+        return provider().displayName();
+    }
+
     boolean isConfigured();
 
+    default long minAmountVnd() {
+        return 1_000L;
+    }
+
+    default long maxAmountVnd() {
+        return 1_000_000_000L;
+    }
+
     String createPaymentUrl(CreateUrlCommand command);
+
+    default CreateGatewayResult createPayment(CreateUrlCommand command) {
+        return new CreateGatewayResult(createPaymentUrl(command), null, null);
+    }
 
     GatewayNotification parseCallback(Map<String, String> params);
 
@@ -71,6 +87,14 @@ public interface PaymentGateway {
 
     @Getter
     @AllArgsConstructor
+    final class CreateGatewayResult {
+        private final String payUrl;
+        private final String qrCodeUrl;
+        private final String deeplink;
+    }
+
+    @Getter
+    @AllArgsConstructor
     final class RefundCommand {
         private final String requestId;
         private final String txnRef;
@@ -80,6 +104,13 @@ public interface PaymentGateway {
         private final String createdBy;
         private final String clientIp;
         private final String orderInfo;
+        private final String externalRef;
+
+        public RefundCommand(String requestId, String txnRef, long amountVnd, boolean fullRefund,
+                             OffsetDateTime transactionDate, String createdBy, String clientIp,
+                             String orderInfo) {
+            this(requestId, txnRef, amountVnd, fullRefund, transactionDate, createdBy, clientIp, orderInfo, null);
+        }
     }
 
     @Getter

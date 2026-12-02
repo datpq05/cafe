@@ -1,11 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Badge, Button, Card, ErrorState, Input, Modal, MoneyInput, PinDialog, Skeleton, Tabs, type PinSubmitPayload } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  Modal,
+  MoneyInput,
+  PinDialog,
+  Skeleton,
+  Tabs,
+  type PinSubmitPayload,
+} from '../../components/ui';
 import { posService } from '../../services/pos.service';
-import type { VnpayCreateResponse } from '../../types/customer';
+import { publicOrderService } from '../../services/publicOrder.service';
+import type { PaymentProvider, VnpayCreateResponse } from '../../types/customer';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
+
+type PayTab = 'CASH' | PaymentProvider;
 
 export function PosPayPage() {
   const { id } = useParams();
@@ -13,12 +28,14 @@ export function PosPayPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
 
-  const [tab, setTab] = useState<'CASH' | 'VNPAY'>('CASH');
+  const [tab, setTab] = useState<PayTab>('CASH');
   const [tendered, setTendered] = useState(0);
   const [validMoney, setValidMoney] = useState(true);
+  const [gatewayAmountOverride, setGatewayAmountOverride] = useState<number | null>(null);
+  const [validGatewayAmount, setValidGatewayAmount] = useState(true);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
-  const [vnpayInfo, setVnpayInfo] = useState<VnpayCreateResponse | null>(null);
+  const [gatewayInfo, setGatewayInfo] = useState<VnpayCreateResponse | null>(null);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [discountAmount, setDiscountAmount] = useState(10_000);
   const [discountReason, setDiscountReason] = useState('');
@@ -26,14 +43,17 @@ export function PosPayPage() {
   const [printOpen, setPrintOpen] = useState(false);
 
   const cashKeyRef = useRef(createIdempotencyKey());
-  const vnpayKeyRef = useRef(createIdempotencyKey());
+  const gatewayKeyRef = useRef<Record<PaymentProvider, string>>({
+    VNPAY: createIdempotencyKey(),
+    MOMO: createIdempotencyKey(),
+  });
   const payingRef = useRef(false);
 
   const orderQuery = useQuery({
     queryKey: ['pos-order', orderId],
     queryFn: ({ signal }) => posService.getOrder(orderId, signal),
     enabled: Number.isSafeInteger(orderId) && orderId > 0,
-    refetchInterval: vnpayInfo ? 3000 : false,
+    refetchInterval: gatewayInfo ? 3000 : false,
   });
 
   const shiftQuery = useQuery({
@@ -42,11 +62,17 @@ export function PosPayPage() {
     retry: false,
   });
 
+  const gatewaysQuery = useQuery({
+    queryKey: ['public-payment-gateways'],
+    queryFn: ({ signal }) => publicOrderService.listPaymentGateways(signal),
+    retry: false,
+  });
+
   useEffect(() => {
-    if (orderQuery.data?.paymentStatus === 'PAID' && vnpayInfo) {
+    if (orderQuery.data?.paymentStatus === 'PAID' && gatewayInfo) {
       void navigate(`/pos/orders/${orderId}`);
     }
-  }, [orderQuery.data?.paymentStatus, vnpayInfo, orderId, navigate]);
+  }, [orderQuery.data?.paymentStatus, gatewayInfo, orderId, navigate]);
 
   if (orderQuery.isPending) {
     return (
@@ -68,6 +94,30 @@ export function PosPayPage() {
   const paidSoFar = order.payments.filter((p) => p.status === 'PAID').reduce((s, p) => s + p.amount, 0);
   const remaining = Math.max(0, order.total - paidSoFar);
   const changeDue = Math.max(0, tendered - remaining);
+  const gateways = gatewaysQuery.data ?? [];
+  const gatewayAmount = gatewayAmountOverride ?? remaining;
+
+  const tabItems = [
+    { id: 'CASH', label: 'Tiền mặt' },
+    ...gateways.map((gw) => ({
+      id: gw.provider,
+      label: gw.provider === 'MOMO' ? 'MoMo QR' : 'VNPAY QR',
+    })),
+  ];
+
+  const activeGateway = tab === 'CASH' ? null : gateways.find((gw) => gw.provider === tab) ?? null;
+  const gatewayOutOfRange =
+    activeGateway != null &&
+    (gatewayAmount <= 0 ||
+      gatewayAmount > remaining ||
+      gatewayAmount < activeGateway.minAmount ||
+      gatewayAmount > activeGateway.maxAmount);
+
+  function selectTab(nextTab: PayTab) {
+    setTab(nextTab);
+    setPayError('');
+    setGatewayAmountOverride(null);
+  }
 
   async function handleCashPay() {
     if (payingRef.current || !validMoney || tendered < remaining || remaining <= 0) return;
@@ -91,28 +141,47 @@ export function PosPayPage() {
     }
   }
 
-  async function handleStartVnpay() {
-    if (payingRef.current || remaining <= 0) return;
+  async function handleStartGateway(provider: PaymentProvider) {
+    if (payingRef.current || gatewayOutOfRange || !validGatewayAmount || gatewayAmount <= 0) return;
     payingRef.current = true;
     setPaying(true);
     setPayError('');
     try {
-      const res = await posService.createVnpay(orderId, 'POS-1', vnpayKeyRef.current);
-      vnpayKeyRef.current = createIdempotencyKey();
-      setVnpayInfo(res);
+      const amountArg = gatewayAmount !== remaining ? gatewayAmount : undefined;
+      const key = gatewayKeyRef.current[provider];
+      const res =
+        provider === 'MOMO'
+          ? await posService.createMomo(orderId, 'POS-1', key, amountArg)
+          : await posService.createVnpay(orderId, 'POS-1', key, amountArg);
+      gatewayKeyRef.current[provider] = createIdempotencyKey();
+      setGatewayInfo({ ...res, provider: res.provider ?? provider });
     } catch (err) {
-      setPayError(err instanceof Error ? err.message : 'Không tạo được mã VNPAY.');
+      const gwName = provider === 'MOMO' ? 'MoMo' : 'VNPAY';
+      setPayError(err instanceof Error ? err.message : `Không tạo được mã ${gwName}.`);
     } finally {
       payingRef.current = false;
       setPaying(false);
     }
   }
 
-  async function handleCancelVnpay() {
-    if (!vnpayInfo) return;
-    await posService.cancelPayment(vnpayInfo.paymentId);
-    setVnpayInfo(null);
-    await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
+  async function handleCancelGateway() {
+    if (!gatewayInfo || payingRef.current) return;
+    payingRef.current = true;
+    setPaying(true);
+    setPayError('');
+    try {
+      const cancelled = await posService.cancelPayment(gatewayInfo.paymentId);
+      setGatewayInfo(null);
+      await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
+      if (cancelled.status === 'PAID') {
+        void navigate(`/pos/orders/${orderId}`);
+      }
+    } catch (err) {
+      setPayError(err instanceof Error ? err.message : 'Không hủy được giao dịch đang chờ.');
+    } finally {
+      payingRef.current = false;
+      setPaying(false);
+    }
   }
 
   async function handleDiscountPin(payload: PinSubmitPayload) {
@@ -139,6 +208,8 @@ export function PosPayPage() {
       setPinError(err instanceof Error ? err.message : 'Duyệt PIN giảm giá không thành công.');
     }
   }
+
+  const pendingProviderName = gatewayInfo?.provider === 'MOMO' ? 'MoMo' : 'VNPAY';
 
   return (
     <main className="mx-auto grid max-w-lg gap-4 p-4">
@@ -181,11 +252,8 @@ export function PosPayPage() {
 
           <Tabs
             activeId={tab}
-            onChange={(v) => setTab(v as 'CASH' | 'VNPAY')}
-            items={[
-              { id: 'CASH', label: 'Tiền mặt' },
-              { id: 'VNPAY', label: 'VNPAY QR' },
-            ]}
+            onChange={(v) => selectTab(v as PayTab)}
+            items={tabItems}
           />
 
           <Card>
@@ -211,25 +279,59 @@ export function PosPayPage() {
                   {paying ? 'Đang ghi nhận...' : `Xác nhận thu ${formatVnd(remaining)}`}
                 </Button>
               </div>
-            ) : (
+            ) : activeGateway ? (
               <div className="grid gap-3">
-                {vnpayInfo ? (
+                {gatewayInfo && (gatewayInfo.provider ?? 'VNPAY') === activeGateway.provider ? (
                   <>
-                    <p className="text-sm font-semibold">Đang chờ khách thanh toán mã {vnpayInfo.txnRef}</p>
-                    <a className="text-sm underline" href={vnpayInfo.paymentUrl} target="_blank" rel="noreferrer">
-                      Mở trang VNPAY
-                    </a>
-                    <Button variant="danger" onClick={() => void handleCancelVnpay()}>
-                      Hủy chờ VNPAY
+                    <p className="text-sm font-semibold">
+                      Đang chờ khách thanh toán {pendingProviderName} mã {gatewayInfo.txnRef} ({formatVnd(gatewayInfo.amount)})
+                    </p>
+                    <div className="flex flex-wrap gap-3 text-sm">
+                      <a className="underline" href={gatewayInfo.paymentUrl} target="_blank" rel="noreferrer">
+                        Mở trang {pendingProviderName}
+                      </a>
+                      {gatewayInfo.qrCodeUrl && (
+                        <a className="underline" href={gatewayInfo.qrCodeUrl} target="_blank" rel="noreferrer">
+                          Mở mã QR {pendingProviderName}
+                        </a>
+                      )}
+                    </div>
+                    {payError && <p role="alert" className="text-sm text-[var(--color-danger)]">{payError}</p>}
+                    <Button variant="danger" disabled={paying} onClick={() => void handleCancelGateway()}>
+                      {paying ? 'Đang tra cứu hủy...' : `Hủy chờ ${pendingProviderName}`}
                     </Button>
                   </>
                 ) : (
-                  <Button variant="primary" disabled={paying || remaining <= 0} onClick={() => void handleStartVnpay()}>
-                    Tạo mã thanh toán VNPAY
-                  </Button>
+                  <>
+                    {gatewayInfo && (
+                      <p role="status" className="text-sm text-[var(--color-muted)]">
+                        Đơn đang có giao dịch {pendingProviderName} ({gatewayInfo.txnRef}) chờ xử lý. Tạo mã {activeGateway.name} sẽ tự tra cứu & hủy giao dịch cũ trước.
+                      </p>
+                    )}
+                    <MoneyInput
+                      label={`Số tiền thu qua ${activeGateway.name}`}
+                      value={gatewayAmount}
+                      onChange={setGatewayAmountOverride}
+                      onValidityChange={setValidGatewayAmount}
+                    />
+                    {gatewayOutOfRange && (
+                      <p role="alert" className="text-sm text-[var(--color-danger)]">
+                        Số tiền qua {activeGateway.name} phải từ {formatVnd(activeGateway.minAmount)} đến{' '}
+                        {formatVnd(Math.min(remaining, activeGateway.maxAmount))}.
+                      </p>
+                    )}
+                    {payError && <p role="alert" className="text-sm text-[var(--color-danger)]">{payError}</p>}
+                    <Button
+                      variant="primary"
+                      disabled={paying || remaining <= 0 || !validGatewayAmount || gatewayOutOfRange}
+                      onClick={() => void handleStartGateway(activeGateway.provider)}
+                    >
+                      {paying ? `Đang tạo mã ${activeGateway.name}...` : `Tạo mã thanh toán ${activeGateway.name}`}
+                    </Button>
+                  </>
                 )}
               </div>
-            )}
+            ) : null}
           </Card>
         </>
       )}
