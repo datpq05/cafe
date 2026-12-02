@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, Switch, Tabs } from '../../components/ui';
+import { EmptyState, ErrorState, Skeleton, Switch, Tabs } from '../../components/ui';
 import { posService } from '../../services/pos.service';
 import { createStompRealtimeClient, REALTIME_TOPICS } from '../../services/realtime';
 import { useSession } from '../../stores/session';
@@ -57,23 +57,27 @@ export function KitchenPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-serif text-2xl font-bold">Pha chế (KDS)</h1>
-        <Switch label="Âm báo đơn mới" checked={soundEnabled} onChange={setSoundEnabled} />
+    <>
+      <div className="head">
+        <div>
+          <h1>Pha chế (KDS)</h1>
+          <p className="mut">Đơn quá giờ được đẩy lên đầu</p>
+        </div>
+        <div className="row">
+          <Tabs
+            activeId={station}
+            onChange={(v) => setStation(v as 'ALL' | 'BAR' | 'BAKERY')}
+            items={[
+              { id: 'ALL', label: 'Tất cả quầy' },
+              { id: 'BAR', label: 'Quầy BAR' },
+              { id: 'BAKERY', label: 'Quầy BÁNH' },
+            ]}
+          />
+          <Switch label="Âm báo đơn mới" checked={soundEnabled} onChange={setSoundEnabled} />
+        </div>
       </div>
 
-      <Tabs
-        activeId={station}
-        onChange={(v) => setStation(v as 'ALL' | 'BAR' | 'BAKERY')}
-        items={[
-          { id: 'ALL', label: 'Tất cả quầy' },
-          { id: 'BAR', label: 'Quầy BAR' },
-          { id: 'BAKERY', label: 'Quầy BÁNH' },
-        ]}
-      />
-
-      {actionError && <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">{actionError}</p>}
+      {actionError && <p role="alert" className="bad b7">{actionError}</p>}
 
       {query.isPending ? (
         <Skeleton title="Đang tải hàng chờ pha chế" />
@@ -82,54 +86,56 @@ export function KitchenPage() {
       ) : !query.data.length ? (
         <EmptyState title="Không có đơn cần pha" description="Đơn mới xác nhận sẽ tự động hiện tại đây." />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 14 }}>
           {query.data.map((ticket) => {
             const hasQueued = ticket.items.some((i) => i.kitchenStatus === 'QUEUED');
             const hasPreparing = ticket.items.some((i) => i.kitchenStatus === 'PREPARING');
             return (
-              <Card key={ticket.orderId}>
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">
-                      {ticket.code} · {ticket.channel === 'DINE_IN' ? `Bàn ${ticket.tableCode ?? ''}` : `Số #${ticket.queueNumber ?? '--'}`}
+              <article
+                key={ticket.orderId}
+                className="card col"
+                style={{ borderWidth: 2, borderColor: ticket.overdue ? 'var(--color-danger)' : undefined }}
+              >
+                <div className="sb">
+                  <b style={{ fontSize: 20 }}>
+                    {ticket.code} · {ticket.channel === 'DINE_IN' ? `Bàn ${ticket.tableCode ?? ''}` : `Số #${ticket.queueNumber ?? '--'}`}
+                  </b>
+                  {ticket.overdue ? (
+                    <span className="b r">
+                      <AlertTriangle size={14} className="inline align-text-bottom" aria-hidden="true" /> Quá giờ
                     </span>
-                    {ticket.overdue ? (
-                      <Badge variant="danger" icon={<AlertTriangle size={14} />}>
-                        Quá giờ
-                      </Badge>
-                    ) : (
-                      <Badge variant="info">{formatTime(ticket.createdAt)}</Badge>
-                    )}
-                  </div>
-                  <ul className="grid gap-1 text-sm">
-                    {ticket.items.map((item) => (
-                      <li key={item.id} className="flex items-center justify-between">
-                        <span>
-                          {item.quantity} × {item.productName} ({item.variantName})
-                          {item.note ? ` · ${item.note}` : ''}
-                        </span>
-                        <Badge variant="neutral">{item.kitchenStatus}</Badge>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="flex gap-2 pt-2">
-                    {hasQueued && (
-                      <Button size="sm" variant="primary" onClick={() => void handleStart(ticket.orderId)}>
-                        Bắt đầu pha
-                      </Button>
-                    )}
-                    {hasPreparing && (
-                      <Button size="sm" variant="secondary" onClick={() => void handleReady(ticket.orderId)}>
-                        Báo xong
-                      </Button>
-                    )}
-                  </div>
+                  ) : (
+                    <span className="b u">{formatTime(ticket.createdAt)}</span>
+                  )}
                 </div>
-              </Card>
+                <ul className="col g6" style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+                  {ticket.items.map((item) => (
+                    <li key={item.id} className="sb" style={{ fontWeight: 600 }}>
+                      <span>
+                        {item.quantity} × {item.productName} ({item.variantName})
+                        {item.note ? ` · ${item.note}` : ''}
+                      </span>
+                      <span className="b">{item.kitchenStatus}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="row">
+                  {hasQueued && (
+                    <button type="button" className="btn p grow" onClick={() => void handleStart(ticket.orderId)}>
+                      Bắt đầu pha
+                    </button>
+                  )}
+                  {hasPreparing && (
+                    <button type="button" className="btn a grow" onClick={() => void handleReady(ticket.orderId)}>
+                      Báo xong
+                    </button>
+                  )}
+                </div>
+              </article>
             );
           })}
         </div>
       )}
-    </main>
+    </>
   );
 }

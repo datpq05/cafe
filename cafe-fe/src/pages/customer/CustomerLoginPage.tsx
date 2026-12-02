@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
-import { Button, Card, Input, Tabs, Toast } from '../../components/ui';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Tabs, Toast } from '../../components/ui';
 import { customerService } from '../../services/customer.service';
 import { useCustomerSession } from '../../stores/customerSession';
 
@@ -95,49 +95,62 @@ export function CustomerLoginPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-md gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Đăng nhập khách hàng</h1>
-      <Tabs
-        activeId={mode}
-        onChange={(v) => { setMode(v as 'otp' | 'password'); setErrorMsg(''); }}
-        items={[
-          { id: 'otp', label: 'Đăng nhập bằng OTP' },
-          { id: 'password', label: 'Bằng mật khẩu' },
-        ]}
-      />
-      <Card>
-        <div className="grid gap-3">
-          <Input label="Số điện thoại" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0901234567" />
-          {mode === 'otp' ? (
-            <>
-              <div className="flex items-center gap-2">
-                <Button variant="secondary" disabled={loading || countdown > 0} onClick={() => void handleRequestOtp()}>
-                  {countdown > 0 ? `Gửi lại (${countdown}s)` : otpSent ? 'Gửi lại OTP' : 'Gửi mã OTP'}
-                </Button>
-                {otpSent && <span className="text-xs text-[var(--color-muted)]">Mã có hiệu lực trong 5 phút</span>}
-              </div>
-              {otpSent && (
-                <>
-                  <Input label="Mã OTP" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6 chữ số" />
-                  <Input label="Họ tên (nếu là khách mới)" value={fullName} onChange={(e) => setFullName(e.target.value)} />
-                  <Button variant="primary" disabled={loading} onClick={() => void handleVerifyOtp()}>
-                    {loading ? 'Đang xác nhận...' : 'Xác nhận OTP'}
-                  </Button>
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <Input label="Mật khẩu" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              <Button variant="primary" disabled={loading} onClick={() => void handlePasswordLogin()}>
-                {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
-              </Button>
-            </>
-          )}
-          {errorMsg && <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">{errorMsg}</p>}
-          {notice && <Toast variant="info" message={notice} onClose={() => setNotice('')} />}
-        </div>
-      </Card>
+    <main className="ph">
+      <div className="scr" style={{ justifyContent: 'center', gap: 20 }}>
+        <span className="serif b7" style={{ fontSize: 26, letterSpacing: 3 }}>ARTISAN</span>
+        <h1>Đăng nhập khách hàng</h1>
+        <Tabs
+          activeId={mode}
+          onChange={(v) => { setMode(v as 'otp' | 'password'); setErrorMsg(''); }}
+          items={[
+            { id: 'otp', label: 'Đăng nhập bằng OTP' },
+            { id: 'password', label: 'Bằng mật khẩu' },
+          ]}
+        />
+        <label className="f">
+          Số điện thoại
+          <input className="in num" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0901234567" />
+        </label>
+        {mode === 'otp' ? (
+          <>
+            <div className="row">
+              <button type="button" className="btn" disabled={loading || countdown > 0} onClick={() => void handleRequestOtp()}>
+                {countdown > 0 ? `Gửi lại (${countdown}s)` : otpSent ? 'Gửi lại OTP' : 'Gửi mã OTP'}
+              </button>
+              {otpSent && <span className="mut sm">Mã có hiệu lực trong 5 phút</span>}
+            </div>
+            {otpSent && (
+              <>
+                <label className="f">
+                  Mã OTP
+                  <input className="in num" inputMode="numeric" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6 chữ số" style={{ fontSize: 22, letterSpacing: 8 }} />
+                </label>
+                <label className="f">
+                  Họ tên (nếu là khách mới)
+                  <input className="in" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                </label>
+                <button type="button" className="btn p" disabled={loading} onClick={() => void handleVerifyOtp()}>
+                  {loading ? 'Đang xác nhận...' : 'Xác nhận OTP'}
+                </button>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="f">
+              Mật khẩu
+              <input className="in" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+            <button type="button" className="btn p" disabled={loading} onClick={() => void handlePasswordLogin()}>
+              {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+            </button>
+          </>
+        )}
+        {errorMsg && <p role="alert" className="bad b7">{errorMsg}</p>}
+        {notice && <Toast variant="info" message={notice} onClose={() => setNotice('')} />}
+        <hr className="hr" />
+        <Link className="btn" to="/menu">Đặt món không cần tài khoản</Link>
+      </div>
     </main>
   );
 }

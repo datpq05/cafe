@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, Skeleton, Tabs, Toast } from '../../components/ui';
+import { Button, EmptyState, ErrorState, Input, Modal, Skeleton, Tabs, Toast } from '../../components/ui';
 import { meService } from '../../services/me.service';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
@@ -93,18 +93,22 @@ export function MyShiftPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-3xl gap-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-serif text-2xl font-bold">Ca làm & Phiếu lương của tôi</h1>
-        <div className="flex gap-2">
-          {!openAttendance ? (
-            <Button size="sm" variant="primary" onClick={() => void handleClockIn()}>Chấm vào</Button>
-          ) : (
-            <Button size="sm" variant="secondary" onClick={() => void handleClockOut()}>Chấm ra</Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={() => setLeaveOpen(true)}>Xin nghỉ phép</Button>
-        </div>
+    <div className="mx-auto flex w-full max-w-[480px] flex-col gap-4">
+      <div className="sb">
+        <h1 style={{ fontSize: 25 }}>Ca làm & Phiếu lương của tôi</h1>
       </div>
+
+      <section className="card col" style={{ background: 'var(--color-dark)', color: 'var(--color-text-on-dark)', borderRadius: 22, padding: 22 }}>
+        <span>{openAttendance ? 'Đang trong ca làm' : 'Chưa chấm vào ca'}</span>
+        <div className="row">
+          {!openAttendance ? (
+            <button type="button" className="btn" style={{ color: 'var(--color-dark)' }} onClick={() => void handleClockIn()}>Chấm vào</button>
+          ) : (
+            <button type="button" className="btn" style={{ color: 'var(--color-dark)' }} onClick={() => void handleClockOut()}>Chấm ra</button>
+          )}
+          <button type="button" className="btn" style={{ color: 'var(--color-dark)' }} onClick={() => setLeaveOpen(true)}>Xin nghỉ phép</button>
+        </div>
+      </section>
 
       <Tabs
         activeId={tab}
@@ -116,26 +120,26 @@ export function MyShiftPage() {
         ]}
       />
 
-      {errorMsg && <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">{errorMsg}</p>}
+      {errorMsg && <p role="alert" className="bad b7">{errorMsg}</p>}
       {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
 
       {tab === 'attendance' && (
         attendanceQuery.isPending ? <Skeleton title="Đang tải chấm công" /> :
         attendanceQuery.isError ? <ErrorState description={attendanceQuery.error.message} onRetry={() => void attendanceQuery.refetch()} /> :
         !attendanceQuery.data.length ? <EmptyState title="Chưa có bản ghi chấm công" description="Bấm Chấm vào khi bắt đầu ca làm." /> :
-        <div className="grid gap-2">
+        <div className="col g6">
           {attendanceQuery.data.map((a) => (
-            <Card key={a.id}>
-              <div className="flex items-center justify-between text-sm">
+            <section key={a.id} className="card">
+              <div className="sb">
                 <div>
-                  <p className="font-semibold">Ngày {a.workDate}</p>
-                  <p className="text-xs text-[var(--color-muted)]">
+                  <p className="b7">Ngày {a.workDate}</p>
+                  <p className="sm mut">
                     Vào: {formatDateTime(a.checkIn)} {a.checkOut ? `· Ra: ${formatDateTime(a.checkOut)}` : ''}
                   </p>
                 </div>
-                <Badge variant={a.status === 'APPROVED' ? 'success' : 'warning'}>{a.status}</Badge>
+                <span className={`b ${a.status === 'APPROVED' ? 'g' : 'y'}`}>{a.status}</span>
               </div>
-            </Card>
+            </section>
           ))}
         </div>
       )}
@@ -144,21 +148,21 @@ export function MyShiftPage() {
         scheduleQuery.isPending ? <Skeleton title="Đang tải lịch ca" /> :
         scheduleQuery.isError ? <ErrorState description={scheduleQuery.error.message} onRetry={() => void scheduleQuery.refetch()} /> :
         !scheduleQuery.data.length ? <EmptyState title="Chưa có lịch ca công bố" description="Lịch ca mới sau khi quản lý công bố sẽ hiện ở đây." /> :
-        <div className="grid gap-2">
+        <div className="col g6">
           {scheduleQuery.data.map((s) => (
-            <Card key={s.id}>
-              <div className="flex items-center justify-between text-sm">
+            <section key={s.id} className="card">
+              <div className="sb">
                 <div>
-                  <p className="font-semibold">{s.templateName} ({s.workDate})</p>
-                  <p className="text-xs text-[var(--color-muted)]">
+                  <p className="b7">{s.templateName} ({s.workDate})</p>
+                  <p className="sm mut">
                     {formatDateTime(s.startsAt)} → {formatDateTime(s.endsAt)}
                   </p>
                 </div>
-                <Button size="sm" variant="secondary" onClick={() => setSwapAssignmentId(s.id)}>
+                <button type="button" className="btn s" onClick={() => setSwapAssignmentId(s.id)}>
                   Xin đổi ca
-                </Button>
+                </button>
               </div>
-            </Card>
+            </section>
           ))}
         </div>
       )}
@@ -167,28 +171,28 @@ export function MyShiftPage() {
         payslipsQuery.isPending ? <Skeleton title="Đang tải phiếu lương" /> :
         payslipsQuery.isError ? <ErrorState description={payslipsQuery.error.message} onRetry={() => void payslipsQuery.refetch()} /> :
         !payslipsQuery.data.length ? <EmptyState title="Chưa có phiếu lương" description="Phiếu lương sẽ hiển thị khi kỳ lương được tạo." /> :
-        <div className="grid gap-3">
+        <div className="col g6">
           {payslipsQuery.data.map((p) => (
-            <Card key={p.id}>
-              <div className="flex items-center justify-between gap-2 text-sm">
+            <section key={p.id} className="card">
+              <div className="sb">
                 <div>
-                  <p className="font-bold">Tháng {p.periodMonth.slice(0, 7)}</p>
-                  <p className="text-xs text-[var(--color-muted)]">
+                  <p className="b7">Tháng {p.periodMonth.slice(0, 7)}</p>
+                  <p className="sm mut">
                     Công: {p.workedDays} ngày ({p.workedHours} giờ) · {p.periodStatus}
                   </p>
-                  <p className="font-semibold">Thực nhận: {formatVnd(p.netPay)}</p>
+                  <p className="b7">Thực nhận: {formatVnd(p.netPay)}</p>
                 </div>
                 {p.confirmedAt ? (
-                  <Badge variant="success">Đã xác nhận</Badge>
+                  <span className="b g">Đã xác nhận</span>
                 ) : p.periodStatus === 'FINALIZED' || p.periodStatus === 'PAID' ? (
-                  <Button size="sm" variant="primary" onClick={() => void handleConfirmPayslip(p.id)}>
+                  <button type="button" className="btn s p" onClick={() => void handleConfirmPayslip(p.id)}>
                     Xác nhận phiếu lương
-                  </Button>
+                  </button>
                 ) : (
-                  <Badge variant="neutral">Đang tính</Badge>
+                  <span className="b">Đang tính</span>
                 )}
               </div>
-            </Card>
+            </section>
           ))}
         </div>
       )}
@@ -203,10 +207,10 @@ export function MyShiftPage() {
           <div className="grid gap-3">
             <Input label="Từ ngày" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
             <Input label="Đến ngày" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-            <label className="grid gap-1 text-sm font-medium">
+            <label className="f">
               Loại nghỉ
               <select
-                className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
+                className="in"
                 value={leaveKind}
                 onChange={(e) => setLeaveKind(e.target.value as 'PAID' | 'UNPAID' | 'SICK')}
               >
@@ -230,6 +234,6 @@ export function MyShiftPage() {
           <Input label="Lý do đổi ca" value={swapReason} onChange={(e) => setSwapReason(e.target.value)} />
         </Modal>
       )}
-    </main>
+    </div>
   );
 }

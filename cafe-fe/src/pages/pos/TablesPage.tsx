@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, Skeleton, Tabs } from '../../components/ui';
+import { Button, EmptyState, ErrorState, Input, Modal, Skeleton } from '../../components/ui';
 import { posService } from '../../services/pos.service';
 import { createStompRealtimeClient, REALTIME_TOPICS } from '../../services/realtime';
 import { useSession } from '../../stores/session';
@@ -101,19 +101,23 @@ export function TablesPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-serif text-2xl font-bold">Bàn</h1>
-        <Button size="sm" variant="primary" onClick={() => setReserveOpen(true)}>Đặt bàn mới</Button>
+    <>
+      <div className="head">
+        <div>
+          <h1>Bàn</h1>
+          <p className="mut">{tables.length} bàn, {tables.filter((t) => t.orderCount > 0).length} đang dùng</p>
+        </div>
+        <div className="row">
+          <div className="seg" role="group" aria-label="Khu vực">
+            {[{ id: 'ALL', label: 'Tất cả khu vực' }, ...areas.map((a) => ({ id: a, label: a }))].map((it) => (
+              <button key={it.id} type="button" aria-pressed={areaFilter === it.id} onClick={() => setAreaFilter(it.id)}>{it.label}</button>
+            ))}
+          </div>
+          <button type="button" className="btn a" onClick={() => setReserveOpen(true)}>Đặt bàn mới</button>
+        </div>
       </div>
 
-      <Tabs
-        activeId={areaFilter}
-        onChange={setAreaFilter}
-        items={[{ id: 'ALL', label: 'Tất cả khu vực' }, ...areas.map((a) => ({ id: a, label: a }))]}
-      />
-
-      {actionError && <p role="alert" className="text-sm text-[var(--color-danger)]">{actionError}</p>}
+      {actionError && <p role="alert" className="bad">{actionError}</p>}
 
       {tablesQuery.isPending ? (
         <Skeleton title="Đang tải sơ đồ bàn" />
@@ -122,66 +126,52 @@ export function TablesPage() {
       ) : !visibleTables.length ? (
         <EmptyState title="Không có bàn nào" description="Kiểm tra lại bộ lọc khu vực." />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 12 }}>
           {visibleTables.map((t) => (
-            <Card key={t.id}>
-              <div className="grid gap-2 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold">Bàn {t.code}</span>
-                  <Badge variant={t.state === 'AVAILABLE' ? 'success' : t.state === 'CLEANING' ? 'warning' : 'info'}>
-                    {t.state}
-                  </Badge>
-                </div>
-                <p className="text-xs text-[var(--color-muted)]">{t.area} · {t.seats} chỗ</p>
-                {t.orderCount > 0 && <p className="font-semibold">Đang mở {t.orderCount} đơn · {formatVnd(t.openTotal)}</p>}
-                <div className="flex flex-wrap gap-2">
-                  {t.state === 'CLEANING' && (
-                    <Button size="sm" variant="primary" onClick={() => void handleClean(t.id)}>Đã dọn bàn</Button>
-                  )}
-                  {t.orders.length > 0 && (
-                    <>
-                      <Button size="sm" variant="secondary" onClick={() => void navigate(`/pos/orders/${t.orders[0].id}`)}>
-                        Mở đơn
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => { setMoveSource(t); setMoveTargetId(0); }}>
-                        Chuyển bàn
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </Card>
+            <div key={t.id} className={`tbl ${t.orderCount > 0 ? 'o' : t.state === 'CLEANING' ? 'c' : ''}`}>
+              <span className="sb" style={{ width: '100%' }}>
+                <b style={{ fontSize: 18 }}>Bàn {t.code}</b>
+                <span className="b">{t.state}</span>
+              </span>
+              <span>
+                <span className="sm">{t.area} · {t.seats} chỗ</span>
+                {t.orderCount > 0 && <><br /><b>Đang mở {t.orderCount} đơn · {formatVnd(t.openTotal)}</b></>}
+              </span>
+              <span className="row g6" style={{ flexWrap: 'wrap' }}>
+                {t.state === 'CLEANING' && (
+                  <button type="button" className="btn s" onClick={() => void handleClean(t.id)}>Đã dọn bàn</button>
+                )}
+                {t.orders.length > 0 && (
+                  <>
+                    <button type="button" className="btn s" onClick={() => void navigate(`/pos/orders/${t.orders[0].id}`)}>Mở đơn</button>
+                    <button type="button" className="btn s" onClick={() => { setMoveSource(t); setMoveTargetId(0); }}>Chuyển bàn</button>
+                  </>
+                )}
+              </span>
+            </div>
           ))}
         </div>
       )}
 
-      <section className="grid gap-3">
-        <h2 className="font-serif text-lg font-bold">Lịch đặt bàn</h2>
+      <section className="card col">
+        <h2>Lịch đặt bàn</h2>
         {resQuery.isPending ? <Skeleton title="Đang tải đặt bàn" /> :
          resQuery.isError ? <ErrorState description={resQuery.error.message} onRetry={() => void resQuery.refetch()} /> :
          !resQuery.data.length ? <EmptyState title="Chưa có lịch đặt bàn" description="Bấm Đặt bàn mới để ghi nhận khách hẹn." /> :
-         <div className="grid gap-2 md:grid-cols-2">
-           {resQuery.data.map((r) => (
-             <Card key={r.id}>
-               <div className="flex items-center justify-between text-sm">
-                 <div>
-                   <p className="font-semibold">Bàn {r.tableCode} · {r.guestName} ({r.guests} khách)</p>
-                   <p className="text-xs text-[var(--color-muted)]">{formatDateTime(r.startsAt)} · {r.status}</p>
-                 </div>
-                 {r.status === 'BOOKED' && (
-                   <div className="flex gap-1">
-                     <Button size="sm" variant="secondary" onClick={() => void posService.updateReservation(r.id, 'SEATED').then(() => qc.invalidateQueries({ queryKey: ['pos-reservations'] }))}>
-                       Đã vào
-                     </Button>
-                     <Button size="sm" variant="ghost" onClick={() => void posService.updateReservation(r.id, 'CANCELLED').then(() => qc.invalidateQueries({ queryKey: ['pos-reservations'] }))}>
-                       Hủy
-                     </Button>
-                   </div>
-                 )}
+         resQuery.data.map((r) => (
+           <div key={r.id} className="sb" style={{ padding: '9px 0', borderBottom: '1px solid var(--color-border)' }}>
+             <div>
+               <div className="b7">Bàn {r.tableCode} · {r.guestName} ({r.guests} khách)</div>
+               <div className="sm mut">{formatDateTime(r.startsAt)} · {r.status}</div>
+             </div>
+             {r.status === 'BOOKED' && (
+               <div className="row g6">
+                 <button type="button" className="btn s" onClick={() => void posService.updateReservation(r.id, 'SEATED').then(() => qc.invalidateQueries({ queryKey: ['pos-reservations'] }))}>Đã vào</button>
+                 <button type="button" className="btn s" onClick={() => void posService.updateReservation(r.id, 'CANCELLED').then(() => qc.invalidateQueries({ queryKey: ['pos-reservations'] }))}>Hủy</button>
                </div>
-             </Card>
-           ))}
-         </div>}
+             )}
+           </div>
+         ))}
       </section>
 
       {moveSource && (
@@ -232,6 +222,6 @@ export function TablesPage() {
           </div>
         </Modal>
       )}
-    </main>
+    </>
   );
 }

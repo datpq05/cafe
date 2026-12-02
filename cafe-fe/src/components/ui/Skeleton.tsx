@@ -15,7 +15,7 @@ export function Skeleton({ lines = 3, title, className = '' }: SkeletonProps) {
       aria-busy="true"
       aria-label={title ?? 'Đang tải dữ liệu'}
       className={[
-        'flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-card)] p-[18px]',
+        'card col',
         className,
       ]
         .filter(Boolean)

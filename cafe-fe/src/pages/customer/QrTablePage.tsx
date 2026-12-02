@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Button, Card, ErrorState, Skeleton } from '../../components/ui';
+import { ErrorState, Skeleton } from '../../components/ui';
 import { publicOrderService } from '../../services/publicOrder.service';
 import { useCustomerSession } from '../../stores/customerSession';
 
@@ -25,46 +25,53 @@ export function QrTablePage() {
 
   if (query.isPending) {
     return (
-      <main className="mx-auto max-w-md p-4">
-        <Skeleton title="Đang xác thực mã QR bàn" />
+      <main className="ph">
+        <div className="scr">
+          <Skeleton title="Đang xác thực mã QR bàn" />
+        </div>
       </main>
     );
   }
 
   if (query.isError) {
     return (
-      <main className="mx-auto grid max-w-md gap-4 p-4">
-        <ErrorState
-          title="Không nhận diện được bàn"
-          description={query.error instanceof Error ? query.error.message : 'Mã QR bàn không hợp lệ hoặc bàn tạm ngừng phục vụ.'}
-          onRetry={() => void query.refetch()}
-        />
-        <Button onClick={() => { setQrTable(null); void navigate('/menu'); }}>
-          Đặt mang đi tại thực đơn
-        </Button>
+      <main className="ph">
+        <div className="scr">
+          <ErrorState
+            title="Không nhận diện được bàn"
+            description={query.error instanceof Error ? query.error.message : 'Mã QR bàn không hợp lệ hoặc bàn tạm ngừng phục vụ.'}
+            onRetry={() => void query.refetch()}
+          />
+          <button type="button" className="btn" onClick={() => { setQrTable(null); void navigate('/menu'); }}>
+            Đặt mang đi tại thực đơn
+          </button>
+        </div>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto grid max-w-md gap-4 p-4">
-      <Card>
-        <div className="grid gap-3">
-          <p className="text-sm text-[var(--color-muted)]">Bàn đang phục vụ</p>
-          <h1 className="font-serif text-2xl font-bold">
+    <main className="ph">
+      <div className="scr">
+        <div className="sb">
+          <span className="serif b7" style={{ fontSize: 22, letterSpacing: 3 }}>ARTISAN</span>
+        </div>
+        <section className="card col">
+          <p className="mut sm">Bàn đang phục vụ</p>
+          <h1>
             Bàn {query.data.code} · {query.data.area}
           </h1>
-          <p className="text-sm">Bạn có thể chọn món ngay, đơn sẽ gắn trực tiếp vào bàn này.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => void navigate('/menu')}>
-              Chọn món ngay
-            </Button>
-            <Link className="inline-flex items-center px-3 text-sm font-semibold underline" to="/cart">
-              Xem giỏ hàng
-            </Link>
-          </div>
-        </div>
-      </Card>
+          <p className="note">Bạn có thể chọn món ngay, đơn sẽ gắn trực tiếp vào bàn này.</p>
+        </section>
+      </div>
+      <div className="ft">
+        <button type="button" className="btn a" onClick={() => void navigate('/menu')}>
+          Chọn món ngay
+        </button>
+        <Link className="btn" to="/cart">
+          Xem giỏ hàng
+        </Link>
+      </div>
     </main>
   );
 }

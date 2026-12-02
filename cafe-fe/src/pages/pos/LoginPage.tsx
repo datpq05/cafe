@@ -1,6 +1,5 @@
 import { matchPath, Navigate, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
-import { Button, Input } from '../../components/ui';
 import { posPages, adminPages } from '../../app/navigation';
 import { useLogin } from '../../hooks/useLogin';
 import { useSession } from '../../stores/session';
@@ -20,15 +19,26 @@ export function LoginPage() {
       && !matchPath('/pos/login', pathname);
     return <Navigate replace to={internal ? returnTo : landing?.path ?? '/me'} />;
   }
-  return <main className="min-h-screen grid place-items-center p-4">
-    <form className="grid w-full max-w-md gap-4 rounded-[var(--radius-card)] bg-[var(--color-card)] p-8 shadow-lg"
-      onSubmit={handleSubmit(values => login({ ...values, username: values.username.trim() }))}>
-      <span className="font-serif font-bold tracking-widest">ARTISAN</span>
-      <h1>Đăng nhập nhân viên</h1>
-      <Input label="Tên đăng nhập" autoComplete="username" required maxLength={100} {...register('username')} />
-      <Input label="Mật khẩu" type="password" autoComplete="current-password" required maxLength={72} {...register('password')} />
-      {message && <p role="alert" className="text-[var(--color-danger)]">{message}</p>}
-      <Button variant="primary" type="submit" loading={pending}>Đăng nhập</Button>
-    </form>
-  </main>;
+  return (
+    <div className="ui" style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap' }}>
+      <section style={{ flex: '1 1 420px', background: 'var(--color-dark)', color: 'var(--color-text-on-dark)', padding: 56, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 32 }}>
+        <span className="serif" style={{ fontSize: 28, letterSpacing: 4, fontWeight: 700 }}>ARTISAN</span>
+        <p>Hệ thống quản lý quán cà phê</p>
+      </section>
+      <section style={{ flex: '1 1 420px', padding: 56, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <form className="col" style={{ maxWidth: 420, width: '100%' }}
+          onSubmit={handleSubmit(values => login({ ...values, username: values.username.trim() }))}>
+          <h1>Đăng nhập nhân viên</h1>
+          <label className="f">Tên đăng nhập
+            <input className="in" autoComplete="username" required maxLength={100} {...register('username')} />
+          </label>
+          <label className="f">Mật khẩu
+            <input className="in" type="password" autoComplete="current-password" required maxLength={72} {...register('password')} />
+          </label>
+          {message && <p role="alert" className="bad">{message}</p>}
+          <button type="submit" className="btn p" disabled={pending}>{pending ? 'Đang đăng nhập...' : 'Đăng nhập'}</button>
+        </form>
+      </section>
+    </div>
+  );
 }

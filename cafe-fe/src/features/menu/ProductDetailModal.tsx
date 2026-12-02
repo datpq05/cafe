@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Input, Modal } from '../../components/ui';
+import { Modal } from '../../components/ui';
 import { customerService } from '../../services/customer.service';
 import { useCustomerSession } from '../../stores/customerSession';
 import type { CartLine, MenuProduct } from '../../types/menu';
@@ -44,23 +44,29 @@ function ProductDetails({ product, onClose, onAdd, onRequireLogin }: Props) {
   }
 
   return <Modal open title={product.name} description={product.description ?? undefined} onClose={onClose}
-    footer={<div className="flex flex-wrap gap-2">
-      <Button variant="secondary" onClick={() => void handleToggleFavorite()}>
+    footer={<div className="row" style={{ width: '100%', flexWrap: 'nowrap' }}>
+      <button type="button" className="btn" aria-pressed={favorited} onClick={() => void handleToggleFavorite()}>
         {favorited ? 'Đã thích' : 'Yêu thích'}
-      </Button>
-      <Button variant="primary" disabled={amount === null} onClick={() => onAdd(line)}>
+      </button>
+      <button type="button" className="btn a grow" disabled={amount === null} onClick={() => onAdd(line)}>
         {amount === null ? (product.status === 'SOLD_OUT' ? 'Hết món' : 'Chưa mở bán') : `Thêm vào giỏ · ${formatVnd(amount)}`}
-      </Button>
+      </button>
     </div>}>
-    <div className="grid gap-4"><div className="h-40 rounded-[var(--radius-md)] overflow-hidden"><ProductImage product={product} /></div>
-      <fieldset><legend className="mb-2 font-semibold">Chọn cỡ</legend><div className="flex flex-wrap gap-2">
-        {product.variants.map(variant => <Button key={variant.id} variant={variantId === variant.id ? 'primary' : 'secondary'}
-          aria-pressed={variantId === variant.id} onClick={() => setVariant(variant.id)}>{variant.name} · {formatVnd(variant.price)}</Button>)}
-      </div></fieldset>
-      <Input label="Ghi chú cho quán" value={notes} onChange={event => setNotes(event.target.value)} />
-      <div className="flex items-center gap-3"><span>Số lượng</span>
-        <Button aria-label="Giảm số lượng" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)}>−</Button>
-        <span>{quantity}</span><Button aria-label="Tăng số lượng" onClick={() => setQuantity(quantity + 1)}>+</Button>
+    <div className="col"><div className="h-40 rounded-[var(--radius-lg)] overflow-hidden"><ProductImage product={product} /></div>
+      <fieldset className="col g6" style={{ border: 0, padding: 0, margin: 0 }}><legend className="b7 sm" style={{ marginBottom: 8 }}>Chọn cỡ</legend>
+        {product.variants.map(variant => <button type="button" key={variant.id} className="opt"
+          aria-pressed={variantId === variant.id} onClick={() => setVariant(variant.id)}>
+          <span>{variant.name} · {formatVnd(variant.price)}</span></button>)}
+      </fieldset>
+      <label className="f">Ghi chú cho quán
+        <input className="in" value={notes} onChange={event => setNotes(event.target.value)} />
+      </label>
+      <div className="sb"><span className="b7">Số lượng</span>
+        <div className="row">
+          <button type="button" className="back" aria-label="Giảm số lượng" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)}>−</button>
+          <span className="num b7">{quantity}</span>
+          <button type="button" className="back" aria-label="Tăng số lượng" onClick={() => setQuantity(quantity + 1)}>+</button>
+        </div>
       </div>
     </div>
   </Modal>;

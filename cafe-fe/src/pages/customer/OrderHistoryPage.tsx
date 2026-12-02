@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, Skeleton, Toast } from '../../components/ui';
+import { EmptyState, ErrorState, Modal, Skeleton, Toast } from '../../components/ui';
 import { customerService } from '../../services/customer.service';
 import { menuService } from '../../services/menu.service';
 import { useCart } from '../../stores/cart';
@@ -24,6 +24,7 @@ export function OrderHistoryPage() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewError, setReviewError] = useState('');
+  const [filter, setFilter] = useState<'ALL' | 'COMPLETED' | 'CANCELLED'>('ALL');
 
   const ordersQuery = useQuery({
     queryKey: ['customer-orders'],
@@ -33,27 +34,28 @@ export function OrderHistoryPage() {
 
   if (!session) {
     return (
-      <main className="mx-auto grid max-w-lg gap-4 p-4">
-        <h1 className="font-serif text-2xl font-bold">Đơn hàng</h1>
-        {lastGuestToken && (
-          <Card>
-            <div className="flex items-center justify-between gap-2">
+      <main className="ph">
+        <div className="scr">
+          <h1>Đơn hàng</h1>
+          {lastGuestToken && (
+            <section className="card sb">
               <div>
-                <p className="font-semibold">Đơn gần nhất của bạn</p>
-                <p className="text-xs text-[var(--color-muted)]">Mở lại để xem tiến độ hoặc thanh toán.</p>
+                <b>Đơn gần nhất của bạn</b>
+                <br />
+                <span className="mut sm">Mở lại để xem tiến độ hoặc thanh toán.</span>
               </div>
-              <Button variant="primary" size="sm" onClick={() => void navigate(`/orders/${lastGuestToken}`)}>
+              <button type="button" className="btn s p" onClick={() => void navigate(`/orders/${lastGuestToken}`)}>
                 Theo dõi đơn
-              </Button>
-            </div>
-          </Card>
-        )}
-        <EmptyState
-          title="Đăng nhập để xem toàn bộ lịch sử"
-          description="Bạn cũng có thể nhận lại đơn vừa đặt sau khi đăng nhập."
-          actionLabel="Đăng nhập"
-          onAction={() => void navigate('/login?redirect=/orders')}
-        />
+              </button>
+            </section>
+          )}
+          <EmptyState
+            title="Đăng nhập để xem toàn bộ lịch sử"
+            description="Bạn cũng có thể nhận lại đơn vừa đặt sau khi đăng nhập."
+            actionLabel="Đăng nhập"
+            onAction={() => void navigate('/login?redirect=/orders')}
+          />
+        </div>
       </main>
     );
   }
@@ -135,111 +137,119 @@ export function OrderHistoryPage() {
 
   if (ordersQuery.isPending) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <main className="ph"><div className="scr">
         <Skeleton title="Đang tải lịch sử đơn hàng" />
-      </main>
+      </div></main>
     );
   }
 
   if (ordersQuery.isError) {
     return (
-      <main className="mx-auto max-w-lg p-4">
+      <main className="ph"><div className="scr">
         <ErrorState
           title="Không tải được đơn hàng"
           description={ordersQuery.error instanceof Error ? ordersQuery.error.message : 'Vui lòng thử lại.'}
           onRetry={() => void ordersQuery.refetch()}
         />
-      </main>
+      </div></main>
     );
   }
 
+  const visibleOrders = ordersQuery.data.filter((o) =>
+    filter === 'ALL' ? true : filter === 'COMPLETED' ? o.status === 'COMPLETED' : o.status === 'CANCELLED',
+  );
+
   return (
-    <main className="mx-auto grid max-w-lg gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Lịch sử đơn hàng</h1>
+    <main className="ph">
+      <div className="scr">
+        <h1>Lịch sử đơn hàng</h1>
 
-      <Card>
-        <div className="grid gap-2">
-          <div className="flex gap-2 items-end">
-            <div className="flex-1">
-              <Input label="Nhận đơn đặt trước khi đăng nhập (guestToken)" value={claimToken} onChange={(e) => setClaimToken(e.target.value)} />
-            </div>
-            <Button size="sm" onClick={() => void handleClaim()}>Nhận đơn</Button>
-          </div>
-          {claimError && <p role="alert" className="text-xs text-[var(--color-danger)]">{claimError}</p>}
-        </div>
-      </Card>
-
-      {claimOk && <Toast variant="success" message={claimOk} onClose={() => setClaimOk('')} />}
-      {reorderInfo && (
-        <div role="status" className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-3 text-sm">
-          <p>{reorderInfo}</p>
-          <Link className="font-semibold underline" to="/cart">Mở giỏ hàng ngay</Link>
-        </div>
-      )}
-
-      {!ordersQuery.data.length ? (
-        <EmptyState
-          title="Bạn chưa có đơn hàng nào"
-          description="Hãy chọn món yêu thích để bắt đầu đơn đầu tiên."
-          actionLabel="Xem thực đơn"
-          onAction={() => void navigate('/menu')}
-        />
-      ) : (
-        <div className="grid gap-3">
-          {ordersQuery.data.map((order) => (
-            <Card key={order.id}>
-              <div className="grid gap-2 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold">Đơn {order.code}</span>
-                  <Badge variant={order.status === 'COMPLETED' ? 'success' : 'info'}>{order.status}</Badge>
-                </div>
-                <p className="text-xs text-[var(--color-muted)]">{formatDateTime(order.createdAt)}</p>
-                <ul className="grid gap-1">
-                  {order.items.map((item) => (
-                    <li key={item.id}>
-                      {item.quantity} × {item.productName} ({item.variantName}) · {formatVnd(item.lineTotal)}
-                    </li>
-                  ))}
-                </ul>
-                <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-2">
-                  <span className="font-bold">{formatVnd(order.total)}</span>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => void handleReorder(order)}>
-                      Đặt lại
-                    </Button>
-                    {order.status === 'COMPLETED' && (
-                      <Button size="sm" variant="ghost" onClick={() => setReviewOrder(order)}>
-                        Đánh giá
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </Card>
+        <div className="seg" role="group" aria-label="Lọc đơn hàng" style={{ alignSelf: 'flex-start' }}>
+          {([
+            ['ALL', 'Tất cả'],
+            ['COMPLETED', 'Hoàn thành'],
+            ['CANCELLED', 'Đã hủy'],
+          ] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>
           ))}
         </div>
-      )}
+
+        <section className="card col g6">
+          <div className="row" style={{ alignItems: 'flex-end' }}>
+            <label className="f grow">
+              Nhận đơn đặt trước khi đăng nhập (guestToken)
+              <input className="in" value={claimToken} onChange={(e) => setClaimToken(e.target.value)} />
+            </label>
+            <button type="button" className="btn s" onClick={() => void handleClaim()}>Nhận đơn</button>
+          </div>
+          {claimError && <p role="alert" className="bad sm">{claimError}</p>}
+        </section>
+
+        {claimOk && <Toast variant="success" message={claimOk} onClose={() => setClaimOk('')} />}
+        {reorderInfo && (
+          <div role="status" className="note col g6">
+            <p>{reorderInfo}</p>
+            <Link className="b7 acc" to="/cart">Mở giỏ hàng ngay</Link>
+          </div>
+        )}
+
+        {!ordersQuery.data.length ? (
+          <EmptyState
+            title="Bạn chưa có đơn hàng nào"
+            description="Hãy chọn món yêu thích để bắt đầu đơn đầu tiên."
+            actionLabel="Xem thực đơn"
+            onAction={() => void navigate('/menu')}
+          />
+        ) : !visibleOrders.length ? (
+          <p className="mut">Không có đơn nào trong mục này.</p>
+        ) : (
+          visibleOrders.map((order) => (
+            <article key={order.id} className="card col g6">
+              <div className="sb">
+                <b>Đơn {order.code}</b>
+                <span className={`b ${order.status === 'COMPLETED' ? 'g' : order.status === 'CANCELLED' ? 'r' : 'y'}`}>{order.status}</span>
+              </div>
+              <span className="sm mut">{formatDateTime(order.createdAt)}</span>
+              <ul className="col g4" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {order.items.map((item) => (
+                  <li key={item.id}>
+                    {item.quantity} × {item.productName} ({item.variantName}) · {formatVnd(item.lineTotal)}
+                  </li>
+                ))}
+              </ul>
+              <div className="sb">
+                <b className="num">{formatVnd(order.total)}</b>
+                <div className="row">
+                  <button type="button" className="btn s" onClick={() => void handleReorder(order)}>Đặt lại</button>
+                  {order.status === 'COMPLETED' && (
+                    <button type="button" className="btn s" onClick={() => setReviewOrder(order)}>Đánh giá</button>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))
+        )}
+      </div>
 
       {reviewOrder && (
         <Modal
           open
           title={`Đánh giá đơn ${reviewOrder.code}`}
           onClose={() => setReviewOrder(null)}
-          footer={<Button variant="primary" onClick={() => void handleSubmitReview()}>Gửi đánh giá</Button>}
+          footer={<button type="button" className="btn p" onClick={() => void handleSubmitReview()}>Gửi đánh giá</button>}
         >
-          <div className="grid gap-3">
-            <label className="grid gap-1 text-sm font-medium">
+          <div className="col">
+            <label className="f">
               Số sao (1–5)
-              <select
-                className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
-                value={reviewRating}
-                onChange={(e) => setReviewRating(Number(e.target.value))}
-              >
+              <select className="in" value={reviewRating} onChange={(e) => setReviewRating(Number(e.target.value))}>
                 {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} sao</option>)}
               </select>
             </label>
-            <Input label="Nhận xét" value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
-            {reviewError && <p role="alert" className="text-xs text-[var(--color-danger)]">{reviewError}</p>}
+            <label className="f">
+              Nhận xét
+              <input className="in" value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
+            </label>
+            {reviewError && <p role="alert" className="bad sm">{reviewError}</p>}
           </div>
         </Modal>
       )}

@@ -1,17 +1,27 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useBeforeUnload, useNavigate, useParams } from 'react-router';
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, Skeleton } from '../../components/ui';
+import { Link, useBeforeUnload, useNavigate, useParams } from 'react-router';
+import { Button, ConfirmDialog, EmptyState, ErrorState, Modal, Skeleton } from '../../components/ui';
 import { ApiRequestError } from '../../services/http';
 import { adminService } from '../../services/admin.service';
 import type { AdminProductRow } from '../../types/admin';
 import { formatVnd } from '../../utils/money';
+
+function CatalogTabs({ current }: { current: 'categories' | 'options' }) {
+  return (
+    <nav className="seg" aria-label="Danh mục và topping">
+      <Link to="/admin/categories" aria-current={current === 'categories' ? 'page' : undefined}>Danh mục</Link>
+      <Link to="/admin/options" aria-current={current === 'options' ? 'page' : undefined}>Topping và tùy chọn</Link>
+    </nav>
+  );
+}
 
 export function AdminProductsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [q, setQ] = useState('');
+  const [catFilter, setCatFilter] = useState<number | null>(null);
 
   const listQuery = useQuery({
     queryKey: ['admin-products', q],
@@ -32,10 +42,10 @@ export function AdminProductsPage() {
 
   if (id) {
     if (editId && editQuery.isPending) {
-      return <main className="mx-auto max-w-2xl p-4"><Skeleton title="Đang tải món" /></main>;
+      return <Skeleton title="Đang tải món" />;
     }
     if (editId && editQuery.isError) {
-      return <main className="mx-auto max-w-2xl p-4"><ErrorState description={editQuery.error.message} onRetry={() => void editQuery.refetch()} /></main>;
+      return <ErrorState description={editQuery.error.message} onRetry={() => void editQuery.refetch()} />;
     }
     const product = editId ? editQuery.data : undefined;
     return (
@@ -55,44 +65,75 @@ export function AdminProductsPage() {
     );
   }
 
+  const items = (listQuery.data?.items ?? []).filter((p) => catFilter === null || p.categoryId === catFilter);
+
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-2xl font-bold">Món</h1>
-        <Button variant="primary" onClick={() => void navigate('/admin/products/new')}>Thêm món mới</Button>
+    <>
+      <div className="head">
+        <h1>Món</h1>
+        <div className="row">
+          <button type="button" className="btn p" onClick={() => void navigate('/admin/products/new')}>Thêm món mới</button>
+        </div>
       </div>
-      <Input label="Tìm món" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="row">
+        <input
+          className="in grow"
+          style={{ minWidth: 220 }}
+          aria-label="Tìm món"
+          placeholder="Tên hoặc mã món"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        {!!categoriesQuery.data?.length && (
+          <div className="seg" role="group" aria-label="Lọc theo danh mục">
+            <button type="button" aria-pressed={catFilter === null} onClick={() => setCatFilter(null)}>Tất cả</button>
+            {categoriesQuery.data.map((c) => (
+              <button key={c.id} type="button" aria-pressed={catFilter === c.id} onClick={() => setCatFilter(c.id)}>{c.name}</button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {listQuery.isPending ? (
         <Skeleton title="Đang tải danh sách món" />
       ) : listQuery.isError ? (
         <ErrorState description={listQuery.error.message} onRetry={() => void listQuery.refetch()} />
-      ) : !listQuery.data.items.length ? (
+      ) : !items.length ? (
         <EmptyState title="Chưa có món" description="Bấm Thêm món mới để tạo." />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {listQuery.data.items.map((p) => (
-            <Card key={p.id}>
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <div>
-                  <p className="font-bold">{p.name} ({p.sku})</p>
-                  <p className="text-xs text-[var(--color-muted)]">{p.categoryName}</p>
-                  <p className="text-xs">
-                    {p.variants.map((v) => `${v.name}: ${formatVnd(v.price)}`).join(' · ')}
-                  </p>
-                </div>
-                <div className="grid justify-items-end gap-1">
-                  <Badge variant={p.status === 'ACTIVE' ? 'success' : 'warning'}>{p.status}</Badge>
-                  <Button size="sm" variant="secondary" onClick={() => void navigate(`/admin/products/${p.id}`)}>
-                    Sửa
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+        <section className="card tw">
+          <table className="grid-t" style={{ minWidth: 760 }}>
+            <thead>
+              <tr>
+                <th>Mã</th>
+                <th>Tên món</th>
+                <th>Danh mục</th>
+                <th>Giá bán</th>
+                <th>Trạng thái</th>
+                <th><span className="sr-only">Thao tác</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((p) => (
+                <tr key={p.id}>
+                  <td className="mut">{p.sku}</td>
+                  <td><b>{p.name}</b></td>
+                  <td>{p.categoryName}</td>
+                  <td>{p.variants.map((v) => `${v.name}: ${formatVnd(v.price)}`).join(' · ')}</td>
+                  <td><span className={`b ${p.status === 'ACTIVE' ? 'g' : 'y'}`}>{p.status}</span></td>
+                  <td className="r">
+                    <button type="button" className="btn s" aria-label={`Sửa món ${p.name}`} onClick={() => void navigate(`/admin/products/${p.id}`)}>
+                      Sửa
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
-    </main>
+      <p className="note">Món đã có đơn thì chỉ ngừng bán, không xóa, để báo cáo cũ giữ đúng số liệu.</p>
+    </>
   );
 }
 
@@ -155,35 +196,37 @@ function ProductForm({
   }
 
   return (
-    <main className="mx-auto grid max-w-lg gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-2xl font-bold">{initial ? `Sửa món ${initial.name}` : 'Thêm món mới'}</h1>
-        <Button variant="ghost" onClick={() => (dirty ? setConfirmLeave(true) : onBack())}>Quay lại</Button>
+    <>
+      <div className="head">
+        <h1>{initial ? `Sửa món ${initial.name}` : 'Thêm món mới'}</h1>
+        <div className="row">
+          <button type="button" className="btn" onClick={() => (dirty ? setConfirmLeave(true) : onBack())}>Quay lại</button>
+          {staleConflict && (
+            <button type="button" className="btn" onClick={() => void onReloadLatest()}>Tải bản mới</button>
+          )}
+          <button type="button" className="btn p" onClick={() => void handleSave()}>Lưu món</button>
+        </div>
       </div>
-      <Card>
-        <div className="grid gap-3">
-          <Input label="Mã SKU" value={sku} onChange={(e) => { setSku(e.target.value); setDirty(true); }} />
-          <Input label="Tên món" value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
-          <label className="grid gap-1 text-sm font-medium">
-            Danh mục
-            <select
-              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
-              value={categoryId}
-              onChange={(e) => { setCategoryId(Number(e.target.value)); setDirty(true); }}
-            >
+      <section className="card col">
+        <h2>Thông tin</h2>
+        <div className="fg">
+          <label className="f">Mã SKU
+            <input className="in" value={sku} onChange={(e) => { setSku(e.target.value); setDirty(true); }} />
+          </label>
+          <label className="f">Tên món
+            <input className="in" value={name} onChange={(e) => { setName(e.target.value); setDirty(true); }} />
+          </label>
+          <label className="f">Danh mục
+            <select className="in" value={categoryId} onChange={(e) => { setCategoryId(Number(e.target.value)); setDirty(true); }}>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
-          <Input label="Giá bán cỡ chuẩn (VND)" type="number" value={String(price)} onChange={(e) => { setPrice(Number(e.target.value) || 0); setDirty(true); }} />
-          {errorMsg && <p role="alert" className="text-sm text-[var(--color-danger)]">{errorMsg}</p>}
-          <div className="flex gap-2">
-            <Button variant="primary" onClick={() => void handleSave()}>Lưu món</Button>
-            {staleConflict && (
-              <Button variant="secondary" onClick={() => void onReloadLatest()}>Tải bản mới</Button>
-            )}
-          </div>
+          <label className="f">Giá bán cỡ chuẩn (VND)
+            <input className="in num" type="number" value={String(price)} onChange={(e) => { setPrice(Number(e.target.value) || 0); setDirty(true); }} />
+          </label>
         </div>
-      </Card>
+        {errorMsg && <p role="alert" className="bad">{errorMsg}</p>}
+      </section>
       <ConfirmDialog
         open={confirmLeave}
         title="Rời biểu mẫu chưa lưu?"
@@ -193,7 +236,7 @@ function ProductForm({
         onConfirm={onBack}
         onCancel={() => setConfirmLeave(false)}
       />
-    </main>
+    </>
   );
 }
 
@@ -216,30 +259,31 @@ export function AdminCategoriesPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-4xl gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-2xl font-bold">Danh mục</h1>
-        <Button variant="primary" onClick={() => setOpenAdd(true)}>Thêm danh mục</Button>
+    <>
+      <div className="head">
+        <h1>Danh mục</h1>
+        <button type="button" className="btn p" onClick={() => setOpenAdd(true)}>Thêm danh mục</button>
       </div>
+      <CatalogTabs current="categories" />
       {query.isPending ? <Skeleton title="Đang tải danh mục" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.length ? <EmptyState title="Chưa có danh mục" description="Thêm danh mục mới." /> :
-       <div className="grid gap-2">
+       <section className="card col">
          {query.data.map((c) => (
-           <Card key={c.id}>
-             <div className="flex items-center justify-between text-sm">
-               <span className="font-semibold">{c.name}</span>
-               <Badge variant={c.active ? 'success' : 'neutral'}>{c.active ? 'Đang dùng' : 'Ngừng'}</Badge>
-             </div>
-           </Card>
+           <div key={c.id} className="opt">
+             <b>{c.name}</b>
+             <span className={`b ${c.active ? 'g' : ''}`}>{c.active ? 'Đang dùng' : 'Ngừng'}</span>
+           </div>
          ))}
-       </div>}
+       </section>}
       {openAdd && (
         <Modal open title="Thêm danh mục" onClose={() => setOpenAdd(false)} footer={<Button variant="primary" onClick={() => void handleAdd()}>Lưu</Button>}>
-          <Input label="Tên danh mục" value={name} onChange={(e) => setName(e.target.value)} />
+          <label className="f">Tên danh mục
+            <input className="in" value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
         </Modal>
       )}
-    </main>
+    </>
   );
 }
 
@@ -249,22 +293,21 @@ export function AdminOptionsPage() {
     queryFn: ({ signal }) => adminService.listOptionGroups(signal),
   });
   return (
-    <main className="mx-auto grid max-w-4xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Tùy chọn</h1>
+    <>
+      <div className="head"><h1>Tùy chọn</h1></div>
+      <CatalogTabs current="options" />
       {query.isPending ? <Skeleton title="Đang tải nhóm tùy chọn" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.length ? <EmptyState title="Chưa có nhóm tùy chọn" description="Chưa tạo nhóm tùy chọn nào." /> :
-       <div className="grid gap-2">
+       <section className="card col">
          {query.data.map((g) => (
-           <Card key={g.id}>
-             <div className="flex items-center justify-between text-sm">
-               <span className="font-semibold">{g.name} ({g.kind})</span>
-               <Badge variant={g.required ? 'warning' : 'neutral'}>{g.required ? 'Bắt buộc' : 'Tùy chọn'}</Badge>
-             </div>
-           </Card>
+           <div key={g.id} className="opt">
+             <b>{g.name} ({g.kind})</b>
+             <span className={`b ${g.required ? 'y' : ''}`}>{g.required ? 'Bắt buộc' : 'Tùy chọn'}</span>
+           </div>
          ))}
-       </div>}
-    </main>
+       </section>}
+    </>
   );
 }
 
@@ -276,13 +319,22 @@ export function AdminRecipesPage() {
     enabled: variantId > 0,
   });
   return (
-    <main className="mx-auto grid max-w-4xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Công thức</h1>
-      <Input label="Mã biến thể sản phẩm (variantId)" type="number" value={String(variantId)} onChange={(e) => setVariantId(Math.max(1, Number(e.target.value) || 1))} />
-      {query.isPending ? <Skeleton title="Đang tải công thức" /> :
-       query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
-       !query.data.length ? <EmptyState title="Biến thể chưa có định lượng" description="Chưa cấu hình nguyên liệu cho biến thể này." /> :
-       <Card><pre className="text-xs">{JSON.stringify(query.data, null, 2)}</pre></Card>}
-    </main>
+    <>
+      <div className="head">
+        <div>
+          <h1>Công thức</h1>
+          <p className="mut">Bán một ly sẽ tự trừ các nguyên liệu trong công thức.</p>
+        </div>
+      </div>
+      <section className="card col">
+        <label className="f" style={{ maxWidth: 320 }}>Mã biến thể sản phẩm (variantId)
+          <input className="in" type="number" value={String(variantId)} onChange={(e) => setVariantId(Math.max(1, Number(e.target.value) || 1))} />
+        </label>
+        {query.isPending ? <Skeleton title="Đang tải công thức" /> :
+         query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
+         !query.data.length ? <EmptyState title="Biến thể chưa có định lượng" description="Chưa cấu hình nguyên liệu cho biến thể này." /> :
+         <pre className="note sm" style={{ overflowX: 'auto' }}>{JSON.stringify(query.data, null, 2)}</pre>}
+      </section>
+    </>
   );
 }

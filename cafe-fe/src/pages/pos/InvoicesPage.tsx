@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput, PinDialog, Skeleton, type PinSubmitPayload } from '../../components/ui';
+import { Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput, PinDialog, Skeleton, type PinSubmitPayload } from '../../components/ui';
 import { posService } from '../../services/pos.service';
 import type { InvoiceResponse, PaymentMethod } from '../../types/pos';
 import { formatDateTime } from '../../utils/datetime';
@@ -66,10 +66,14 @@ export function InvoicesPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Hóa đơn</h1>
-      <Input label="Tìm theo mã đơn hoặc SĐT" value={q} onChange={(e) => setQ(e.target.value)} />
-      {notice && <p role="status" className="text-sm font-semibold text-[var(--color-success)]">{notice}</p>}
+    <>
+      <div className="head">
+        <h1>Hóa đơn</h1>
+        <div style={{ maxWidth: 320, width: '100%' }}>
+          <Input label="Tìm theo mã đơn hoặc SĐT" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      </div>
+      {notice && <p role="status" className="ok b7">{notice}</p>}
 
       {listQuery.isPending ? (
         <Skeleton title="Đang tải danh sách hóa đơn" />
@@ -78,28 +82,35 @@ export function InvoicesPage() {
       ) : !listQuery.data.items.length ? (
         <EmptyState title="Chưa có hóa đơn" description="Hóa đơn sẽ xuất hiện sau khi đơn được tạo và thanh toán." />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {listQuery.data.items.map((inv) => (
-            <Card key={inv.orderId}>
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <div>
-                  <p className="font-bold">{inv.orderCode}</p>
-                  <p className="text-xs text-[var(--color-muted)]">{formatDateTime(inv.createdAt)}</p>
-                  <p className="font-semibold">
+        <section className="card">
+          <div className="tw">
+            <div className="t" style={{ minWidth: 640 }}>
+              <div className="tr th" style={{ gridTemplateColumns: '90px 150px 1fr 120px 150px' }}>
+                <span>Đơn</span>
+                <span>Thời gian</span>
+                <span>Thanh toán</span>
+                <span>Trạng thái</span>
+                <span className="r">&nbsp;</span>
+              </div>
+              {listQuery.data.items.map((inv) => (
+                <div key={inv.orderId} className="tr" style={{ gridTemplateColumns: '90px 150px 1fr 120px 150px' }}>
+                  <b>{inv.orderCode}</b>
+                  <span className="sm mut">{formatDateTime(inv.createdAt)}</span>
+                  <span>
                     Tổng: {formatVnd(inv.total)} · Đã thu: {formatVnd(inv.paidTotal)}
                     {inv.refundedTotal > 0 ? ` · Đã hoàn: ${formatVnd(inv.refundedTotal)}` : ''}
-                  </p>
+                  </span>
+                  <span className={`b ${inv.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{inv.paymentStatus}</span>
+                  <span className="r">
+                    <button type="button" className="btn s" onClick={() => void openInvoice(inv.orderId)}>
+                      Chi tiết & In
+                    </button>
+                  </span>
                 </div>
-                <div className="grid gap-1 justify-items-end">
-                  <Badge variant={inv.paymentStatus === 'PAID' ? 'success' : 'warning'}>{inv.paymentStatus}</Badge>
-                  <Button size="sm" variant="secondary" onClick={() => void openInvoice(inv.orderId)}>
-                    Chi tiết & In
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+              ))}
+            </div>
+          </div>
+        </section>
       )}
 
       {detail && (
@@ -116,18 +127,19 @@ export function InvoicesPage() {
             </div>
           }
         >
-          <div className="receipt-80mm grid gap-2 text-sm">
+          <div className="receipt-80mm paper num">
             {detail.items.map((item) => (
-              <div key={item.id} className="flex justify-between">
+              <div key={item.id} className="sb">
                 <span>{item.quantity} × {item.productName} ({item.variantName})</span>
                 <span>{formatVnd(item.lineTotal)}</span>
               </div>
             ))}
-            <div className="flex justify-between border-t pt-2 font-bold">
+            <hr className="hr" />
+            <div className="sb b7">
               <span>Tổng đơn</span>
               <span>{formatVnd(detail.total)}</span>
             </div>
-            <p className="text-xs text-[var(--color-muted)]">
+            <p className="sm mut">
               Còn hoàn được tối đa: {formatVnd(Math.max(0, detail.paidTotal - detail.refundedTotal))}
             </p>
           </div>
@@ -167,6 +179,6 @@ export function InvoicesPage() {
         onCancel={() => setRefundPinOpen(false)}
         onSubmit={(p) => void handleRefundPin(p)}
       />
-    </main>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, Modal, PinDialog, Skeleton, Tabs, type PinSubmitPayload } from '../../components/ui';
+import { EmptyState, ErrorState, Input, Modal, PinDialog, Skeleton, Tabs, type PinSubmitPayload } from '../../components/ui';
 import { ApiRequestError } from '../../services/http';
 import { posService } from '../../services/pos.service';
 import { useSession } from '../../stores/session';
@@ -78,22 +78,26 @@ export function PosOrdersPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Đơn hàng</h1>
-      <Tabs
-        activeId={statusFilter}
-        onChange={setStatusFilter}
-        items={[
-          { id: '', label: 'Tất cả' },
-          { id: 'PENDING', label: 'Chờ xác nhận' },
-          { id: 'CONFIRMED', label: 'Đã nhận' },
-          { id: 'PREPARING', label: 'Đang pha' },
-          { id: 'READY', label: 'Sẵn sàng' },
-          { id: 'COMPLETED', label: 'Hoàn thành' },
-        ]}
-      />
+    <>
+      <div className="head">
+        <h1>Đơn hàng</h1>
+        <div className="row">
+          <Tabs
+            activeId={statusFilter}
+            onChange={setStatusFilter}
+            items={[
+              { id: '', label: 'Tất cả' },
+              { id: 'PENDING', label: 'Chờ xác nhận' },
+              { id: 'CONFIRMED', label: 'Đã nhận' },
+              { id: 'PREPARING', label: 'Đang pha' },
+              { id: 'READY', label: 'Sẵn sàng' },
+              { id: 'COMPLETED', label: 'Hoàn thành' },
+            ]}
+          />
+        </div>
+      </div>
 
-      {actionError && <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">{actionError}</p>}
+      {actionError && <p role="alert" className="bad b7">{actionError}</p>}
 
       {listQuery.isPending ? (
         <Skeleton title="Đang tải danh sách đơn" />
@@ -102,66 +106,62 @@ export function PosOrdersPage() {
       ) : !listQuery.data.items.length ? (
         <EmptyState title="Không có đơn nào" description="Tạo đơn mới tại màn Bán hàng." actionLabel="Tạo đơn" onAction={() => void navigate('/pos')} />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14, alignItems: 'start' }}>
           {listQuery.data.items.map((o) => {
             const canConfirm = canCreate && o.status === 'PENDING' && (o.channel === 'DINE_IN' || o.paymentStatus === 'PAID');
             const canComplete = canCreate && o.status === 'READY' && o.paymentStatus === 'PAID';
             const canCollect = canPay && o.paymentStatus !== 'PAID' && o.status !== 'CANCELLED';
             return (
-              <Card key={o.id}>
-                <div className="grid gap-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <Link className="font-bold underline" to={`/pos/orders/${o.id}`}>{o.code}</Link>
-                    <div className="flex gap-1">
-                      <Badge variant={o.status === 'COMPLETED' ? 'success' : 'info'}>{o.status}</Badge>
-                      <Badge variant={o.paymentStatus === 'PAID' ? 'success' : 'warning'}>{o.paymentStatus}</Badge>
-                    </div>
-                  </div>
-                  <p className="text-xs text-[var(--color-muted)]">
-                    {o.channel === 'DINE_IN' ? `Bàn ${o.tableCode ?? ''}` : `Mang đi #${o.queueNumber ?? '--'}`} · {formatDateTime(o.createdAt)}
-                  </p>
-                  <p className="font-semibold">{formatVnd(o.total)}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {canConfirm && (
-                      <Button size="sm" variant="primary" onClick={() => void runAction(() => posService.confirmOrder(o.id), o.id)}>
-                        Xác nhận đơn
-                      </Button>
-                    )}
-                    {canComplete && (
-                      <Button size="sm" variant="primary" onClick={() => void runAction(() => posService.completeOrder(o.id), o.id)}>
-                        Hoàn thành
-                      </Button>
-                    )}
-                    {canCollect && (
-                      <Button size="sm" variant="secondary" onClick={() => void navigate(`/pos/pay/${o.id}`)}>
-                        Thu tiền
-                      </Button>
-                    )}
-                    {o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
-                      <Button size="sm" variant="ghost" onClick={() => setCancelOrderId(o.id)}>
-                        Hủy đơn
-                      </Button>
-                    )}
+              <article key={o.id} className="card col g6" style={{ padding: 13 }}>
+                <div className="sb">
+                  <Link className="b7 underline" to={`/pos/orders/${o.id}`}>{o.code}</Link>
+                  <div className="row g4">
+                    <span className={`b ${o.status === 'COMPLETED' ? 'g' : 'u'}`}>{o.status}</span>
+                    <span className={`b ${o.paymentStatus === 'PAID' ? 'g' : 'y'}`}>{o.paymentStatus}</span>
                   </div>
                 </div>
-              </Card>
+                <span className="sm mut">
+                  {o.channel === 'DINE_IN' ? `Bàn ${o.tableCode ?? ''}` : `Mang đi #${o.queueNumber ?? '--'}`} · {formatDateTime(o.createdAt)}
+                </span>
+                <span className="b7 num">{formatVnd(o.total)}</span>
+                <div className="row">
+                  {canConfirm && (
+                    <button type="button" className="btn s p" onClick={() => void runAction(() => posService.confirmOrder(o.id), o.id)}>
+                      Xác nhận đơn
+                    </button>
+                  )}
+                  {canComplete && (
+                    <button type="button" className="btn s p" onClick={() => void runAction(() => posService.completeOrder(o.id), o.id)}>
+                      Hoàn thành
+                    </button>
+                  )}
+                  {canCollect && (
+                    <button type="button" className="btn s" onClick={() => void navigate(`/pos/pay/${o.id}`)}>
+                      Thu tiền
+                    </button>
+                  )}
+                  {o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
+                    <button type="button" className="btn s d" onClick={() => setCancelOrderId(o.id)}>
+                      Hủy đơn
+                    </button>
+                  )}
+                </div>
+              </article>
             );
           })}
         </div>
       )}
 
       {detailQuery.data && (
-        <Card>
-          <div className="grid gap-2 text-sm">
-            <h2 className="font-serif text-lg font-bold">Chi tiết {detailQuery.data.code}</h2>
-            {detailQuery.data.items.map((item) => (
-              <div key={item.id} className="flex justify-between">
-                <span>{item.quantity} × {item.productName} ({item.variantName})</span>
-                <span>{formatVnd(item.lineTotal)}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+        <section className="card col g6">
+          <h2>Chi tiết {detailQuery.data.code}</h2>
+          {detailQuery.data.items.map((item) => (
+            <div key={item.id} className="sb">
+              <span>{item.quantity} × {item.productName} ({item.variantName})</span>
+              <span className="num">{formatVnd(item.lineTotal)}</span>
+            </div>
+          ))}
+        </section>
       )}
 
       <PinDialog
@@ -179,6 +179,6 @@ export function PosOrdersPage() {
           <Input label="Lý do hủy" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
         </Modal>
       )}
-    </main>
+    </>
   );
 }

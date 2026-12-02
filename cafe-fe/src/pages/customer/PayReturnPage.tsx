@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Badge, Button, Card, ErrorState, Skeleton } from '../../components/ui';
+import { ErrorState, Skeleton } from '../../components/ui';
 import { publicOrderService } from '../../services/publicOrder.service';
 import { useCustomerSession } from '../../stores/customerSession';
 import type { PublicOrderResponse } from '../../types/customer';
@@ -61,63 +61,65 @@ export function PayReturnPage() {
 
   if (!guestToken) {
     return (
-      <main className="mx-auto max-w-md p-4">
+      <main className="ph"><div className="scr">
         <ErrorState
           title="Không tìm thấy mã theo dõi đơn"
           description="Vui lòng mở lại đơn hàng từ lịch sử hoặc đặt lại đơn mới."
           retryLabel="Về thực đơn"
           onRetry={() => void navigate('/menu')}
         />
-      </main>
+      </div></main>
     );
   }
 
+  const statusClass = order?.paymentStatus === 'PAID' ? 'g' : order?.paymentStatus === 'FAILED' ? 'r' : 'y';
   return (
-    <main className="mx-auto grid max-w-md gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Kết quả thanh toán ({providerName})</h1>
-      {!order && !error ? (
-        <Skeleton title={`Đang chờ máy chủ xác nhận giao dịch ${providerName}`} />
-      ) : error ? (
-        <ErrorState title="Chưa xác nhận được thanh toán" description={error} onRetry={retryPoll} />
-      ) : order ? (
-        <Card>
-          <div className="grid gap-3">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold">Đơn {order.code}</span>
-              <Badge variant={order.paymentStatus === 'PAID' ? 'success' : order.paymentStatus === 'FAILED' ? 'danger' : 'warning'}>
+    <main className="ph">
+      <div className="scr">
+        <h1>Kết quả thanh toán ({providerName})</h1>
+        {!order && !error ? (
+          <Skeleton title={`Đang chờ máy chủ xác nhận giao dịch ${providerName}`} />
+        ) : error ? (
+          <ErrorState title="Chưa xác nhận được thanh toán" description={error} onRetry={retryPoll} />
+        ) : order ? (
+          <section className="card col">
+            <div className="sb">
+              <b>Đơn {order.code}</b>
+              <span className={`b ${statusClass}`}>
                 {order.paymentStatus === 'PAID'
                   ? 'Đã thanh toán'
                   : order.paymentStatus === 'FAILED'
                     ? 'Thanh toán thất bại'
                     : 'Đang chờ máy chủ xác nhận'}
-              </Badge>
+              </span>
             </div>
-            <p className="text-sm">Tổng đơn: {formatVnd(order.total)}</p>
-            <p className="text-xs text-[var(--color-muted)]">Cổng thanh toán: {providerName}</p>
+            <div className="sb">
+              <span>Tổng đơn</span>
+              <b className="num">{formatVnd(order.total)}</b>
+            </div>
+            <span className="mut sm">Cổng thanh toán: {providerName}</span>
             {order.paymentStatus === 'PAID' ? (
-              <Button variant="primary" onClick={() => void navigate(`/orders/${guestToken}`)}>
+              <button type="button" className="btn p" onClick={() => void navigate(`/orders/${guestToken}`)}>
                 Theo dõi pha chế
-              </Button>
+              </button>
             ) : (
               <>
-                <p role="status" className="text-sm text-[var(--color-muted)]">
+                <p role="status" className="note">
                   {timedOut
                     ? `Đã hết 60 giây chờ xác nhận tự động từ ${providerName}. Bạn có thể kiểm tra lại hoặc thanh toán lại.`
                     : order.paymentStatus === 'FAILED'
                       ? `Giao dịch ${providerName} chưa thành công. Bạn có thể thử thanh toán lại hoặc đổi cổng khác.`
                       : `Hệ thống đang chờ xác nhận chính thức từ ${providerName} (tối đa 60 giây).`}
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" onClick={retryPoll}>
-                    Kiểm tra lại trạng thái
-                  </Button>
-                  <Button onClick={() => void navigate(`/pay/${guestToken}`)}>Thử thanh toán lại</Button>
+                <div className="row">
+                  <button type="button" className="btn p" onClick={retryPoll}>Kiểm tra lại trạng thái</button>
+                  <button type="button" className="btn" onClick={() => void navigate(`/pay/${guestToken}`)}>Thử thanh toán lại</button>
                 </div>
               </>
             )}
-          </div>
-        </Card>
-      ) : null}
+          </section>
+        ) : null}
+      </div>
     </main>
   );
 }

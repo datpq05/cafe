@@ -1,44 +1,87 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput, Skeleton, Toast } from '../../components/ui';
+import { ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput, Skeleton, Toast } from '../../components/ui';
 import { adminService } from '../../services/admin.service';
-import type { CashFund } from '../../types/admin';
+import type { AdminStockDocumentRow, CashFund } from '../../types/admin';
 import { formatDateTime } from '../../utils/datetime';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
 
+const DOC_STATUS: Record<AdminStockDocumentRow['status'], { label: string; cls: string }> = {
+  DRAFT: { label: 'Nháp', cls: 'b y' },
+  PENDING: { label: 'Chờ duyệt', cls: 'b y' },
+  POSTED: { label: 'Đã ghi sổ', cls: 'b g' },
+  CANCELLED: { label: 'Đã hủy', cls: 'b k' },
+};
+
+const STOCK_STATE = {
+  OK: { label: 'Đủ', cls: 'b g' },
+  LOW: { label: 'Cần nhập', cls: 'b r' },
+  NEGATIVE: { label: 'Âm kho', cls: 'b r' },
+  EXPIRING: { label: 'Gần hết hạn', cls: 'b y' },
+} as const;
+
+function DocStatus({ status }: { status: AdminStockDocumentRow['status'] }) {
+  const s = DOC_STATUS[status];
+  return <span className={s.cls}>{s.label}</span>;
+}
+
 export function AdminInventoryPage() {
+  const [search, setSearch] = useState('');
   const query = useQuery({
     queryKey: ['admin-ingredients'],
     queryFn: ({ signal }) => adminService.listIngredients(signal),
   });
+  const all = query.data ?? [];
+  const term = search.trim().toLowerCase();
+  const rows = term ? all.filter((i) => i.name.toLowerCase().includes(term) || i.code.toLowerCase().includes(term)) : all;
+  const lowCount = all.filter((i) => i.stockState === 'LOW' || i.stockState === 'NEGATIVE').length;
+  const expiringCount = all.filter((i) => i.stockState === 'EXPIRING').length;
+  const cols = { gridTemplateColumns: '1.5fr 110px 110px 140px 130px' };
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Tồn kho</h1>
+    <>
+      <div className="head">
+        <h1>Tồn kho</h1>
+        <div className="row">
+          <Link className="btn" to="/admin/stocktakes">Kiểm kho</Link>
+          <Link className="btn p" to="/admin/receipts">Nhập kho</Link>
+        </div>
+      </div>
       {query.isPending ? <Skeleton title="Đang tải tồn kho" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
-       !query.data.length ? <EmptyState title="Chưa có nguyên liệu" description="Chưa khai báo nguyên liệu nào." /> :
-       <div className="grid gap-2">
-         {query.data.map((ing) => (
-           <Card key={ing.id}>
-             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-               <div>
-                 <p className="font-bold">{ing.name} ({ing.code})</p>
-                 <p className="text-xs text-[var(--color-muted)]">
-                   Tồn: {ing.onHand} {ing.unit} · Tối thiểu: {ing.minStock} {ing.unit} · Giá trị: {formatVnd(ing.stockValue)}
-                 </p>
-               </div>
-               <Badge variant={ing.stockState === 'OK' ? 'success' : ing.stockState === 'NEGATIVE' ? 'danger' : 'warning'}>
-                 {ing.stockState}
-               </Badge>
+       !all.length ? <EmptyState title="Chưa có nguyên liệu" description="Chưa khai báo nguyên liệu nào." /> :
+       <>
+         <div className="kpis">
+           <div className="kpi"><span className="mut">Dưới mức tối thiểu</span><b className={lowCount ? 'bad' : ''}>{lowCount}</b></div>
+           <div className="kpi"><span className="mut">Sắp hết hạn</span><b>{expiringCount}</b></div>
+         </div>
+         <div className="row">
+           <input className="in grow" style={{ minWidth: 220 }} aria-label="Tìm nguyên liệu" placeholder="Tên nguyên liệu" value={search} onChange={(e) => setSearch(e.target.value)} />
+         </div>
+         <section className="card tw">
+           <div className="t" style={{ minWidth: 760 }}>
+             <div className="tr th" style={cols}>
+               <span>Nguyên liệu</span><span className="r">Tồn</span><span className="r">Tối thiểu</span><span className="r">Giá trị tồn</span><span>Tình trạng</span>
              </div>
-           </Card>
-         ))}
-       </div>}
-    </main>
+             {rows.map((ing) => (
+               <div className="tr" style={cols} key={ing.id}>
+                 <b>{ing.name} <span className="mut sm">({ing.code})</span></b>
+                 <span className="r">{ing.onHand} {ing.unit}</span>
+                 <span className="r">{ing.minStock} {ing.unit}</span>
+                 <span className="r">{formatVnd(ing.stockValue)}</span>
+                 <span className={STOCK_STATE[ing.stockState].cls}>{STOCK_STATE[ing.stockState].label}</span>
+               </div>
+             ))}
+           </div>
+         </section>
+       </>}
+    </>
   );
 }
+
+const RECEIPT_COLS = { gridTemplateColumns: '110px 1.4fr 1.2fr 130px 120px 110px' };
 
 export function AdminReceiptsPage() {
   const qc = useQueryClient();
@@ -87,47 +130,50 @@ export function AdminReceiptsPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-2xl font-bold">Nhập kho</h1>
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>Tạo phiếu nhập</Button>
+    <>
+      <div className="head">
+        <h1>Nhập kho</h1>
+        <button type="button" className="btn p" onClick={() => setCreateOpen(true)}>Tạo phiếu nhập</button>
       </div>
       {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
 
       {docsQuery.isPending ? <Skeleton title="Đang tải phiếu nhập" /> :
        docsQuery.isError ? <ErrorState description={docsQuery.error.message} onRetry={() => void docsQuery.refetch()} /> :
        !docsQuery.data.items.length ? <EmptyState title="Chưa có phiếu nhập kho" description="Tạo phiếu nhập mới khi hàng về." /> :
-       <div className="grid gap-2">
-         {docsQuery.data.items.map((d) => (
-           <Card key={d.id}>
-             <div className="flex items-center justify-between text-sm">
-               <div>
-                 <p className="font-bold">{d.code} · {d.supplierName ?? 'NCC lẻ'}</p>
-                 <p className="text-xs text-[var(--color-muted)]">{formatDateTime(d.createdAt)} · {formatVnd(d.totalAmount)}</p>
-               </div>
-               <div className="flex items-center gap-2">
-                 <Badge variant={d.status === 'POSTED' ? 'success' : 'warning'}>{d.status}</Badge>
+       <section className="card tw">
+         <div className="t" style={{ minWidth: 640 }}>
+           <div className="tr th" style={RECEIPT_COLS}>
+             <span>Phiếu</span><span>Nhà cung cấp</span><span>Ngày tạo</span><span className="r">Thành tiền</span><span>Tình trạng</span><span />
+           </div>
+           {docsQuery.data.items.map((d) => (
+             <div className="tr" style={RECEIPT_COLS} key={d.id}>
+               <b>{d.code}</b>
+               <span>{d.supplierName ?? 'NCC lẻ'}</span>
+               <span>{formatDateTime(d.createdAt)}</span>
+               <span className="r">{formatVnd(d.totalAmount)}</span>
+               <DocStatus status={d.status} />
+               <span className="r">
                  {d.status !== 'POSTED' && d.status !== 'CANCELLED' && (
-                   <Button size="sm" variant="primary" onClick={() => setConfirmPostId(d.id)}>Ghi sổ</Button>
+                   <button type="button" className="btn p" onClick={() => setConfirmPostId(d.id)}>Ghi sổ</button>
                  )}
-               </div>
+               </span>
              </div>
-           </Card>
-         ))}
-       </div>}
+           ))}
+         </div>
+       </section>}
 
       {createOpen && (
         <Modal
           open
           title="Tạo phiếu nhập kho"
           onClose={() => setCreateOpen(false)}
-          footer={<Button variant="primary" disabled={!ingredientId} onClick={() => void handleCreate()}>Lưu phiếu nhập</Button>}
+          footer={<button type="button" className="btn p" disabled={!ingredientId} onClick={() => void handleCreate()}>Lưu phiếu nhập</button>}
         >
-          <div className="grid gap-3 text-sm">
-            <label className="grid gap-1 font-medium">
+          <div className="col">
+            <label className="f">
               Nguyên liệu
               <select
-                className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
+                className="in"
                 value={ingredientId}
                 onChange={(e) => {
                   const id = Number(e.target.value);
@@ -140,10 +186,10 @@ export function AdminReceiptsPage() {
               </select>
             </label>
             {selectedIng?.purchaseUnits?.length ? (
-              <label className="grid gap-1 font-medium">
+              <label className="f">
                 Đơn vị nhập
                 <select
-                  className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
+                  className="in"
                   value={unitFactor}
                   onChange={(e) => setUnitFactor(Number(e.target.value) || 1)}
                 >
@@ -158,7 +204,7 @@ export function AdminReceiptsPage() {
             ) : null}
             <Input label="Số lượng đơn vị nhập" type="number" value={String(quantity)} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} />
             <MoneyInput label="Đơn giá mỗi đơn vị nhập" value={unitPrice} onChange={setUnitPrice} />
-            <p className="text-xs text-[var(--color-muted)]">
+            <p className="note">
               Quy đổi kho tạm tính: <strong>{convertedQty}</strong> {selectedIng?.unit ?? ''} · Thành tiền tạm tính: <strong>{formatVnd(estimatedAmount)}</strong> (chốt theo máy chủ khi lưu)
             </p>
           </div>
@@ -174,9 +220,11 @@ export function AdminReceiptsPage() {
         onConfirm={() => confirmPostId !== null && void handlePost(confirmPostId)}
         onCancel={() => setConfirmPostId(null)}
       />
-    </main>
+    </>
   );
 }
+
+const COUNT_COLS = { gridTemplateColumns: '120px 1fr 130px' };
 
 export function AdminStocktakesPage() {
   const qc = useQueryClient();
@@ -213,20 +261,22 @@ export function AdminStocktakesPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Kiểm kho (kiểm mù)</h1>
-      <p className="text-sm text-[var(--color-muted)]">
-        Số tồn hệ thống được ẩn trong lúc đếm để đảm bảo kiểm kê khách quan.
-      </p>
+    <>
+      <div className="head">
+        <div>
+          <h1>Kiểm kho (kiểm mù)</h1>
+          <p className="mut">Số tồn hệ thống được ẩn trong lúc đếm để đảm bảo kiểm kê khách quan.</p>
+        </div>
+      </div>
       {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
 
-      <Card>
-        <div className="grid gap-3">
-          <label className="grid gap-1 text-sm font-medium">
+      <section className="card col">
+        <div className="col">
+          <label className="f">
             Chọn nguyên liệu kiểm kê
             <select
               aria-label="Chọn nguyên liệu kiểm kê"
-              className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
+              className="in"
               value={ingredientId}
               onChange={(e) => setIngredientId(Number(e.target.value))}
             >
@@ -238,28 +288,32 @@ export function AdminStocktakesPage() {
           </label>
           <Input label="Số lượng thực tế đếm được" type="number" value={actualQty} onChange={(e) => setActualQty(e.target.value)} />
           <Input label="Ghi chú kiểm kho" value={reason} onChange={(e) => setReason(e.target.value)} />
-          <Button variant="primary" disabled={!ingredientId || actualQty === ''} onClick={() => void handleSubmitCount()}>
+          <button type="button" className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!ingredientId || actualQty === ''} onClick={() => void handleSubmitCount()}>
             Lưu phiếu kiểm kho
-          </Button>
+          </button>
         </div>
-      </Card>
+      </section>
 
       {docsQuery.isPending ? <Skeleton title="Đang tải phiếu kiểm" /> :
        docsQuery.isError ? <ErrorState description={docsQuery.error.message} onRetry={() => void docsQuery.refetch()} /> :
        !docsQuery.data.items.length ? <EmptyState title="Chưa có phiếu kiểm" description="Tạo phiếu kiểm ở trên." /> :
-       <div className="grid gap-2">
-         {docsQuery.data.items.map((d) => (
-           <Card key={d.id}>
-             <div className="flex items-center justify-between text-sm">
-               <span>{d.code} · {d.reason ?? ''}</span>
-               <Badge variant={d.status === 'POSTED' ? 'success' : 'warning'}>{d.status}</Badge>
+       <section className="card tw">
+         <div className="t">
+           <div className="tr th" style={COUNT_COLS}><span>Phiếu</span><span>Ghi chú</span><span>Tình trạng</span></div>
+           {docsQuery.data.items.map((d) => (
+             <div className="tr" style={COUNT_COLS} key={d.id}>
+               <b>{d.code}</b>
+               <span>{d.reason ?? ''}</span>
+               <DocStatus status={d.status} />
              </div>
-           </Card>
-         ))}
-       </div>}
-    </main>
+           ))}
+         </div>
+       </section>}
+    </>
   );
 }
+
+const WASTE_COLS = { gridTemplateColumns: '120px 1.5fr 130px 130px' };
 
 export function AdminWastePage() {
   const query = useQuery({
@@ -267,24 +321,29 @@ export function AdminWastePage() {
     queryFn: ({ signal }) => adminService.listStockDocuments('WASTE', signal),
   });
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Xuất hủy</h1>
+    <>
+      <div className="head"><h1>Xuất hủy</h1></div>
       {query.isPending ? <Skeleton title="Đang tải phiếu hủy" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.items.length ? <EmptyState title="Chưa có phiếu xuất hủy" description="Không có hao hụt ghi nhận." /> :
-       <div className="grid gap-2">
-         {query.data.items.map((d) => (
-           <Card key={d.id}>
-             <div className="flex items-center justify-between text-sm">
-               <span>{d.code} · {d.reason ?? 'Hủy hàng'}</span>
-               <Badge variant={d.status === 'POSTED' ? 'success' : 'warning'}>{d.status}</Badge>
+       <section className="card tw">
+         <div className="t">
+           <div className="tr th" style={WASTE_COLS}><span>Phiếu</span><span>Lý do</span><span className="r">Giá trị</span><span>Tình trạng</span></div>
+           {query.data.items.map((d) => (
+             <div className="tr" style={WASTE_COLS} key={d.id}>
+               <b>{d.code}</b>
+               <span>{d.reason ?? 'Hủy hàng'}</span>
+               <span className="r">{formatVnd(d.totalAmount)}</span>
+               <DocStatus status={d.status} />
              </div>
-           </Card>
-         ))}
-       </div>}
-    </main>
+           ))}
+         </div>
+       </section>}
+    </>
   );
 }
+
+const SUPPLIER_COLS = { gridTemplateColumns: '1.5fr 1fr 130px 130px 110px' };
 
 export function AdminSuppliersPage() {
   const qc = useQueryClient();
@@ -308,42 +367,49 @@ export function AdminSuppliersPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Nhà cung cấp</h1>
+    <>
+      <div className="head">
+        <div>
+          <h1>Nhà cung cấp</h1>
+        </div>
+      </div>
       {query.isPending ? <Skeleton title="Đang tải nhà cung cấp" /> :
        query.isError ? <ErrorState description={query.error.message} onRetry={() => void query.refetch()} /> :
        !query.data.length ? <EmptyState title="Chưa có nhà cung cấp" description="Thêm nhà cung cấp để theo dõi công nợ." /> :
-       <div className="grid gap-2">
-         {query.data.map((s) => (
-           <Card key={s.id}>
-             <div className="flex items-center justify-between text-sm">
-               <div>
-                 <p className="font-bold">{s.name}</p>
-                 <p className="text-xs text-[var(--color-muted)]">Công nợ: {formatVnd(s.debt ?? 0)}</p>
-               </div>
-               {(s.debt ?? 0) > 0 && (
-                 <Button size="sm" variant="primary" onClick={() => { setPaySupId(s.id); setAmount(s.debt ?? 0); }}>
-                   Trả nợ
-                 </Button>
-               )}
+       <section className="card tw">
+         <div className="t" style={{ minWidth: 640 }}>
+           <div className="tr th" style={SUPPLIER_COLS}><span>Nhà cung cấp</span><span>Cung cấp</span><span className="r">Đang nợ</span><span>Hạn trả</span><span /></div>
+           {query.data.map((s) => (
+             <div className="tr" style={SUPPLIER_COLS} key={s.id}>
+               <b>{s.name}</b>
+               <span>{s.supplies ?? ''}</span>
+               <span className={`r ${(s.debt ?? 0) > 0 ? 'bad' : ''}`}>{formatVnd(s.debt ?? 0)}</span>
+               <span>{s.nextDue ? formatDateTime(s.nextDue) : 'Không có'}</span>
+               <span className="r">
+                 {(s.debt ?? 0) > 0 && (
+                   <button type="button" className="btn p" onClick={() => { setPaySupId(s.id); setAmount(s.debt ?? 0); }}>
+                     Trả nợ
+                   </button>
+                 )}
+               </span>
              </div>
-           </Card>
-         ))}
-       </div>}
+           ))}
+         </div>
+       </section>}
 
       {paySupId !== null && (
         <Modal
           open
           title="Thanh toán công nợ NCC"
           onClose={() => setPaySupId(null)}
-          footer={<Button variant="primary" onClick={() => void handlePay()}>Xác nhận chi trả</Button>}
+          footer={<button type="button" className="btn p" onClick={() => void handlePay()}>Xác nhận chi trả</button>}
         >
-          <div className="grid gap-3">
+          <div className="col">
             <MoneyInput label="Số tiền trả" value={amount} onChange={setAmount} />
-            <label className="grid gap-1 text-sm font-medium">
+            <label className="f">
               Nguồn tiền
               <select
-                className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] p-2"
+                className="in"
                 value={fund}
                 onChange={(e) => setFund(e.target.value as CashFund)}
               >
@@ -355,6 +421,6 @@ export function AdminSuppliersPage() {
           </div>
         </Modal>
       )}
-    </main>
+    </>
   );
 }

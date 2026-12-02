@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Button, Card, Checkbox, Input, MoneyInput } from '../../components/ui';
+import { Checkbox, MoneyInput } from '../../components/ui';
 import { posService } from '../../services/pos.service';
 
 export function OpenShiftPage() {
@@ -31,19 +31,19 @@ export function OpenShiftPage() {
   }
 
   return (
-    <main className="mx-auto grid max-w-md gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Mở ca két</h1>
-      <Card>
-        <div className="grid gap-3">
-          <Input label="Quầy thu ngân" value={register} onChange={(e) => setRegister(e.target.value)} />
-          <MoneyInput label="Tiền đầu ca" value={openingCash} onChange={setOpeningCash} onValidityChange={setValidCash} />
-          <Checkbox label="Đồng thời chấm công vào ca" checked={clockIn} onChange={(e) => setClockIn(e.target.checked)} />
-          {errorMsg && <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">{errorMsg}</p>}
-          <Button variant="primary" disabled={!validCash || submitting} onClick={() => void handleSubmit()}>
-            {submitting ? 'Đang mở ca...' : 'Xác nhận mở ca'}
-          </Button>
-        </div>
-      </Card>
-    </main>
+    <div className="col" style={{ maxWidth: 480, width: '100%', margin: '0 auto' }}>
+      <h1>Mở ca két</h1>
+      <section className="card col">
+        <label className="f">Quầy thu ngân
+          <input className="in" value={register} onChange={(e) => setRegister(e.target.value)} />
+        </label>
+        <MoneyInput label="Tiền đầu ca" value={openingCash} onChange={setOpeningCash} onValidityChange={setValidCash} />
+        <Checkbox label="Đồng thời chấm công vào ca" checked={clockIn} onChange={(e) => setClockIn(e.target.checked)} />
+        {errorMsg && <p role="alert" className="bad">{errorMsg}</p>}
+        <button type="button" className="btn p" disabled={!validCash || submitting} onClick={() => void handleSubmit()}>
+          {submitting ? 'Đang mở ca...' : 'Xác nhận mở ca'}
+        </button>
+      </section>
+    </div>
   );
 }

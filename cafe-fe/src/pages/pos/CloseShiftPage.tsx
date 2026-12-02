@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { Button, Card, EmptyState, Input, MoneyInput, Skeleton } from '../../components/ui';
+import { EmptyState, MoneyInput, Skeleton } from '../../components/ui';
 import { ApiRequestError } from '../../services/http';
 import { posService } from '../../services/pos.service';
 import type { CashShiftResponse } from '../../types/pos';
@@ -59,70 +59,57 @@ export function CloseShiftPage() {
 
   if (closedResult) {
     return (
-      <main className="mx-auto grid max-w-lg gap-4 p-4">
-        <h1 className="font-serif text-2xl font-bold">Đã chốt ca {closedResult.register}</h1>
-        <Card>
-          <div className="grid gap-2 text-sm">
-            <div className="flex justify-between">
-              <span>Tiền thực đếm</span>
-              <span className="font-semibold">{formatVnd(closedResult.countedCash ?? 0)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Tiền hệ thống phải có</span>
-              <span className="font-semibold">{formatVnd(closedResult.expectedCash ?? 0)}</span>
-            </div>
-            <div className="flex justify-between border-t border-[var(--color-border)] pt-2 text-base font-bold">
-              <span>Chênh lệch</span>
-              <span>{formatVnd(closedResult.difference ?? 0)}</span>
-            </div>
-          </div>
-        </Card>
-        <Button variant="primary" onClick={() => void navigate('/pos')}>
-          Quay về POS
-        </Button>
-      </main>
+      <div className="col" style={{ maxWidth: 520, width: '100%', margin: '0 auto' }}>
+        <h1>Đã chốt ca {closedResult.register}</h1>
+        <section className="card col">
+          <div className="sb"><span>Tiền thực đếm</span><b className="num">{formatVnd(closedResult.countedCash ?? 0)}</b></div>
+          <div className="sb"><span>Tiền hệ thống phải có</span><b className="num">{formatVnd(closedResult.expectedCash ?? 0)}</b></div>
+          <hr className="hr" />
+          <div className="sb"><b>Chênh lệch</b><b className="num" style={{ fontSize: 24 }}>{formatVnd(closedResult.difference ?? 0)}</b></div>
+        </section>
+        <button type="button" className="btn a" onClick={() => void navigate('/pos')}>Quay về POS</button>
+      </div>
     );
   }
 
   if (shiftQuery.isPending) {
-    return (
-      <main className="mx-auto max-w-lg p-4">
-        <Skeleton title="Đang tải thông tin ca két" />
-      </main>
-    );
+    return <Skeleton title="Đang tải thông tin ca két" />;
   }
 
   if (!shiftQuery.data) {
     return (
-      <main className="mx-auto max-w-lg p-4">
-        <h1 className="mb-3 font-serif text-2xl font-bold">Chốt ca</h1>
+      <>
+        <h1>Chốt ca</h1>
         <EmptyState
           title="Chưa có ca két đang mở"
           description="Mở ca mới để bắt đầu thu tiền mặt."
           actionLabel="Mở ca két"
           onAction={() => void navigate('/pos/open-shift')}
         />
-      </main>
+      </>
     );
   }
 
   return (
-    <main className="mx-auto grid max-w-lg gap-4 p-4">
-      <h1 className="font-serif text-2xl font-bold">Chốt ca · Kiểm đếm tiền mặt</h1>
-      <p className="text-sm text-[var(--color-muted)]">
-        Nhập số tờ từng mệnh giá theo thực tế kiểm đếm. Số hệ thống chỉ hiện sau khi xác nhận chốt ca.
-      </p>
-
-      <Card>
-        <div className="grid gap-2">
+    <>
+      <div className="head">
+        <div>
+          <h1>Chốt ca · Kiểm đếm tiền mặt</h1>
+          <p className="mut">Nhập số tờ từng mệnh giá theo thực tế kiểm đếm. Số hệ thống chỉ hiện sau khi xác nhận chốt ca.</p>
+        </div>
+      </div>
+      <div className="two">
+        <section className="card col">
+          <h2>Đếm tiền mặt</h2>
           {DENOMINATIONS.map((denom) => (
-            <div key={denom} className="flex items-center justify-between gap-3">
-              <span className="text-sm font-medium">{formatVnd(denom)}</span>
+            <div key={denom} className="sb">
+              <span className="num" style={{ width: 90 }}>{formatVnd(denom)}</span>
               <input
                 type="number"
                 min={0}
                 aria-label={`Số tờ ${formatVnd(denom)}`}
-                className="w-24 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-card)] px-2 py-1 text-right text-sm"
+                className="in num"
+                style={{ width: 96, textAlign: 'right' }}
                 value={counts[denom] ?? ''}
                 onChange={(e) => {
                   const val = Math.max(0, Math.floor(Number(e.target.value) || 0));
@@ -131,27 +118,21 @@ export function CloseShiftPage() {
               />
             </div>
           ))}
-          <div className="flex justify-between border-t border-[var(--color-border)] pt-2 text-base font-bold">
-            <span>Tổng thực đếm</span>
-            <span>{formatVnd(countedCash)}</span>
-          </div>
-        </div>
-      </Card>
-
-      <Card>
-        <div className="grid gap-3">
+          <hr className="hr" />
+          <div className="sb"><b>Tổng thực đếm</b><b className="num" style={{ fontSize: 24 }}>{formatVnd(countedCash)}</b></div>
+        </section>
+        <section className="card col">
+          <h2>Bàn giao</h2>
           <MoneyInput label="Tiền để lại ca sau" value={leftForNext} onChange={setLeftForNext} />
-          <Input
-            label={needReason ? 'Lý do chênh lệch (bắt buộc)' : 'Ghi chú / Lý do chênh lệch'}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          {errorMsg && <p role="alert" className="text-sm font-medium text-[var(--color-danger)]">{errorMsg}</p>}
-          <Button variant="primary" disabled={submitting} onClick={() => void handleClose()}>
+          <label className="f">{needReason ? 'Lý do chênh lệch (bắt buộc)' : 'Ghi chú / Lý do chênh lệch'}
+            <input className="in" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          {errorMsg && <p role="alert" className="bad">{errorMsg}</p>}
+          <button type="button" className="btn a" disabled={submitting} onClick={() => void handleClose()}>
             {submitting ? 'Đang chốt ca...' : 'Xác nhận chốt ca'}
-          </Button>
-        </div>
-      </Card>
-    </main>
+          </button>
+        </section>
+      </div>
+    </>
   );
 }

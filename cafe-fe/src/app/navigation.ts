@@ -1,22 +1,30 @@
-export interface StaffPage { path: string; label: string; permission: string; group: string }
-function page(path: string, label: string, permission: string, group = ''): StaffPage {
-  return { path, label, permission, group };
+export interface StaffPage {
+  path: string;
+  label: string;
+  permission: string;
+  group: string;
+  /** Các route khác cũng tính là đang ở mục này (vd. danh mục và topping chung một mục). */
+  also?: string[];
 }
+function page(path: string, label: string, permission: string, group = '', also?: string[]): StaffPage {
+  return { path, label, permission, group, also };
+}
+// Thứ tự và nhãn theo PosBar trong canvas.
 export const posPages = [
   page('/pos', 'Bán hàng', 'ORDER_CREATE'),
   page('/pos/tables', 'Bàn', 'ORDER_CREATE'),
-  page('/pos/orders', 'Đơn hàng', 'ORDER_CREATE'),
+  page('/pos/orders', 'Đơn', 'ORDER_CREATE'),
   page('/pos/kitchen', 'Pha chế', 'KITCHEN_UPDATE'),
   page('/pos/invoices', 'Hóa đơn', 'ORDER_PAYMENT'),
   page('/pos/close-shift', 'Chốt ca', 'CASH_SHIFT'),
 ];
+// Nhóm, thứ tự và nhãn theo AdminNav trong canvas. "Màn bán hàng" do AdminLayout chèn vào nhóm Điều hành.
 export const adminPages = [
   page('/admin', 'Tổng quan', 'SHIFT_MANAGE', 'Điều hành'),
   page('/admin/orders', 'Đơn hàng', 'ORDER_CREATE', 'Điều hành'),
   page('/admin/customers', 'Khách hàng', 'PRODUCT_MANAGE', 'Điều hành'),
   page('/admin/products', 'Món', 'PRODUCT_MANAGE', 'Thực đơn'),
-  page('/admin/categories', 'Danh mục', 'PRODUCT_MANAGE', 'Thực đơn'),
-  page('/admin/options', 'Tùy chọn', 'PRODUCT_MANAGE', 'Thực đơn'),
+  page('/admin/categories', 'Danh mục, topping', 'PRODUCT_MANAGE', 'Thực đơn', ['/admin/options']),
   page('/admin/recipes', 'Công thức', 'PRODUCT_MANAGE', 'Thực đơn'),
   page('/admin/promotions', 'Khuyến mãi', 'PRODUCT_MANAGE', 'Thực đơn'),
   page('/admin/inventory', 'Tồn kho', 'STOCK_MANAGE', 'Kho'),
@@ -29,9 +37,9 @@ export const adminPages = [
   page('/admin/attendance', 'Chấm công', 'SHIFT_MANAGE', 'Nhân sự'),
   page('/admin/payroll', 'Bảng lương', 'PAYROLL_VIEW', 'Nhân sự'),
   page('/admin/roles', 'Phân quyền', 'USER_MANAGE', 'Nhân sự'),
+  page('/admin/reports/sales', 'Doanh thu', 'REPORT_VIEW', 'Tài chính', ['/admin/reports']),
   page('/admin/reports/profit', 'Lãi lỗ', 'REPORT_VIEW', 'Tài chính'),
   page('/admin/reports/products', 'Hiệu quả món', 'REPORT_VIEW', 'Tài chính'),
-  page('/admin/reports/sales', 'Doanh thu', 'REPORT_VIEW', 'Tài chính'),
   page('/admin/cashbook', 'Thu chi', 'REPORT_VIEW', 'Tài chính'),
   page('/admin/cash-shifts', 'Ca két', 'CASH_APPROVE', 'Tài chính'),
   page('/admin/einvoices', 'Hóa đơn điện tử', 'REPORT_VIEW', 'Tài chính'),
