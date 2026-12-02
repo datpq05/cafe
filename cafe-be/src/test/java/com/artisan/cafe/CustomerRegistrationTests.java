@@ -3,6 +3,7 @@ package com.artisan.cafe;
 import com.artisan.cafe.model.Customer;
 import com.artisan.cafe.repository.CustomerRepository;
 import com.artisan.cafe.service.CustomerMailSender;
+import java.sql.DriverManager;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -12,6 +13,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -44,6 +46,18 @@ class CustomerRegistrationTests extends IntegrationTestBase {
                 .andExpect(status().is(statusCode));
     }
 
+    private void assertAudit(long customerId, String action) throws Exception {
+        assertThat(ownerValue("""
+                SELECT count(*) FROM audit_log WHERE action='%s' AND customer_id=%d
+                """.formatted(action, customerId))).isEqualTo("1");
+        assertThat(ownerValue("""
+                SELECT count(*) FROM audit_log WHERE action='%s' AND customer_id=%d
+                  AND module='customers' AND record_id='%d' AND employee_id IS NULL
+                  AND ip='127.0.0.1'::inet AND created_at IS NOT NULL
+                  AND old_value IS NULL AND new_value IS NULL AND device IS NULL
+                """.formatted(action, customerId, customerId))).isEqualTo("1");
+    }
+
     @Test
     void registrationAndReset() throws Exception {
         String phone = "0977000001", email = "new-register@example.com";
@@ -52,6 +66,8 @@ class CustomerRegistrationTests extends IntegrationTestBase {
         send("/api/customer/auth/register/verify", """
                 {"phone":"%s","email":"%s","code":"%s"}""".formatted(phone, email, otp), 200);
         assertThat(customers.findByPhone(phone).orElseThrow().getPasswordChangedAt()).isNotNull();
+        long customerId = customers.findByPhone(phone).orElseThrow().getId();
+        assertAudit(customerId, "CUSTOMER_SELF_REGISTERED");
         String login = mvc.perform(post("/api/customer/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("""
                 {"phone":"%s","password":"matkhau123"}""".formatted(phone)))
@@ -71,6 +87,7 @@ class CustomerRegistrationTests extends IntegrationTestBase {
         if (remaining > 0) Thread.sleep(remaining + 10);
         send("/api/customer/auth/password/reset", """
                 {"phone":"%s","otp":"%s","newPassword":"matkhaumoi123"}""".formatted(phone, resetCode), 200);
+        assertAudit(customerId, "CUSTOMER_PASSWORD_RESET");
         mvc.perform(get("/api/customer/me").header("Authorization", "Bearer " + oldToken))
                 .andExpect(status().isUnauthorized());
         String newLogin = mvc.perform(post("/api/customer/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -171,6 +188,18 @@ class CustomerRegistrationTests extends IntegrationTestBase {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.customer.id").value(customer.getId()));
         assertThat(customers.findById(customer.getId()).orElseThrow().getEmailVerifiedAt()).isNotNull();
         assertThat(customers.findById(customer.getId()).orElseThrow().getPasswordChangedAt()).isNotNull();
+        assertAudit(customer.getId(), "CUSTOMER_ACTIVATED");
+    }
+
+    @Test
+    void selfServiceAuditRejectsUnknownActionAndDirectInsert() throws Exception {
+        try (var connection = DriverManager.getConnection(DB.getJdbcUrl(), "cafe_be_app", "app-test");
+             var statement = connection.createStatement()) {
+            assertThatThrownBy(() -> statement.execute("SELECT log_customer_self_service(NULL, 'UNKNOWN', '')"))
+                    .isInstanceOf(java.sql.SQLException.class).hasMessageContaining("Invalid customer self-service audit action");
+            assertThatThrownBy(() -> statement.execute("INSERT INTO audit_log(action, module) VALUES ('X', 'customers')"))
+                    .isInstanceOf(java.sql.SQLException.class).hasMessageContaining("permission denied");
+        }
     }
 
     @Test

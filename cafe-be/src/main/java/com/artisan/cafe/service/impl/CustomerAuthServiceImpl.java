@@ -21,6 +21,7 @@ import com.artisan.cafe.exception.AppException;
 import com.artisan.cafe.mapper.CustomerMapper;
 import com.artisan.cafe.model.Customer;
 import com.artisan.cafe.repository.CustomerRepository;
+import com.artisan.cafe.repository.CustomerSelfServiceAudit;
 import com.artisan.cafe.repository.OtpAttempts;
 import com.artisan.cafe.service.CustomerAuthService;
 import com.artisan.cafe.service.CustomerMailSender;
@@ -55,6 +56,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final CustomerRepository customers;
+    private final CustomerSelfServiceAudit audit;
     private final OtpAttempts otpAttempts;
     private final CustomerMapper mapper;
     private final PasswordEncoder encoder;
@@ -69,11 +71,12 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
     @Value("${app.customer.otp-max-per-ip-hour:20}")
     private int otpMaxPerIpHour;
 
-    public CustomerAuthServiceImpl(CustomerRepository customers, OtpAttempts otpAttempts,
+    public CustomerAuthServiceImpl(CustomerRepository customers, CustomerSelfServiceAudit audit, OtpAttempts otpAttempts,
                                    CustomerMapper mapper, PasswordEncoder encoder,
                                    JwtEncoder jwt, AppProperties props, Environment env,
                                    CustomerMailSender mailSender, TransactionTemplate transactions) {
         this.customers = customers;
+        this.audit = audit;
         this.otpAttempts = otpAttempts;
         this.mapper = mapper;
         this.encoder = encoder;
@@ -167,7 +170,9 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         customer.setEmailVerifiedAt(OffsetDateTime.now());
         customer.setActivatedAt(OffsetDateTime.now());
         try {
-            return issueToken(customers.saveAndFlush(customer));
+            customers.saveAndFlush(customer);
+            audit.log(customer.getId(), "CUSTOMER_SELF_REGISTERED", RequestIp.current());
+            return issueToken(customer);
         } catch (DataIntegrityViolationException ex) {
             String message = ex.getMostSpecificCause().getMessage();
             if (message != null && message.contains("customers_email_key"))
@@ -197,7 +202,9 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         customer.setPasswordChangedAt(OffsetDateTime.now());
         customer.setActivatedAt(OffsetDateTime.now());
         customer.setEmailVerifiedAt(OffsetDateTime.now());
-        return issueToken(customers.saveAndFlush(customer));
+        customers.saveAndFlush(customer);
+        audit.log(customer.getId(), "CUSTOMER_ACTIVATED", RequestIp.current());
+        return issueToken(customer);
     }
 
     private void checkRegistration(String phone, String email) {
@@ -361,6 +368,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         customer.setPasswordChangedAt(OffsetDateTime.now());
         customers.saveAndFlush(customer);
         otpAttempts.resetLock(customer.getId());
+        audit.log(customer.getId(), "CUSTOMER_PASSWORD_RESET", RequestIp.current());
     }
 
     private void verifyAndConsumeOtp(String phone, String rawOtp, String purpose) {
