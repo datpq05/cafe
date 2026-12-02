@@ -118,6 +118,21 @@ export interface CustomerProfile {
   tierDiscountPercent: number;
   active: boolean;
   hasPassword: boolean;
+  activatedAt?: string | null;
+  emailVerifiedAt?: string | null;
+  activated?: boolean;
+  registeredByStaff?: boolean;
+}
+
+export interface CustomerRegistrationRequest {
+  phone: string;
+  fullName: string;
+  email: string;
+  password: string;
+}
+
+export interface RegistrationSentResponse extends OtpSentResponse {
+  maskedEmail: string;
 }
 
 export interface CustomerLoginResponse {

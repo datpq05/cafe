@@ -37,6 +37,7 @@ import {
 } from '../pages/admin/AdminReportsPages';
 import { CheckoutPage } from '../pages/customer/CheckoutPage';
 import { CustomerLoginPage } from '../pages/customer/CustomerLoginPage';
+import { ActivatePage } from '../pages/customer/ActivatePage';
 import { FavoritesPage } from '../pages/customer/FavoritesPage';
 import { HomePage } from '../pages/customer/HomePage';
 import { LoyaltyPage } from '../pages/customer/LoyaltyPage';
@@ -86,6 +87,7 @@ const routes = createRoutesFromElements(<>
       <Route path="orders" element={<OrderHistoryPage />} />
       <Route path="queue" element={<QueuePage />} />
       <Route path="login" element={<CustomerLoginPage />} />
+      <Route path="activate" element={<ActivatePage />} />
       <Route path="loyalty" element={<LoyaltyPage />} />
       <Route path="profile" element={<ProfilePage />} />
       <Route path="favorites" element={<FavoritesPage />} />

@@ -45,14 +45,9 @@ const customerProfile = {
   hasPassword: true,
 };
 
-it('đăng nhập OTP hiện lỗi sai OTP rồi xác nhận thành công, và đổi quà thành công', async () => {
+it('đăng nhập mật khẩu rồi đổi quà thành công', async () => {
   server.use(
-    http.post('*/api/customer/auth/otp', () => HttpResponse.json({ sent: true, expiresInSeconds: 60 })),
-    http.post('*/api/customer/auth/otp/verify', async ({ request }) => {
-      const body = (await request.json()) as { otp: string };
-      if (body.otp !== '123456') {
-        return HttpResponse.json({ message: 'Mã OTP không đúng' }, { status: 400 });
-      }
+    http.post('*/api/customer/auth/login', () => {
       return HttpResponse.json({
         accessToken: 'cust-tok',
         expiresAt: '2099-01-01T00:00:00Z',
@@ -92,16 +87,8 @@ it('đăng nhập OTP hiện lỗi sai OTP rồi xác nhận thành công, và �
   renderAt('/login?redirect=/loyalty');
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
-  await user.click(screen.getByRole('button', { name: 'Gửi mã OTP' }));
-  expect(await screen.findByLabelText('Mã OTP')).toBeTruthy();
-
-  await user.type(screen.getByLabelText('Mã OTP'), '000000');
-  await user.click(screen.getByRole('button', { name: 'Xác nhận OTP' }));
-  expect(await screen.findByText('Mã OTP không đúng')).toBeTruthy();
-
-  await user.clear(screen.getByLabelText('Mã OTP'));
-  await user.type(screen.getByLabelText('Mã OTP'), '123456');
-  await user.click(screen.getByRole('button', { name: 'Xác nhận OTP' }));
+  await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau123');
+  await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
   expect(await screen.findByText('120 điểm')).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Đổi quà' }));
