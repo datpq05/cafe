@@ -41,7 +41,8 @@ cafe-fe/src/
 - Kiểu dữ liệu viết tay trong `types/` đối chiếu Swagger; không dùng `any`.
 - Route theo mục 38 tài liệu dự án, thêm `/admin/payroll`, `/admin/attendance`, `/admin/suppliers`, `/admin/cashbook`,
   `/admin/cash-shifts`, `/admin/einvoices`, `/me`, `/queue-board`, `/t/:qrToken`.
-- `VITE_API_URL`, `VITE_USE_MOCK`.
+- `VITE_API_URL`, `VITE_USE_MOCK`. Chỉ ở môi trường phát triển với `VITE_USE_MOCK=true`, đăng nhập bằng `demo.pos` và mật khẩu mẫu bất kỳ không trống. `demo.locked` trả 423; tên không tồn tại trả 401. Mặc định dùng API thật.
+- US1.3: khi API trả 401 cho token nhân viên hiện hành, xóa phiên và chuyển về `/pos/login` ở mọi trang. `returnTo` giữ đường dẫn nội bộ đang mở, gồm truy vấn và fragment; giỏ hàng được giữ nguyên.
 - Dockerfile nginx cho FE, proxy `/api` và `/ws` tới `be`; thêm service `fe` vào `docker-compose.yml`.
 
 ## Chỗ dễ sai
