@@ -12,6 +12,8 @@ spring:
     password: ${MAIL_PASSWORD:}
     properties:
       mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      # Gmail/Brevo/Resend bắt buộc xác thực SMTP; Mailpit (dev) thì không
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
   servlet:
     multipart:
       max-file-size: ${CAFE_MEDIA_MAX_BYTES:5242880}B
