@@ -1,19 +1,40 @@
-# Chạy: docker compose --env-file database/.env up -d --build --wait
+# Chạy: docker compose up -d --wait
+# Không cần .env: mặc định user/password database là cafe/cafe. Muốn đổi thì chép .env.example thành .env.
+# Lần đầu tự tạo database cafe_be, chạy migration (database/migrations) và nạp dữ liệu mẫu (database/seed).
+# BE/FE chạy local, xem phần comment bên dưới.
 name: database # giữ tên cũ để dùng lại volume dữ liệu đã có
 
-include:
-  - database/docker-compose.yml
+x-db-env: &db-env # tài khoản chủ sở hữu lược đồ, dùng chung cho các bước khởi tạo
+  PGHOST: db
+  PGUSER: ${CAFE_DB_USER:-cafe}
+  PGPASSWORD: ${CAFE_DB_PASSWORD:-cafe}
 
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: cafe-db
+    environment:
+      POSTGRES_DB: ${CAFE_DB_NAME:-cafe}
+      POSTGRES_USER: ${CAFE_DB_USER:-cafe}
+      POSTGRES_PASSWORD: ${CAFE_DB_PASSWORD:-cafe}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:${CAFE_DB_PORT:-5433}:5432"
+    volumes:
+      - cafe-db-data:/var/lib/postgresql/data
+      - ./database:/work:ro # migrations, seed, tests cho database/run.ps1
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
   db-init: # tạo database cafe_be nếu chưa có
     image: postgres:16-alpine
     depends_on:
       db:
         condition: service_healthy
-    environment:
-      PGHOST: db
-      PGUSER: ${CAFE_DB_USER:-cafe}
-      PGPASSWORD: ${CAFE_DB_PASSWORD}
+    environment: *db-env
     command:
       - sh
       - -c
@@ -21,55 +42,95 @@ services:
         echo "SELECT 'CREATE DATABASE cafe_be' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'cafe_be') \gexec" | psql -v ON_ERROR_STOP=1 -d postgres
     restart: "no"
 
-  be:
-    build:
-      context: .
-      dockerfile: cafe-be/Dockerfile
-    container_name: cafe-be
+  # Cùng migration và callback với Flyway của backend, nên backend khởi động sau sẽ thấy lược đồ đã cập nhật.
+  db-migrate:
+    image: flyway/flyway:12.4.0-alpine # khớp flyway-core trong cafe-be
     depends_on:
       db-init:
         condition: service_completed_successfully
-    environment:
-      SPRING_PROFILES_ACTIVE: dev
-      CAFE_DB_URL: jdbc:postgresql://db:5432/cafe_be
-      CAFE_DB_USER: ${CAFE_DB_USER:-cafe}
-      CAFE_DB_PASSWORD: ${CAFE_DB_PASSWORD}
-      CAFE_APP_DB_PASSWORD: ${CAFE_APP_DB_PASSWORD:?Thiếu CAFE_APP_DB_PASSWORD trong database/.env}
-      CAFE_JWT_SECRET: ${CAFE_JWT_SECRET:?Thiếu CAFE_JWT_SECRET trong database/.env}
-      CAFE_DEV_PASSWORD: ${CAFE_DEV_PASSWORD:-}
-      CAFE_MEDIA_DIR: /app/media
-      CAFE_TRUSTED_PROXIES: ${CAFE_TRUSTED_PROXIES:-127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|0:0:0:0:0:0:0:1}
-      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
-      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
-      VNPAY_PAY_URL: ${VNPAY_PAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
-      VNPAY_API_URL: ${VNPAY_API_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
-      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:8080/api/public/vnpay/return}
-      VNPAY_FE_RETURN_URL: ${VNPAY_FE_RETURN_URL:-http://localhost:5173/payment-result}
-      JAVA_TOOL_OPTIONS: -Xmx384m
     volumes:
-      - cafe-media:/app/media
-    ports:
-      - "127.0.0.1:8080:8080"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/menu/categories"]
-      interval: 5s
-      timeout: 4s
-      retries: 40
+      - ./database/migrations:/flyway/migrations:ro
+      - ./cafe-be/src/main/resources/db/callback:/flyway/callback:ro
+    command:
+      - -url=jdbc:postgresql://db:5432/cafe_be
+      - -user=${CAFE_DB_USER:-cafe}
+      - -password=${CAFE_DB_PASSWORD:-cafe}
+      - -locations=filesystem:/flyway/migrations,filesystem:/flyway/callback
+      - -placeholders.app_user=${CAFE_APP_DB_USER:-cafe_be_app}
+      - -placeholders.app_password=${CAFE_APP_DB_PASSWORD:-dev-only-app}
+      - migrate
+    restart: "no"
 
-  fe:
-    build:
-      context: cafe-fe
-    container_name: cafe-fe
+  db-seed: # nạp dữ liệu mẫu một lần, bỏ qua nếu đã có nhân viên
+    image: postgres:16-alpine
     depends_on:
-      be:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:3000:80"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
+      db-migrate:
+        condition: service_completed_successfully
+    environment: *db-env
+    volumes:
+      - ./database/seed:/seed:ro
+    command:
+      - sh
+      - -c
+      - |
+        if [ "$$(psql -d cafe_be -tAc 'SELECT EXISTS (SELECT 1 FROM employees)')" = t ]; then
+          echo "cafe_be đã có dữ liệu, bỏ qua seed"
+        else
+          psql -v ON_ERROR_STOP=1 -q --single-transaction -d cafe_be -f /seed/seed.sql && echo "Đã nạp dữ liệu mẫu"
+        fi
+    restart: "no"
+
+  # Tạm tắt: BE và FE đang chạy local (./mvnw spring-boot:run, npm run dev).
+#   be:
+#     build:
+#       context: .
+#       dockerfile: cafe-be/Dockerfile
+#     container_name: cafe-be
+#     depends_on:
+#       db-init:
+#         condition: service_completed_successfully
+#     environment:
+#       SPRING_PROFILES_ACTIVE: dev
+#       CAFE_DB_URL: jdbc:postgresql://db:5432/cafe_be
+#       CAFE_DB_USER: ${CAFE_DB_USER:-cafe}
+#       CAFE_DB_PASSWORD: ${CAFE_DB_PASSWORD}
+#       CAFE_APP_DB_PASSWORD: ${CAFE_APP_DB_PASSWORD:?Thiếu CAFE_APP_DB_PASSWORD trong .env}
+#       CAFE_JWT_SECRET: ${CAFE_JWT_SECRET:?Thiếu CAFE_JWT_SECRET trong .env}
+#       CAFE_DEV_PASSWORD: ${CAFE_DEV_PASSWORD:-}
+#       CAFE_MEDIA_DIR: /app/media
+#       CAFE_TRUSTED_PROXIES: ${CAFE_TRUSTED_PROXIES:-127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|0:0:0:0:0:0:0:1}
+#       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+#       VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+#       VNPAY_PAY_URL: ${VNPAY_PAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+#       VNPAY_API_URL: ${VNPAY_API_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+#       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:8080/api/public/vnpay/return}
+#       VNPAY_FE_RETURN_URL: ${VNPAY_FE_RETURN_URL:-http://localhost:5173/payment-result}
+#       JAVA_TOOL_OPTIONS: -Xmx384m
+#     volumes:
+#       - cafe-media:/app/media
+#     ports:
+#       - "127.0.0.1:8080:8080"
+#     healthcheck:
+#       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/menu/categories"]
+#       interval: 5s
+#       timeout: 4s
+#       retries: 40
+
+#   fe:
+#     build:
+#       context: cafe-fe
+#     container_name: cafe-fe
+#     depends_on:
+#       be:
+#         condition: service_healthy
+#     ports:
+#       - "127.0.0.1:3000:80"
+#     healthcheck:
+#       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+#       interval: 5s
+#       timeout: 3s
+#       retries: 20
 
 volumes:
-  cafe-media:
+  cafe-db-data:
+  # cafe-media:

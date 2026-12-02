@@ -97,6 +97,7 @@ agy --conversation <conversation_id> -p "<log lỗi + yêu cầu sửa>" --model
 - Nếu `agy` lỗi (status khác `SUCCESS`, hết quota, timeout) → giao lại cho dự phòng `openai/gpt-6.2-astra` qua tool subagent.
 - **01/12/2026: `agy` hết quota cá nhân (429 RESOURCE_EXHAUSTED), reset khoảng 08/12/2026.** Tới lúc đó fe-engineer dùng `openai/gpt-6.2-astra`.
 - **01/12/2026 (tối): OpenAI cũng hết hạn mức.** Chủ dự án duyệt dùng tạm `github-copilot/claude-sonnet-5.5` cho be/fe-engineer và reviewer cho tới khi OpenAI reset.
+- **02/12/2026: OpenAI đã có hạn mức mới. Chủ dự án yêu cầu tiết kiệm token:** mặc định dùng bậc Cân bằng/Nhanh (`gpt-6.1-terra`, `gpt-6-astra`, `-fast`, `gpt-6-luna-fast`), variant `low`/`medium`. Chỉ dùng `gpt-6.2-*` cho logic tiền/kho/lương hoặc khi bản nhẹ đã thất bại. fe-engineer: `openai/gpt-6.1-terra` (UI/component), không dùng `gpt-6.2-astra` làm mặc định.
 - Kết quả từ `agy` vẫn PHẢI qua **reviewer** và **tester** như mọi sub agent khác.
 
 > Ghi chú (kiểm tra 01/12/2026): `agy` + `gemini-4-hydrogen-low` (~8 giây), `openai/gpt-6.2-sol`, `openai/gpt-6.2-astra#high` và `opencode/deepseek-v4.1-flash-free` gọi thành công; `opencode/kimi-k3.1-pro` (trả phí) lỗi "Insufficient balance". Model lỗi (hết quota, lỗi provider) → chuyển ngay sang dự phòng kế tiếp.

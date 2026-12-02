@@ -22,6 +22,6 @@ npm test
 ## Docker
 Từ thư mục gốc repo:
 ```
-docker compose --env-file database/.env up -d --build --wait
+docker compose up -d --build --wait
 ```
 FE chạy tại http://127.0.0.1:3000. Nginx phục vụ file tĩnh (SPA fallback về `index.html`) và proxy `/api`, `/ws` tới service `be`. Image không chứa `.env` hay khóa.

@@ -31,7 +31,7 @@ Dự án Artisan Cafe là bài tập lớn của nhóm: quản lý bán hàng ca
 | Biên dịch BE | `cafe-be\mvnw -q test-compile` với `JAVA_HOME` là JDK 21 |
 | Kiểm thử BE | `cafe-be\mvnw test`, cần Docker |
 | Kiểm thử database | `database\run.ps1 test` |
-| Chạy tất cả | `docker compose --env-file database/.env up -d --build --wait` |
+| Chạy tất cả | `docker compose up -d --build --wait` |
 | FE | trong `cafe-fe`: `npm ci`, `npm run lint`, `npm run build` |
 
 ## Xong nghĩa là

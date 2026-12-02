@@ -3,10 +3,12 @@ param([ValidateSet('up', 'migrate', 'seed', 'test', 'psql', 'down')][string]$Tas
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location $PSScriptRoot
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+$EnvFile = '../.env' # .env dùng chung ở thư mục gốc
+if (-not (Test-Path $EnvFile)) { Copy-Item ../.env.example $EnvFile }
 $cfg = @{}
-Get-Content .env -Encoding UTF8 | Where-Object { $_ -match '^\s*[A-Z_]+=' } | ForEach-Object { $k, $v = $_ -split '=', 2; $cfg[$k.Trim()] = $v.Trim() }
+Get-Content $EnvFile -Encoding UTF8 | Where-Object { $_ -match '^\s*[A-Z_]+=' } | ForEach-Object { $k, $v = $_ -split '=', 2; $cfg[$k.Trim()] = $v.Trim() }
 $user = $cfg['CAFE_DB_USER']; $name = $cfg['CAFE_DB_NAME']
+$Compose = @('-f', '../docker-compose.yml', '--env-file', $EnvFile) # service db nằm ở compose tổng
 
 function Invoke-Psql([string]$Db, [string[]]$PsqlArgs) {
   docker exec -i cafe-db psql -v ON_ERROR_STOP=1 -q -U $user -d $Db @PsqlArgs
@@ -25,7 +27,7 @@ function Invoke-Migrate([string]$Db) {
   }
 }
 function Start-Db {
-  docker compose up -d --wait
+  docker compose @Compose up -d --wait db
   if ($LASTEXITCODE -ne 0) { throw 'Không khởi động được PostgreSQL. Kiểm tra Docker Desktop.' }
 }
 
@@ -33,8 +35,8 @@ switch ($Task) {
   'up' { Start-Db; Invoke-Migrate $name }
   'migrate' { Start-Db; Invoke-Migrate $name }
   'seed' { Start-Db; Invoke-Migrate $name; Invoke-Psql $name @('--single-transaction', '-f', '/work/seed/seed.sql') }
-  'psql' { docker compose exec db psql -U $user -d $name }
-  'down' { docker compose down }
+  'psql' { docker compose @Compose exec db psql -U $user -d $name }
+  'down' { docker compose @Compose stop db }
   'test' {
     Start-Db
     $t = 'cafe_test' # database riêng, không chạm dữ liệu phát triển

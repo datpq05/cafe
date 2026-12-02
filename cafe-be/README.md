@@ -5,11 +5,11 @@ Spring Boot 4.1.3, Java 21, PostgreSQL 16. DTO là class, ánh xạ bằng MapSt
 ## Chạy bằng Docker (từ thư mục gốc repo)
 
 ```powershell
-Copy-Item database/.env.example database/.env
+Copy-Item .env.example .env
 ```
 
 ```powershell
-docker compose --env-file database/.env up -d --build --wait
+docker compose up -d --build --wait
 ```
 
 - API: http://localhost:8080/api/menu/products
@@ -31,7 +31,7 @@ docker restart cafe-be
 Dừng, giữ dữ liệu:
 
 ```powershell
-docker compose --env-file database/.env stop
+docker compose stop
 ```
 
 ## Kiểm thử
