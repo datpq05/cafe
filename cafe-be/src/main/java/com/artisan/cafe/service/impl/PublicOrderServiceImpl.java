@@ -158,10 +158,15 @@ public class PublicOrderServiceImpl implements PublicOrderService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn")));
     }
 
+    /**
+     * Chỉ kiểm token còn hiệu lực (token cũ đã bị thay khi đổi khách sẽ không tìm thấy).
+     * KHÔNG khóa dòng: hàm chạy trong transaction ngoài của IdempotencyService, còn tạo giao dịch
+     * cổng thanh toán khóa cùng đơn trong REQUIRES_NEW — khóa ở đây sẽ tự chặn chính mình.
+     */
     @Override
     @Transactional
     public void requireGuestToken(UUID guestToken) {
-        orders.findForUpdateByGuestToken(guestToken)
+        orders.findWithTableByGuestToken(guestToken)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
     }
 

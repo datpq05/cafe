@@ -241,6 +241,7 @@ export function AdminStocktakesPage() {
   const [actualQty, setActualQty] = useState('');
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
+  const [countError, setCountError] = useState('');
   const [detailId, setDetailId] = useState<number | null>(null);
   const keyRef = useRef(createIdempotencyKey());
 
@@ -255,11 +256,13 @@ export function AdminStocktakesPage() {
 
   async function handleSubmitCount() {
     if (!ingredientId || actualQty === '') return;
+    setCountError('');
+    try {
     await adminService.createStockDocument(
       {
         kind: 'COUNT',
         reason: reason.trim() || 'Kiểm kho định kỳ',
-        lines: [{ ingredientId, quantity: Number(actualQty) }],
+        lines: [{ ingredientId, actualQuantity: Number(actualQty) }],
       },
       keyRef.current,
     );
@@ -268,6 +271,9 @@ export function AdminStocktakesPage() {
     setReason('');
     setNotice('Đã ghi nhận phiếu kiểm kho mù.');
     await qc.invalidateQueries({ queryKey: ['admin-stock-docs', 'COUNT'] });
+    } catch (error) {
+      setCountError(error instanceof Error ? error.message : 'Không thể lập phiếu kiểm kho.');
+    }
   }
 
   return (
@@ -279,6 +285,7 @@ export function AdminStocktakesPage() {
         </div>
       </div>
       {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
+      {countError && <p role="alert">{countError}</p>}
 
       <section className="card col">
         <div className="col">
@@ -487,21 +494,25 @@ function StockDialog({ id, onClose }: { id: number; onClose: () => void }) {
 function StockEditor({ document, onClose }: { document: StockDocument; onClose: () => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState(document);
+  const [saved, setSaved] = useState(document);
   const [confirm, setConfirm] = useState(false);
   const refresh = async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['admin-stock-docs'] }), qc.invalidateQueries({ queryKey: ['inventory-document', document.id] }), qc.invalidateQueries({ queryKey: ['admin-ingredients'] }), qc.invalidateQueries({ queryKey: ['inventory-suggestions'] }), qc.invalidateQueries({ queryKey: ['inventory-waste-report'] })]); };
   const action = useMutation({ mutationFn: async (type: 'save' | 'submit' | 'cancel') => {
     if (type === 'submit') return inventoryService.submitDocument(document.id);
     if (type === 'cancel') return inventoryService.cancelDocument(document.id);
     return inventoryService.updateDocument(document.id, { kind: form.kind, supplierId: form.supplierId, invoiceNo: form.invoiceNo, reason: form.reason, attachmentUrl: form.attachmentUrl, dueOn: form.dueOn, lines: form.lines.map(({ id, ingredientId, purchaseUnitId, quantity, unitPrice, lotCode, expiresOn, actualQuantity, reason }) => ({ id, ingredientId, purchaseUnitId, quantity, unitPrice, lotCode, expiresOn, actualQuantity, reason })) });
-  }, onSuccess: async (data) => { setForm(data); setConfirm(false); await refresh(); } });
+  }, onSuccess: async (data) => { setForm(data); setSaved(data); setConfirm(false); await refresh(); } });
   const draft = form.status === 'DRAFT';
-  const editable = draft || form.status === 'SUBMITTED';
+  const editable = draft || (form.status === 'SUBMITTED' && form.kind !== 'COUNT');
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved);
   return <div className="col"><p>{form.code} · <DocStatus status={form.status} /></p><label className="f">Ghi chú phiếu<input className="in" disabled={!editable} value={form.reason ?? ''} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
     {form.kind === 'COUNT' && <div><p>Định mức hao hụt: {form.lossLimitPercent == null ? '—' : `${form.lossLimitPercent}%`}</p>{(form.status === 'SUBMITTED' || form.status === 'POSTED') && <><p>Hao hụt thực tế: {form.actualLossPercent == null ? '—' : `${form.actualLossPercent.toFixed(2)}%`}</p>{form.overLossLimit && <p className="note y">Vượt định mức</p>}</>}</div>}
-    {form.lines.map((line, index) => <div key={line.id} className="card"><b>{line.ingredientName}</b><label className="f">Số lượng<input className="in" type="number" step="any" disabled={!editable} value={line.quantity ?? ''} onChange={(e) => setForm({ ...form, lines: form.lines.map((l, i) => i === index ? { ...l, quantity: e.target.value === '' ? null : Number(e.target.value) } : l) })} /></label>{form.kind === 'COUNT' && <label className="f">Số lượng thực tế<input className="in" type="number" step="any" disabled={!editable} value={line.actualQuantity ?? ''} onChange={(e) => setForm({ ...form, lines: form.lines.map((l, i) => i === index ? { ...l, actualQuantity: e.target.value === '' ? null : Number(e.target.value) } : l) })} /></label>}<p>Đơn giá: {line.unitPrice ?? '—'}</p></div>)}
+    {form.kind === 'COUNT' && !draft && <p className="note">Số đếm đã gửi không thể sửa. Nếu cần sửa sai, hãy dùng phiếu điều chỉnh có lý do.</p>}
+    {form.lines.map((line, index) => <div key={line.id} className="card"><b>{line.ingredientName}</b>{form.kind !== 'COUNT' && <label className="f">Số lượng<input className="in" type="number" step="any" disabled={!editable} value={line.quantity ?? ''} onChange={(e) => setForm({ ...form, lines: form.lines.map((l, i) => i === index ? { ...l, quantity: e.target.value === '' ? null : Number(e.target.value) } : l) })} /></label>}{form.kind === 'COUNT' && (draft ? <label className="f">Số lượng thực tế<input className="in" type="number" step="any" value={line.actualQuantity ?? ''} onChange={(e) => setForm({ ...form, lines: form.lines.map((l, i) => i === index ? { ...l, actualQuantity: e.target.value === '' ? null : Number(e.target.value) } : l) })} /></label> : <p>Số lượng thực tế: {line.actualQuantity ?? '—'}</p>)}<p>Đơn giá: {line.unitPrice ?? '—'}</p></div>)}
     {action.isError && <p role="alert">{action.error.message}</p>}{action.isSuccess && <p>Đã cập nhật phiếu.</p>}
     {editable && <button type="button" className="btn p" disabled={action.isPending} onClick={() => action.mutate('save')}>Lưu phiếu</button>}
-    {draft && <button type="button" className="btn" disabled={action.isPending} onClick={() => action.mutate('submit')}>Gửi duyệt</button>}
+    {draft && dirty && <p className="note">Hãy lưu các thay đổi trước khi gửi duyệt.</p>}
+    {draft && <button type="button" className="btn" disabled={action.isPending || dirty} onClick={() => action.mutate('submit')}>Gửi duyệt</button>}
     {editable && <button type="button" className="btn d" disabled={action.isPending} onClick={() => setConfirm(true)}>Hủy phiếu</button>}
     <ConfirmDialog open={confirm} title="Hủy phiếu kho?" description="Phiếu đã hủy không thể tiếp tục xử lý." confirmLabel="Xác nhận hủy phiếu" cancelLabel="Quay lại" onConfirm={() => action.mutate('cancel')} onCancel={() => setConfirm(false)} />
     <button type="button" className="btn" onClick={onClose}>Đóng</button></div>;

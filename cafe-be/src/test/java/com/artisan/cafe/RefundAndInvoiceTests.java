@@ -129,6 +129,11 @@ class RefundAndInvoiceTests extends OrderTestBase {
         // Latte M + trân châu = 62.000, Trà đào = 45.000 -> tổng 107.000
         long latteItemId = order.get("items").get(0).get("id").asLong();
 
+        // Chưa thu: còn phải thu bằng tổng do máy chủ tính
+        mvc.perform(get("/api/pos/orders/" + orderId + "/invoice").header("Authorization", cashier))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.remainingAmount").value(107_000));
+
         JsonNode payment = tree(send("/api/pos/orders/" + orderId + "/payments", cashier,
                 Map.of("method", "CASH", "amount", 107_000, "tendered", 110_000, "register", register),
                 UUID.randomUUID())
@@ -166,6 +171,8 @@ class RefundAndInvoiceTests extends OrderTestBase {
                 .andExpect(jsonPath("$.paidTotal").value(107_000))
                 .andExpect(jsonPath("$.refundedTotal").value(107_000))
                 .andExpect(jsonPath("$.netPaidTotal").value(0))
+                // Đã thu đủ rồi hoàn: hoàn tiền không làm phát sinh khoản phải thu mới
+                .andExpect(jsonPath("$.remainingAmount").value(0))
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.payments[0].refunds.length()").value(2));
 

@@ -11,7 +11,7 @@ export function NotificationsPage() {
   const session = useCustomerSession((s) => s.session);
 
   const notifQuery = useQuery({
-    queryKey: ['customer-notifications'],
+    queryKey: ['customer-notifications', session?.customer.id],
     queryFn: ({ signal }) => customerService.notifications(signal),
     enabled: Boolean(session),
   });

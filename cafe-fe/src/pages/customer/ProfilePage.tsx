@@ -12,7 +12,7 @@ export function ProfilePage() {
   const { session, updateProfile, logout, lastGuestToken } = useCustomerSession();
 
   const meQuery = useQuery({
-    queryKey: ['customer-me'],
+    queryKey: ['customer-me', session?.customer.id],
     queryFn: ({ signal }) => customerService.me(signal),
     enabled: Boolean(session),
   });

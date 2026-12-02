@@ -11,6 +11,7 @@ import { kitchenStatusLabel, orderStatusLabel, paymentStatusLabel } from '../../
 import type { PosOrderResponse } from '../../types/pos';
 import type { CustomerOrderItemResponse } from '../../types/customer';
 import { menuService } from '../../services/menu.service';
+import { beginPendingWrite, completePendingWrite, pendingWrites } from '../../utils/pendingWrite';
 
 export function PosOrdersPage() {
   const { id } = useParams();
@@ -196,6 +197,8 @@ export function PosOrdersPage() {
 
 function OrderItems({ order, canCreate, canPay }: { order: PosOrderResponse; canCreate: boolean; canPay: boolean }) {
   const qc = useQueryClient();
+  const actorId = useSession(s => s.session?.employee.id);
+  const [pendingAdd, setPendingAdd] = useState(() => pendingWrites('add-items', actorId ?? 0, order.id).length > 0);
   const navigate = useNavigate();
   const [editor, setEditor] = useState<CustomerOrderItemResponse | 'add' | null>(null);
   const [quantity, setQuantity] = useState('1');
@@ -294,10 +297,20 @@ function OrderItems({ order, canCreate, canPay }: { order: PosOrderResponse; can
         <form className="col" onSubmit={e => {
           e.preventDefault();
           if (action.isPending || !editor) return;
-          if (editor === 'add') action.mutate(() => posService.addItems(order.id, [{ variantId: Number(variantId), quantity: Number(quantity), note, optionValueIds: [] }]));
+          if (editor === 'add') action.mutate(async () => {
+            if (!actorId) throw new Error('Vui lòng đăng nhập lại.');
+            const items = [{ variantId: Number(variantId), quantity: Number(quantity), note, optionValueIds: [] }];
+            const entry = beginPendingWrite('add-items', actorId, order.id, { items });
+            setPendingAdd(true);
+            const result = await posService.addItems(order.id, items, entry.key);
+            completePendingWrite(entry.key);
+            setPendingAdd(pendingWrites('add-items', actorId, order.id).length > 0);
+            return result;
+          });
           else action.mutate(() => posService.updateItem(order.id, editor.id, { quantity: Number(quantity), note }));
         }}>
           {editor === 'add' && <>
+            {pendingAdd && <p role="status" className="note y">Có lần gọi món đang chờ đối soát. Nhập lại đúng nội dung để thử lại bằng khóa cũ; không gọi món thay thế trước khi đối soát.</p>}
             {order.channel === 'DINE_IN' && (!unpaid || order.status === 'READY') && <p className="note">Máy chủ sẽ tạo đơn gọi thêm cùng bàn.</p>}
             <label className="f">Tìm món<input className="in" value={keyword} onChange={e => setKeyword(e.target.value)} /></label>
             {products.isPending ? <p role="status">Đang tải thực đơn...</p>

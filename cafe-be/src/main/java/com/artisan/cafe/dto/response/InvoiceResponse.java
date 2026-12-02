@@ -33,6 +33,8 @@ public class InvoiceResponse {
     private long paidTotal;
     private long refundedTotal;
     private long netPaidTotal;
+    /** Còn phải thu = max(0, total - paidTotal); hoàn tiền sau khi thu không làm tăng số này. */
+    private long remainingAmount;
     private OffsetDateTime createdAt;
     private OffsetDateTime completedAt;
     private List<OrderItemResponse> items;

@@ -31,7 +31,7 @@ export function OrderTrackingPage() {
   }, [guestToken, setLastGuestToken]);
 
   const query = useQuery({
-    queryKey: ['public-order-track', guestToken],
+    queryKey: ['public-order-track', session?.customer.id ?? null, guestToken],
     queryFn: ({ signal }) => publicOrderService.trackOrder(guestToken, signal),
     enabled: Boolean(guestToken),
     refetchInterval: (q) => {

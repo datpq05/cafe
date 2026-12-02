@@ -34,6 +34,10 @@ it('cho phép thu ngân tạo MoMo QR và hủy chờ MoMo trên POS Pay', async
         { provider: 'MOMO', name: 'MoMo', minAmount: 1000, maxAmount: 50000000 },
       ]),
     ),
+    // Hợp đồng hóa đơn: số còn phải thu do máy chủ tính (remainingAmount)
+    http.get('*/api/pos/orders/99/invoice', () =>
+      HttpResponse.json({ orderId: 99, total: 189800, paidTotal: 0, refundedTotal: 0, netPaidTotal: 0, remainingAmount: 189800, items: [], discounts: [], payments: [] }),
+    ),
     http.get('*/api/pos/orders/99', () =>
       HttpResponse.json({
         id: 99,

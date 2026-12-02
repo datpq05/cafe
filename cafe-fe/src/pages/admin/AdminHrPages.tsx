@@ -10,6 +10,7 @@ import type { AdminPayslipRow, CashFund } from '../../types/admin';
 import type { AdvanceInput, CompensationInput, EmployeeCreate, EmployeeDetail, ShiftTemplateDetail } from '../../types/admin-hr';
 import { useSession } from '../../stores/session';
 import { createIdempotencyKey } from '../../utils/idempotency';
+import { beginPendingWrite, completePendingWrite, pendingWrites } from '../../utils/pendingWrite';
 import { formatVnd } from '../../utils/money';
 import { employeeStatusLabel, employmentTypeLabel, payrollStatusLabel } from '../../utils/labels';
 
@@ -188,17 +189,24 @@ function CompensationEditor({ employee, onClose }: { employee: EmployeeDetail; o
 type AdvanceForm = { amount: string; fund: 'CASH' | 'BANK'; cashShiftId: string; register: string; note: string };
 function AdvanceEditor({ employee, onClose }: { employee: EmployeeDetail; onClose: () => void }) {
   const qc = useQueryClient();
+  const actorId = useSession(s => s.session?.employee.id);
+  const [pending, setPending] = useState(() => pendingWrites('advance', actorId ?? 0, employee.id).length > 0);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState<AdvanceInput | null>(null);
   const [success, setSuccess] = useState('');
-  // Giữ key qua các lần thử lại để server không chi trùng; chỉ đổi key sau khi thành công.
-  const keyRef = useRef(createIdempotencyKey());
   const form = useForm<AdvanceForm>({ defaultValues: { amount: '', fund: 'BANK', cashShiftId: '', register: '', note: '' } });
   const fund = useWatch({ control: form.control, name: 'fund' });
   const mutation = useMutation({
-    mutationFn: (payload: AdvanceInput) => hrService.createAdvance(employee.id, payload, keyRef.current),
+    mutationFn: async (payload: AdvanceInput) => {
+      if (!actorId) throw new Error('Vui lòng đăng nhập lại.');
+      const entry = beginPendingWrite('advance', actorId, employee.id, payload);
+      setPending(true);
+      const result = await hrService.createAdvance(employee.id, payload, entry.key);
+      completePendingWrite(entry.key);
+      return result;
+    },
     onSuccess: async (result) => {
-      keyRef.current = createIdempotencyKey();
+      setPending(pendingWrites('advance', actorId ?? 0, employee.id).length > 0);
       setConfirm(null); setSuccess(`Đã lập phiếu ${result.code}.`);
       await Promise.all(['admin-payroll-detail', 'admin-cash-tx', 'admin-funds'].map((key) => qc.invalidateQueries({ queryKey: [key] })));
     },
@@ -212,6 +220,7 @@ function AdvanceEditor({ employee, onClose }: { employee: EmployeeDetail; onClos
     setError(''); setConfirm(parsed.data);
   });
   return <Modal open title={`Tạm ứng · ${employee.fullName}`} onClose={onClose} loading={mutation.isPending}>
+    {pending && <p role="status" className="note y">Có khoản chi đang chờ đối soát. Nhập lại đúng nội dung để thử lại bằng khóa cũ; không lập khoản khác để thay thế.</p>}
     {success ? <p role="status">{success}</p> : <form className="fg" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label className="f">Số tiền (đ)<input className="in" type="number" min="1" step="1" {...form.register('amount')} /></label>
       <label className="f">Quỹ<select className="in" {...form.register('fund')}><option value="BANK">Ngân hàng</option><option value="CASH">Tiền mặt</option></select></label>

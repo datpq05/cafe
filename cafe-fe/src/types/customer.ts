@@ -148,6 +148,7 @@ export interface CustomerOrderItemResponse {
 }
 
 export interface CustomerOrderResponse {
+  pointsDiscount?: number | null;
   id: number;
   guestToken?: string | null;
   cupName?: string | null;

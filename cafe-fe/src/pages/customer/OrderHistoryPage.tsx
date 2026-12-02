@@ -12,6 +12,11 @@ import { formatVnd } from '../../utils/money';
 import { orderStatusLabel, paymentStatusLabel } from '../../utils/labels';
 
 export function OrderHistoryPage() {
+  const customerId = useCustomerSession(s => s.session?.customer.id);
+  return <OrderHistoryContent key={customerId ?? 'guest'} />;
+}
+
+function OrderHistoryContent() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const add = useCart((s) => s.add);
@@ -29,12 +34,12 @@ export function OrderHistoryPage() {
   const [detailId, setDetailId] = useState<number | null>(null);
 
   const ordersQuery = useQuery({
-    queryKey: ['customer-orders'],
+    queryKey: ['customer-orders', session?.customer.id],
     queryFn: ({ signal }) => customerService.myOrders(signal),
     enabled: Boolean(session),
   });
   const detailQuery = useQuery({
-    queryKey: ['customer-order', detailId],
+    queryKey: ['customer-order', session?.customer.id, detailId],
     queryFn: ({ signal }) => customerService.myOrder(detailId!, signal),
     enabled: Boolean(session) && detailId !== null,
   });
@@ -253,6 +258,7 @@ export function OrderHistoryPage() {
               ))}</ul> : <p>Đơn hàng chưa có món.</p>}
               <p>Tạm tính: {formatVnd(detailQuery.data.subtotal)}</p>
               <p>Giảm giá: {formatVnd(detailQuery.data.discountAmount)}</p>
+              {detailQuery.data.pointsDiscount != null && <p>Giảm bằng điểm: {formatVnd(detailQuery.data.pointsDiscount)}</p>}
               <b>Tổng cộng: {formatVnd(detailQuery.data.total)}</b>
             </div>}
         </Modal>

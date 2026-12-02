@@ -57,8 +57,8 @@ export const posService = {
     return (await http.delete<PosOrderResponse>(`/api/pos/orders/${orderId}/promotion`, { params: { promotionId } })).data;
   },
 
-  async addItems(orderId: number, items: OrderItemRequest[]): Promise<PosOrderResponse> {
-    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/items`, { items })).data;
+  async addItems(orderId: number, items: OrderItemRequest[], key: string): Promise<PosOrderResponse> {
+    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/items`, { items }, { headers: { 'Idempotency-Key': key } })).data;
   },
 
   async updateItem(orderId: number, itemId: number, payload: PosUpdateItemRequest): Promise<PosOrderResponse> {

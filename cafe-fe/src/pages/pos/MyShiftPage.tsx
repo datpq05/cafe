@@ -8,6 +8,7 @@ import { meService } from '../../services/me.service';
 import { formatDateTime } from '../../utils/datetime';
 import { formatVnd } from '../../utils/money';
 import { swapStatusLabel } from '../../utils/labels';
+import { useSession } from '../../stores/session';
 
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, 'Nhập mật khẩu hiện tại.'),
@@ -16,6 +17,12 @@ const passwordSchema = z.object({
 const pinSchema = z.object({ pin: z.string().regex(/^\d{4,6}$/, 'PIN phải gồm 4 đến 6 chữ số.') });
 
 export function MyShiftPage() {
+  const employeeId = useSession(s => s.session?.employee.id);
+  return <MyShiftContent key={employeeId ?? 'guest'} />;
+}
+
+function MyShiftContent() {
+  const employeeId = useSession(s => s.session?.employee.id);
   const qc = useQueryClient();
   const [tab, setTab] = useState<'attendance' | 'schedule' | 'payslips'>('attendance');
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -33,7 +40,7 @@ export function MyShiftPage() {
   const [advanceValid, setAdvanceValid] = useState(false);
   const [advanceReason, setAdvanceReason] = useState('');
   const [advancePage, setAdvancePage] = useState(0);
-  const advances = useQuery({ queryKey: ['me-advance-requests', advancePage], queryFn: ({ signal }) => meService.advanceRequests(advancePage, signal) });
+  const advances = useQuery({ queryKey: ['me-advance-requests', employeeId, advancePage], queryFn: ({ signal }) => meService.advanceRequests(advancePage, signal), enabled: !!employeeId });
   const requestAdvance = useMutation({
     mutationFn: () => meService.createAdvanceRequest({ amount: advanceAmount, reason: advanceReason.trim() }),
     onSuccess: async () => { setAdvanceOpen(false); setAdvanceAmount(0); setAdvanceReason(''); setNotice('Đã gửi yêu cầu tạm ứng.'); await qc.invalidateQueries({ queryKey: ['me-advance-requests'] }); },
@@ -53,14 +60,16 @@ export function MyShiftPage() {
   });
 
   const attendanceQuery = useQuery({
-    queryKey: ['me-attendances'],
+    queryKey: ['me-attendances', employeeId],
+    enabled: !!employeeId,
     queryFn: ({ signal }) => meService.attendances(signal),
   });
   const scheduleQuery = useQuery({
-    queryKey: ['me-schedule'],
+    queryKey: ['me-schedule', employeeId],
+    enabled: !!employeeId,
     queryFn: ({ signal }) => meService.schedule(undefined, signal),
   });
-  const swapsQuery = useQuery({ queryKey: ['me-swaps'], queryFn: ({ signal }) => meService.swaps(signal), retry: false });
+  const swapsQuery = useQuery({ queryKey: ['me-swaps', employeeId], queryFn: ({ signal }) => meService.swaps(signal), retry: false, enabled: !!employeeId });
   const swapMutation = useMutation({
     mutationFn: ({ id, action }: { id: number; action: 'accept' | 'decline' | 'cancel' }) => meService.respondToSwap(id, action),
     onSuccess: () => { setSwapDecision(null); setNotice('Đã cập nhật yêu cầu đổi ca.'); },
@@ -68,7 +77,8 @@ export function MyShiftPage() {
     onSettled: async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['me-swaps'] }), qc.invalidateQueries({ queryKey: ['me-schedule'] })]); },
   });
   const payslipsQuery = useQuery({
-    queryKey: ['me-payslips'],
+    queryKey: ['me-payslips', employeeId],
+    enabled: !!employeeId,
     queryFn: ({ signal }) => meService.payslips(signal),
   });
 

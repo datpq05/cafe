@@ -22,6 +22,7 @@ import { useSession } from '../../stores/session';
 import type { CustomerProfile } from '../../types/customer';
 import type { PosOrderResponse } from '../../types/pos';
 import { paymentStatusLabel } from '../../utils/labels';
+import { calculateChange } from '../../features/pos/change';
 
 type PayTab = 'CASH' | PaymentProvider;
 
@@ -67,6 +68,12 @@ export function PosPayPage() {
     queryFn: ({ signal }) => posService.currentCashShift('POS-1', signal),
     retry: false,
   });
+  const invoiceQuery = useQuery({
+    queryKey: ['pos-invoice', orderId],
+    queryFn: ({ signal }) => posService.getInvoice(orderId, signal),
+    enabled: Number.isSafeInteger(orderId) && orderId > 0,
+    refetchInterval: gatewayInfo ? 3000 : false,
+  });
 
   const gatewaysQuery = useQuery({
     queryKey: ['public-payment-gateways'],
@@ -95,11 +102,11 @@ export function PosPayPage() {
       </div>
     );
   }
-
   const order = orderQuery.data;
-  const paidSoFar = order.payments.filter((p) => p.status === 'PAID').reduce((s, p) => s + p.amount, 0);
-  const remaining = Math.max(0, order.total - paidSoFar);
-  const changeDue = Math.max(0, tendered - remaining);
+  const paidSoFar = invoiceQuery.data?.netPaidTotal;
+  const hasRemaining = invoiceQuery.data?.remainingAmount != null;
+  const remaining = invoiceQuery.data?.remainingAmount ?? 0;
+  const changeDue = calculateChange(tendered, remaining);
   const gateways = gatewaysQuery.data ?? [];
   const gatewayAmount = gatewayAmountOverride ?? remaining;
 
@@ -126,7 +133,7 @@ export function PosPayPage() {
   }
 
   async function handleCashPay() {
-    if (benefitsBusy || payingRef.current || !validMoney || tendered < remaining || remaining <= 0) return;
+    if (!hasRemaining || benefitsBusy || payingRef.current || !validMoney || tendered < remaining || remaining <= 0) return;
     payingRef.current = true;
     setPaying(true);
     setPayError('');
@@ -138,6 +145,7 @@ export function PosPayPage() {
       );
       cashKeyRef.current = createIdempotencyKey();
       await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
+      await qc.invalidateQueries({ queryKey: ['pos-invoice', orderId] });
       setPrintOpen(true);
     } catch (err) {
       setPayError(err instanceof Error ? err.message : 'Thu tiền thất bại.');
@@ -148,7 +156,7 @@ export function PosPayPage() {
   }
 
   async function handleStartGateway(provider: PaymentProvider) {
-    if (benefitsBusy || payingRef.current || gatewayOutOfRange || !validGatewayAmount || gatewayAmount <= 0) return;
+    if (!hasRemaining || benefitsBusy || payingRef.current || gatewayOutOfRange || !validGatewayAmount || gatewayAmount <= 0) return;
     payingRef.current = true;
     setPaying(true);
     setPayError('');
@@ -179,6 +187,7 @@ export function PosPayPage() {
       const cancelled = await posService.cancelPayment(gatewayInfo.paymentId);
       setGatewayInfo(null);
       await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
+      await qc.invalidateQueries({ queryKey: ['pos-invoice', orderId] });
       if (cancelled.status === 'PAID') {
         void navigate(`/pos/orders/${orderId}`);
       }
@@ -210,6 +219,7 @@ export function PosPayPage() {
       });
       setDiscountOpen(false);
       await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
+      await qc.invalidateQueries({ queryKey: ['pos-invoice', orderId] });
     } catch (err) {
       setPinError(err instanceof Error ? err.message : 'Duyệt PIN giảm giá không thành công.');
     }
@@ -261,13 +271,14 @@ export function PosPayPage() {
           )}
           <div className="sb">
             <span>Đã thu</span>
-            <span className="num">{formatVnd(paidSoFar)}</span>
+            <span className="num">{paidSoFar == null ? '—' : formatVnd(paidSoFar)}</span>
           </div>
           <hr className="hr" />
           <div className="sb">
             <h2>Còn phải thu</h2>
-            <b className="num" style={{ fontSize: 34 }}>{formatVnd(remaining)}</b>
+            <b className="num" style={{ fontSize: 34 }}>{hasRemaining ? formatVnd(remaining) : '—'}</b>
           </div>
+          {invoiceQuery.isPending ? <p role="status">Đang tải số tiền thanh toán...</p> : invoiceQuery.isError ? <ErrorState description={invoiceQuery.error.message} onRetry={() => void invoiceQuery.refetch()} /> : !hasRemaining && <p role="alert">Máy chủ chưa cung cấp số tiền còn phải thu đã đối soát. Không thể thu tiền; vui lòng liên hệ quản trị viên.</p>}
           {order.paymentStatus !== 'PAID' && (
             <button type="button" className="btn" disabled={benefitsBusy} onClick={() => setDiscountOpen(true)}>
               Giảm giá tay (PIN)
@@ -294,16 +305,16 @@ export function PosPayPage() {
                 <MoneyInput label="Tiền khách đưa" value={tendered} onChange={setTendered} onValidityChange={setValidMoney} />
                 <div className="sb">
                   <h2>Tiền thối lại</h2>
-                  <b className="num ok" style={{ fontSize: 34 }}>{formatVnd(changeDue)}</b>
+                  <b className="num ok" style={{ fontSize: 34 }}>{hasRemaining ? formatVnd(changeDue) : '—'}</b>
                 </div>
                 {payError && <p role="alert" className="bad">{payError}</p>}
                 <button
                   type="button"
                   className="btn a full"
-                  disabled={benefitsBusy || !shiftQuery.data || !validMoney || tendered < remaining || remaining <= 0 || paying}
+                  disabled={!hasRemaining || benefitsBusy || !shiftQuery.data || !validMoney || tendered < remaining || remaining <= 0 || paying}
                   onClick={() => void handleCashPay()}
                 >
-                  {paying ? 'Đang ghi nhận...' : `Xác nhận thu ${formatVnd(remaining)}`}
+                  {paying ? 'Đang ghi nhận...' : hasRemaining ? `Xác nhận thu ${formatVnd(remaining)}` : 'Xác nhận thu'}
                 </button>
               </div>
             ) : activeGateway ? (
@@ -341,7 +352,7 @@ export function PosPayPage() {
                       onChange={setGatewayAmountOverride}
                       onValidityChange={setValidGatewayAmount}
                     />
-                    {gatewayOutOfRange && (
+                    {hasRemaining && gatewayOutOfRange && (
                       <p role="alert" className="bad">
                         Số tiền qua {activeGateway.name} phải từ {formatVnd(activeGateway.minAmount)} đến{' '}
                         {formatVnd(Math.min(remaining, activeGateway.maxAmount))}.
@@ -351,7 +362,7 @@ export function PosPayPage() {
                     <button
                       type="button"
                       className="btn a full"
-                      disabled={benefitsBusy || paying || remaining <= 0 || !validGatewayAmount || gatewayOutOfRange}
+                      disabled={!hasRemaining || benefitsBusy || paying || remaining <= 0 || !validGatewayAmount || gatewayOutOfRange}
                       onClick={() => void handleStartGateway(activeGateway.provider)}
                     >
                       {paying ? `Đang tạo mã ${activeGateway.name}...` : `Tạo mã thanh toán ${activeGateway.name}`}

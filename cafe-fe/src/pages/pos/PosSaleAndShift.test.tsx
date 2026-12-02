@@ -93,6 +93,10 @@ it('tính tiền thối trên POS Pay, khóa nút khi thiếu tiền và chốt 
         approvedAt: null, cashSales: 55000, cashRefunds: 0,
       }),
     ),
+    // Hợp đồng hóa đơn: số còn phải thu do máy chủ tính (remainingAmount)
+    http.get('*/api/pos/orders/88/invoice', () =>
+      HttpResponse.json({ orderId: 88, total: 55000, paidTotal: 0, refundedTotal: 0, netPaidTotal: 0, remainingAmount: 55000, items: [], discounts: [], payments: [] }),
+    ),
     http.get('*/api/pos/orders/88', () =>
       HttpResponse.json({
         id: 88, code: 'A088', channel: 'DINE_IN', source: 'POS', status: 'CONFIRMED', paymentStatus: 'UNPAID',

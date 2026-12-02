@@ -168,6 +168,8 @@ export interface InvoiceDiscountResponse {
 }
 
 export interface InvoiceResponse {
+  /** Chỉ sử dụng nếu backend bổ sung số còn phải thu đã đối soát. */
+  remainingAmount?: number;
   orderId: number;
   orderCode: string;
   businessDate: string;

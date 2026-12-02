@@ -14,12 +14,12 @@ export function HomePage() {
   const productsQuery = useProducts({ page: 0, size: 20 });
 
   const loyaltyQuery = useQuery({
-    queryKey: ['customer-loyalty'],
+    queryKey: ['customer-loyalty', session?.customer.id],
     queryFn: ({ signal }) => customerService.loyalty(signal),
     enabled: Boolean(session),
   });
   const meQuery = useQuery({
-    queryKey: ['customer-me'],
+    queryKey: ['customer-me', session?.customer.id],
     queryFn: ({ signal }) => customerService.me(signal),
     enabled: Boolean(session),
   });

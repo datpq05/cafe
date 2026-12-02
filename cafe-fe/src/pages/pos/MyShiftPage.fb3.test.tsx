@@ -5,6 +5,16 @@ import { http, HttpResponse } from 'msw';
 import { Providers } from '../../app/providers';
 import { server } from '../../test/msw';
 import { MyShiftPage } from './MyShiftPage';
+import { useSession } from '../../stores/session';
+import { afterEach, beforeEach } from 'vitest';
+
+// Dữ liệu riêng tư gắn với chủ phiên, nên test phải đăng nhập như một nhân viên.
+const staffSession = {
+  accessToken: 'test-token', expiresAt: '2099-01-01T00:00:00Z',
+  employee: { id: 1, code: 'NV1', fullName: 'Nhân viên', position: 'Phục vụ', permissions: [] as string[] },
+};
+beforeEach(() => useSession.getState().start(staffSession));
+afterEach(() => useSession.getState().logout());
 
 it('hiển thị cờ thao tác và xác nhận từ chối rồi tải lại danh sách', async () => {
   let declined = false;

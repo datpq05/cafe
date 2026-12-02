@@ -10,7 +10,7 @@ export function FavoritesPage() {
   const session = useCustomerSession((s) => s.session);
 
   const favQuery = useQuery({
-    queryKey: ['customer-favorites'],
+    queryKey: ['customer-favorites', session?.customer.id],
     queryFn: ({ signal }) => customerService.favorites(signal),
     enabled: Boolean(session),
   });
