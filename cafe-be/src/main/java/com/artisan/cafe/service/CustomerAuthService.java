@@ -7,6 +7,7 @@ import com.artisan.cafe.dto.request.CustomerPasswordResetRequest;
 import com.artisan.cafe.dto.request.CustomerRegisterRequest;
 import com.artisan.cafe.dto.request.CustomerRegisterVerifyRequest;
 import com.artisan.cafe.dto.request.CustomerActivateRequest;
+import com.artisan.cafe.dto.request.CustomerActivateLinkRequest;
 import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.dto.response.CustomerLoginResponse;
 import com.artisan.cafe.dto.response.OtpSentResponse;
@@ -19,6 +20,8 @@ public interface CustomerAuthService {
 
     CodeSentResponse sendActivationCode(String phone, String email);
 
+    CodeSentResponse verifyAtCounterAndSendActivation(String phone, String code);
+
     PendingActivation prepareActivationCode(String phone, String email);
 
     CodeSentResponse deliverActivationCode(PendingActivation pending);
@@ -26,6 +29,8 @@ public interface CustomerAuthService {
     CustomerLoginResponse verifyRegistration(CustomerRegisterVerifyRequest request);
 
     CustomerLoginResponse activate(CustomerActivateRequest request);
+
+    CustomerLoginResponse activateLink(CustomerActivateLinkRequest request);
 
     OtpSentResponse requestOtp(CustomerOtpRequest request);
 

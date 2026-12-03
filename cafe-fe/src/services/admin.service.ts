@@ -201,7 +201,7 @@ export const adminService = {
   },
 
   async createPayroll(periodMonth: string): Promise<AdminPayrollPeriod> {
-    return (await http.post<AdminPayrollPeriod>('/api/admin/payrolls', { periodMonth })).data;
+    return (await http.post<AdminPayrollPeriod>('/api/admin/payrolls', { periodMonth: `${periodMonth}-01` })).data;
   },
 
   async calculatePayroll(id: number): Promise<AdminPayrollDetail> {

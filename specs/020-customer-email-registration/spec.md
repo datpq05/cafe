@@ -43,11 +43,11 @@ Ngày 02/12/2026 · Chủ dự án chọn 2 luồng: (1) khách tự đăng ký 
 
 1. `POST /api/pos/customers` (đã có, quyền như hiện tại) nhận thêm `email` tùy chọn; ghi `registered_by`.
    Trùng số điện thoại → trả khách hiện có (như hiện tại), không ghi đè tên/email.
-2. Nếu có email: gửi email **kích hoạt** chứa mã 6 số + đường dẫn `{FE}/activate?phone=...` (không đưa mã vào URL).
+2. Nếu có email: gửi mã 6 số để khách xác minh tại quầy. Sau khi xác minh thành công, gửi email thứ hai chứa liên kết đặt mật khẩu một lần, hết hạn sau 10 phút. Mã tại quầy không được đưa vào URL; token liên kết ngẫu nhiên được đặt trong fragment của URL.
 3. `PUT /api/pos/customers/{id}/email` — nhân viên thêm/sửa email cho khách **chưa kích hoạt** (khách đã kích hoạt
    tự đổi trong tài khoản); gửi lại email kích hoạt. Ghi audit.
 4. `POST /api/pos/customers/{id}/activation/resend` — gửi lại email kích hoạt (giới hạn như mã).
-5. Khách kích hoạt: `POST /api/customer/auth/activate` `{ phone, code, password }` → đặt mật khẩu,
+5. Khách kích hoạt qua liên kết: `POST /api/customer/auth/activate-link` `{ phone, token, password }` → đặt mật khẩu,
    `activated_at`, `email_verified_at`, trả token.
 
 ## Quên mật khẩu
@@ -59,7 +59,7 @@ Ngày 02/12/2026 · Chủ dự án chọn 2 luồng: (1) khách tự đăng ký 
 
 - Trang đăng nhập khách: tab "Đăng nhập" (số điện thoại + mật khẩu) / "Đăng ký" (số điện thoại, tên, email,
   mật khẩu + nhập lại → bước nhập mã 6 số, đếm ngược gửi lại 60 giây, hiện email đã che) / "Quên mật khẩu" (mã qua email).
-- Trang `/activate`: nhập mã + đặt mật khẩu cho tài khoản do quầy tạo.
+- Trang `/activate`: mở từ liên kết trong email và đặt mật khẩu, không nhập mã xác nhận.
 - POS (thanh toán, chọn khách): form tạo khách thêm ô email tùy chọn + ghi chú "Khách sẽ nhận email kích hoạt";
   chi tiết khách chưa kích hoạt có nút "Thêm/sửa email" và "Gửi lại email kích hoạt"; nhãn "Chưa kích hoạt".
 - Thông báo lỗi tiếng Việt theo mã lỗi ở trên.

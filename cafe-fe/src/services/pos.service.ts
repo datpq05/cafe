@@ -41,6 +41,10 @@ export const posService = {
     return (await http.post<RegistrationSentResponse>(`/api/pos/customers/${id}/activation/resend`)).data;
   },
 
+  async verifyCustomerActivationAtCounter(id: number, code: string): Promise<RegistrationSentResponse> {
+    return (await http.post<RegistrationSentResponse>(`/api/pos/customers/${id}/activation/verify`, { code })).data;
+  },
+
   async attachCustomer(orderId: number, customerId: number | null): Promise<PosOrderResponse> {
     return (await http.put<PosOrderResponse>(`/api/pos/orders/${orderId}/customer`, { customerId })).data;
   },
@@ -59,6 +63,10 @@ export const posService = {
 
   async applyPromotion(orderId: number, payload: PosApplyPromotionRequest = {}): Promise<PosOrderResponse> {
     return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/promotion`, payload)).data;
+  },
+
+  async applyBenefits(orderId: number, payload: { promotionCode?: string; promotionId?: number; automaticPromotion?: boolean; points?: number; voucherCode?: string }): Promise<PosOrderResponse> {
+    return (await http.post<PosOrderResponse>(`/api/pos/orders/${orderId}/benefits`, payload)).data;
   },
 
   async removePromotion(orderId: number, promotionId?: number): Promise<PosOrderResponse> {

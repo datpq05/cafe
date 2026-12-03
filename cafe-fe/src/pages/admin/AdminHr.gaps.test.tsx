@@ -14,6 +14,39 @@ function payrollPermission() {
 }
 const employee = { id: 3, code: 'NV3', fullName: 'An', phone: null, email: null, position: 'Pha chế', employmentType: 'FULL_TIME', status: 'ACTIVE', username: 'an', hasInsurance: true, hiredOn: '2026-01-01', roles: [{ id: 2, code: 'BAR', name: 'Pha chế' }] };
 
+it('tạo kỳ lương gửi ngày đầu tháng và hiển thị lỗi máy chủ', async () => {
+  payrollPermission();
+  let body: unknown;
+  server.use(
+    http.get('*/api/admin/payrolls', () => HttpResponse.json([])),
+    http.post('*/api/admin/payrolls', async ({ request }) => {
+      body = await request.json();
+      return HttpResponse.json({ code: 'INVALID_INPUT', message: 'Kỳ lương đã tồn tại' }, { status: 400 });
+    }),
+  );
+  render(<Providers><AdminPayrollPage /></Providers>);
+  const user = userEvent.setup();
+  await user.clear(screen.getByLabelText('Tháng'));
+  await user.type(screen.getByLabelText('Tháng'), '2026-11');
+  await user.click(screen.getByRole('button', { name: 'Tạo kỳ lương' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Kỳ lương đã tồn tại');
+  expect(body).toEqual({ periodMonth: '2026-11-01' });
+});
+
+it('hiển thị lỗi thiếu cấu hình bảo hiểm khi tính lương', async () => {
+  payrollPermission();
+  server.use(
+    http.get('*/api/admin/payrolls', () => HttpResponse.json([{ id: 1, periodMonth: '2026-12-01', status: 'DRAFT', totalNetPay: 0 }])),
+    http.get('*/api/admin/payrolls/1', () => HttpResponse.json({ period: { id: 1, periodMonth: '2026-12-01', status: 'DRAFT', totalNetPay: 0 }, pendingAttendances: [], payslips: [] })),
+    http.post('*/api/admin/payrolls/1/calculate', () => HttpResponse.json({
+      code: 'SETTING_MISSING', message: 'Chưa cấu hình tỷ lệ bảo hiểm trong cài đặt (payroll.insurance_*_percent)',
+    }, { status: 409 })),
+  );
+  render(<Providers><AdminPayrollPage /></Providers>);
+  await userEvent.click(await screen.findByRole('button', { name: 'Tính lương' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Chưa cấu hình tỷ lệ bảo hiểm');
+});
+
 it('chép tuần và xác nhận từ chối đơn nghỉ, cập nhật danh sách', async () => {
   let rejected = false;
   let copiedWeek = '';

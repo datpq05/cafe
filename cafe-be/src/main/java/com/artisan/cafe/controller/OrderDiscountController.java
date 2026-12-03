@@ -1,10 +1,12 @@
 package com.artisan.cafe.controller;
 
 import com.artisan.cafe.dto.request.ApplyPromotionRequest;
+import com.artisan.cafe.dto.request.ApplyBenefitsRequest;
 import com.artisan.cafe.dto.request.ApplyVoucherRequest;
 import com.artisan.cafe.dto.request.AttachCustomerRequest;
 import com.artisan.cafe.dto.request.PosCustomerCreateRequest;
 import com.artisan.cafe.dto.request.PosCustomerEmailRequest;
+import com.artisan.cafe.dto.request.VerifyCounterActivationRequest;
 import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.dto.request.RedeemPointsRequest;
 import com.artisan.cafe.dto.response.AvailablePromotionResponse;
@@ -62,6 +64,13 @@ public class OrderDiscountController {
         return service.resendPosActivation(id);
     }
 
+    @PostMapping("/api/pos/customers/{id}/activation/verify")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Xác minh mã tại quầy và gửi mã mới để khách tự đặt mật khẩu")
+    public CodeSentResponse verifyPosActivation(@PathVariable long id, @Valid @RequestBody VerifyCounterActivationRequest request) {
+        return service.verifyPosActivation(id, request.getCode());
+    }
+
     @PutMapping("/api/pos/orders/{id}/customer")
     @Operation(summary = "Gắn hoặc gỡ khách hàng khỏi đơn và tính ưu đãi hạng",
             description = "Cần ORDER_CREATE. Khi chủ đơn thay đổi, guestToken cũ hết hiệu lực.")
@@ -80,6 +89,12 @@ public class OrderDiscountController {
     public OrderResponse applyPosPromotion(@PathVariable long id,
                                            @RequestBody(required = false) ApplyPromotionRequest request) {
         return service.applyPosPromotion(id, request);
+    }
+
+    @PostMapping("/api/pos/orders/{id}/benefits")
+    @Operation(summary = "Áp dụng đồng thời khuyến mãi, điểm và phiếu quà trong một giao dịch")
+    public OrderResponse applyPosBenefits(@PathVariable long id, @Valid @RequestBody ApplyBenefitsRequest request) {
+        return service.applyPosBenefits(id, request);
     }
 
     @DeleteMapping("/api/pos/orders/{id}/promotion")

@@ -46,6 +46,61 @@ class PosCustomerRegistrationTests extends IntegrationTestBase {
     }
 
     @Test
+    void verifyCodeAtCounterSendsFreshCodeForCustomerToSetPassword() throws Exception {
+        String phone = "0977111091";
+        long id = create(phone, "counter91@example.com");
+        String firstCode = code();
+        reset(mail);
+        String wrongCode = firstCode.equals("000000") ? "000001" : "000000";
+        mvc.perform(post("/api/pos/customers/{id}/activation/verify", id).header("Authorization", token("chu"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + wrongCode + "\"}"))
+                .andExpect(status().is4xxClientError());
+        verifyNoInteractions(mail);
+        mvc.perform(post("/api/pos/customers/{id}/activation/verify", id).header("Authorization", token("chu"))
+                        .with(request -> { request.setRemoteAddr("192.0.2.97"); return request; })
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + firstCode + "\"}"))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.sent").value(true));
+        ArgumentCaptor<String> content = ArgumentCaptor.forClass(String.class);
+        verify(mail).send(anyString(), anyString(), content.capture(), anyString());
+        var link = Pattern.compile("#phone=[^&]+&token=([A-Za-z0-9_-]{43})").matcher(content.getValue());
+        assertThat(link.find()).isTrue();
+        assertThat(content.getValue()).doesNotContain("Mã xác thực của bạn");
+        String token = link.group(1);
+        assertThat(ownerValue("SELECT (password_hash IS NULL)::text FROM customers WHERE id=" + id)).isEqualTo("true");
+        assertThat(ownerValue("SELECT count(*) FROM otp_codes WHERE phone='" + phone + "' AND consumed_at IS NOT NULL")).isEqualTo("1");
+        String invalidToken = token.equals("A".repeat(43)) ? "B".repeat(43) : "A".repeat(43);
+        mvc.perform(post("/api/customer/auth/activate-link").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"" + phone + "\",\"token\":\"" + invalidToken + "\",\"password\":\"matkhau123\"}"))
+                .andExpect(status().is4xxClientError());
+        String payload = "{\"phone\":\"" + phone + "\",\"token\":\"" + token + "\",\"password\":\"matkhau123\"}";
+        mvc.perform(post("/api/customer/auth/activate-link").contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/customer/auth/activate-link").contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void expiredActivationLinkIsRejected() throws Exception {
+        String phone = "0977111092";
+        long id = create(phone, "counter92@example.com");
+        String firstCode = code();
+        reset(mail);
+        mvc.perform(post("/api/pos/customers/{id}/activation/verify", id).header("Authorization", token("chu"))
+                        .with(request -> { request.setRemoteAddr("192.0.2.97"); return request; })
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + firstCode + "\"}"))
+                .andExpect(status().isAccepted());
+        ArgumentCaptor<String> content = ArgumentCaptor.forClass(String.class);
+        verify(mail).send(anyString(), anyString(), content.capture(), anyString());
+        var link = Pattern.compile("#phone=[^&]+&token=([A-Za-z0-9_-]{43})").matcher(content.getValue());
+        assertThat(link.find()).isTrue();
+        owner("UPDATE otp_codes SET expires_at = now() - interval '1 second' WHERE phone='" + phone + "' AND purpose='ACTIVATE_LINK'");
+        mvc.perform(post("/api/customer/auth/activate-link").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"" + phone + "\",\"token\":\"" + link.group(1) + "\",\"password\":\"matkhau123\"}"))
+                .andExpect(status().is4xxClientError());
+        assertThat(ownerValue("SELECT (password_hash IS NULL)::text FROM customers WHERE id=" + id)).isEqualTo("true");
+    }
+
+    @Test
     void createWithEmailAndActivatePreservesPoints() throws Exception {
         String phone = "0977111001";
         long id = create(phone, "pos1@example.com");
@@ -101,6 +156,9 @@ class PosCustomerRegistrationTests extends IntegrationTestBase {
     @WithMockUser(authorities = "KITCHEN_UPDATE")
     void staffWithoutOrderCreateIsForbidden() throws Exception {
         mvc.perform(post("/api/pos/customers/1/activation/resend"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/pos/customers/1/activation/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"123456\"}"))
                 .andExpect(status().isForbidden());
     }
 

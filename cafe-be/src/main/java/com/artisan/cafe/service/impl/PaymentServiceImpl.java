@@ -127,6 +127,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
         Order order = orders.findForUpdate(orderId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
+        boolean wasPending = order.getStatus() == OrderStatus.PENDING;
 
         Long shiftId = null;
         if (request.getMethod() == PaymentMethod.CASH) {
@@ -154,6 +155,10 @@ public class PaymentServiceImpl implements PaymentService {
         em.refresh(payment);
         em.refresh(order);
 
+        if (wasPending && order.getStatus() == OrderStatus.CONFIRMED) {
+            notifications.onOrderStatus(order);
+            publisher.publishQueue(order);
+        }
         notifications.onPaymentPaid(order, payment.getAmount());
         publisher.publish(PAYMENTS_TOPIC, payment.getId(), payment.getStatus().name());
         publisher.publish(ORDERS_TOPIC, order.getId(), order.getStatus().name());

@@ -235,6 +235,16 @@ class PromotionTests extends IntegrationTestBase {
                 .andExpect(jsonPath("$[0].best").value(true))
                 .andExpect(jsonPath("$[2].estimatedDiscount").value(16500));
 
+        // Ưu đãi và điểm được ghi trong cùng giao dịch: điểm không hợp lệ phải hoàn tác khuyến mãi.
+        mvc.perform(post("/api/pos/orders/" + orderId + "/benefits")
+                        .header("Authorization", thuNgan)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"promotionCode\":\"MUA2TANG1\",\"points\":1}"))
+                .andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/pos/orders/" + orderId).header("Authorization", thuNgan))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.discountAmount").value(0));
+
         // Áp tự động -> chọn chương trình giảm nhiều nhất (16.500đ)
         mvc.perform(post("/api/pos/orders/" + orderId + "/promotion")
                         .header("Authorization", thuNgan)

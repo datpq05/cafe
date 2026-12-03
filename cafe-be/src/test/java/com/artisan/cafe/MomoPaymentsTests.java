@@ -268,6 +268,7 @@ class MomoPaymentsTests extends OrderTestBase {
         send("/api/public/momo/ipn", null, momoIpnBody(txnRef, 54_000, 0, 900113L), null)
                 .andExpect(status().isBadRequest());
         assertThat(orderValue(orderId, "payment_status")).isEqualTo("PENDING");
+        assertThat(orderValue(orderId, "status")).isEqualTo("PENDING");
 
         // 10 IPN hợp lệ đồng thời -> 1 APPLIED, 9 DUPLICATE, đều trả 204
         Map<String, Object> validIpn = momoIpnBody(txnRef, 55_000, 0, 900114L);
@@ -292,6 +293,7 @@ class MomoPaymentsTests extends OrderTestBase {
             }
         }
         assertThat(orderValue(orderId, "payment_status")).isEqualTo("PAID");
+        assertThat(orderValue(orderId, "status")).isEqualTo("CONFIRMED");
         assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE provider = 'MOMO' AND txn_ref = ? AND outcome = 'APPLIED'", txnRef)).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE provider = 'MOMO' AND txn_ref = ? AND outcome = 'DUPLICATE'", txnRef)).isEqualTo(9);
 

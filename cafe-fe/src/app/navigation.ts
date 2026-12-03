@@ -31,8 +31,6 @@ export const adminPages = [
   page('/admin/suppliers', 'Nhà cung cấp', 'STOCK_MANAGE', 'Kho'),
   page('/admin/employees', 'Nhân viên', 'USER_MANAGE', 'Nhân sự'),
   page('/admin/shifts', 'Xếp ca', 'SHIFT_MANAGE', 'Nhân sự'),
-  page('/admin/attendance', 'Chấm công', 'SHIFT_MANAGE', 'Nhân sự'),
-  page('/admin/payroll', 'Bảng lương', 'PAYROLL_VIEW', 'Nhân sự'),
   page('/admin/reports/sales', 'Doanh thu', 'REPORT_VIEW', 'Tài chính', ['/admin/reports']),
   page('/admin/cash-shifts', 'Ca két', 'CASH_APPROVE', 'Tài chính'),
   page('/admin/settings', 'Cài đặt', 'USER_MANAGE', 'Hệ thống'),

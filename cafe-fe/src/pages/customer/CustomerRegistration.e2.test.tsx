@@ -42,10 +42,12 @@ it('tài khoản đã đăng ký có nút chuyển sang đăng nhập hoặc qu�
   await user.click(screen.getByRole('button', { name: 'Quên mật khẩu' }));
   expect(screen.getByRole('tab', { name: 'Quên mật khẩu' }).getAttribute('aria-selected')).toBe('true');
 });
-it('kích hoạt theo số điện thoại trong đường dẫn', async () => {
-  server.use(http.post('*/api/customer/auth/activate', async ({ request }) => { expect(await request.json()).toEqual({ phone: '0901234567', code: '123456', password: 'matkhau123' }); return HttpResponse.json(result); }));
-  renderAt('/activate?phone=0901234567'); const user = userEvent.setup();
-  await user.type(screen.getByLabelText('Mã xác nhận'), '123456'); await user.type(screen.getByLabelText('Mật khẩu', { exact: true }), 'matkhau123'); await user.type(screen.getByLabelText('Nhập lại mật khẩu'), 'matkhau123'); await user.click(screen.getByRole('button', { name: 'Kích hoạt' }));
+it('kích hoạt bằng liên kết không yêu cầu nhập mã', async () => {
+  const token = 'a'.repeat(43);
+  server.use(http.post('*/api/customer/auth/activate-link', async ({ request }) => { expect(await request.json()).toEqual({ phone: '0901234567', token, password: 'matkhau123' }); return HttpResponse.json(result); }));
+  renderAt(`/activate#phone=0901234567&token=${token}`); const user = userEvent.setup();
+  expect(screen.queryByLabelText('Mã xác nhận')).toBeNull();
+  await user.type(screen.getByLabelText('Mật khẩu', { exact: true }), 'matkhau123'); await user.type(screen.getByLabelText('Nhập lại mật khẩu'), 'matkhau123'); await user.click(screen.getByRole('button', { name: 'Kích hoạt' }));
   expect(await screen.findByRole('heading', { name: 'Trang chủ' })).toBeTruthy();
 });
 it('không gọi đăng ký khi mật khẩu nhập lại sai', async () => {

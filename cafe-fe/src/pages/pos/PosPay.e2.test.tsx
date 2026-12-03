@@ -11,22 +11,29 @@ import { PosPayPage } from './PosPayPage';
 afterEach(() => useSession.getState().logout());
 it('tạo khách với email và hiển thị khách chưa kích hoạt', async () => {
   const customer = { id: 7, fullName: 'An', phone: '0901234567', email: 'an@example.com', activated: false, registeredByStaff: true, hasPassword: false, pointsBalance: 0, tierName: 'Đồng', tierDiscountPercent: 0 };
-  let body: unknown; let created = false;
+  let body: unknown; let created = false; let customerId: number | null = null;
   server.use(
-    http.get('*/api/pos/orders/99', () => HttpResponse.json({ id: 99, code: 'A099', status: 'CONFIRMED', paymentStatus: 'UNPAID', customerId: null, subtotal: 0, discountAmount: 0, total: 0, items: [] })),
+    http.get('*/api/pos/orders/99', () => HttpResponse.json({ id: 99, code: 'A099', status: 'CONFIRMED', paymentStatus: 'UNPAID', customerId, subtotal: 0, discountAmount: 0, total: 0, items: [] })),
     http.get('*/api/pos/cash-shifts/current', () => HttpResponse.json(null)),
     http.get('*/api/public/payment-gateways', () => HttpResponse.json([])),
     http.get('*/api/pos/orders/99/invoice', () => HttpResponse.json({ pointsUsed: 0, pointsDiscount: 0, discounts: [] })),
     http.get('*/api/pos/orders/99/promotions/available', () => HttpResponse.json([])),
     http.get('*/api/pos/customers', () => HttpResponse.json(created ? [customer] : [])),
     http.post('*/api/pos/customers', async ({ request }) => { body = await request.json(); created = true; return HttpResponse.json(customer); }),
+    http.put('*/api/pos/orders/99/customer', async ({ request }) => {
+      customerId = (await request.json() as { customerId: number }).customerId;
+      return HttpResponse.json({ id: 99, customerId });
+    }),
   );
   useSession.getState().start({ accessToken: 'test', expiresAt: '2099-01-01T00:00:00Z', employee: { id: 1, code: 'TN', fullName: 'Thu ngân', position: 'Thu ngân', permissions: ['ORDER_CREATE', 'ORDER_PAYMENT'] } });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/pos/pay/99']}><Routes><Route path="/pos/pay/:id" element={<PosPayPage />} /></Routes></MemoryRouter></QueryClientProvider>);
   const user = userEvent.setup(); await user.click(await screen.findByRole('button', { name: 'Khách hàng & ưu đãi' }));
-  await user.type(screen.getByLabelText('Số điện thoại khách'), '0901234567'); await user.type(screen.getByLabelText('Tên khách mới'), 'An'); await user.type(screen.getByLabelText('Email khách mới (không bắt buộc)'), 'an@example.com'); await user.click(screen.getByRole('button', { name: 'Tạo khách' }));
+  await user.click(screen.getByRole('button', { name: 'Tạo khách' })); await user.type(screen.getByLabelText('Số điện thoại khách mới'), '0901234567'); await user.type(screen.getByLabelText('Tên khách mới'), 'An'); await user.type(screen.getByLabelText('Email khách mới (không bắt buộc)'), 'an@example.com'); await user.click(screen.getByRole('button', { name: 'Xác nhận tạo khách' }));
   await waitFor(() => expect(body).toEqual({ fullName: 'An', phone: '0901234567', email: 'an@example.com' }));
-  expect(await screen.findByRole('button', { name: /Chưa kích hoạt/ })).toBeTruthy();
+  expect(await screen.findByText('Chưa kích hoạt')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Gắn An/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Tìm khách' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Tạo khách' })).toBeNull();
 });
 
 function setupLinkedCustomer(activated = false) {

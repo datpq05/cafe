@@ -44,6 +44,9 @@ export const customerService = {
   async activate(phone: string, code: string, password: string): Promise<CustomerLoginResponse> {
     return (await http.post<CustomerLoginResponse>('/api/customer/auth/activate', { phone, code, password })).data;
   },
+  async activateLink(phone: string, token: string, password: string): Promise<CustomerLoginResponse> {
+    return (await http.post<CustomerLoginResponse>('/api/customer/auth/activate-link', { phone, token, password })).data;
+  },
   async requestOtp(phone: string, purpose: 'LOGIN' | 'RESET_PASSWORD' = 'LOGIN'): Promise<OtpSentResponse> {
     return (await http.post<OtpSentResponse>('/api/customer/auth/otp', { phone: phone.trim(), purpose })).data;
   },

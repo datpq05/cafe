@@ -2,6 +2,7 @@ package com.artisan.cafe.service;
 
 import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.dto.request.ApplyPromotionRequest;
+import com.artisan.cafe.dto.request.ApplyBenefitsRequest;
 import com.artisan.cafe.dto.request.ApplyVoucherRequest;
 import com.artisan.cafe.dto.request.PosCustomerCreateRequest;
 import com.artisan.cafe.dto.request.RedeemPointsRequest;
@@ -30,11 +31,15 @@ public interface OrderDiscountService {
 
     com.artisan.cafe.dto.response.CodeSentResponse resendPosActivation(long id);
 
+    com.artisan.cafe.dto.response.CodeSentResponse verifyPosActivation(long id, String code);
+
     OrderResponse attachCustomer(long orderId, Long customerId);
 
     List<AvailablePromotionResponse> availablePromotions(long orderId);
 
     OrderResponse applyPosPromotion(long orderId, ApplyPromotionRequest request);
+
+    OrderResponse applyPosBenefits(long orderId, ApplyBenefitsRequest request);
 
     OrderResponse removePosPromotion(long orderId, Long promotionId);
 

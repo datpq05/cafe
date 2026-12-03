@@ -62,13 +62,13 @@ it('chỉ đánh dấu mục Doanh thu khi ở /admin/reports hoặc /admin/repo
 });
 
 it.each([
-  ['chủ quán', ['PRODUCT_MANAGE', 'STOCK_MANAGE', 'REPORT_VIEW', 'SHIFT_MANAGE']],
+  ['chủ quán', ['PRODUCT_MANAGE', 'STOCK_MANAGE', 'REPORT_VIEW', 'SHIFT_MANAGE', 'PAYROLL_VIEW']],
   ['quản lý', ['PRODUCT_MANAGE', 'STOCK_MANAGE', 'SHIFT_MANAGE']],
   ['nhân viên', ['ORDER_CREATE']],
 ])('không hiển thị các mục đã bỏ cho %s', (_role, permissions) => {
   renderAdmin('/admin/reports', permissions);
 
-  for (const name of ['Công thức', 'Xuất hủy', 'Hiệu quả món', 'Lãi lỗ', 'Thu chi', 'Hóa đơn điện tử', 'Nhật ký']) {
+  for (const name of ['Công thức', 'Xuất hủy', 'Hiệu quả món', 'Lãi lỗ', 'Thu chi', 'Hóa đơn điện tử', 'Nhật ký', 'Chấm công', 'Bảng lương']) {
     expect(screen.queryByRole('link', { name: new RegExp(`^${name}$`) })).toBeNull();
   }
 });

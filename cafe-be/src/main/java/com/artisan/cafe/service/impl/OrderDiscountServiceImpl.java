@@ -198,6 +198,14 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
         return customerAuth.deliverActivationCode(pending);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public CodeSentResponse verifyPosActivation(long id, String code) {
+        Customer customer = customers.findById(id).orElseThrow(() -> new NotFoundException("Không tìm thấy khách hàng"));
+        return customerAuth.verifyAtCounterAndSendActivation(customer.getPhone(), code);
+    }
+
     private CustomerProfileResponse posProfile(Customer c) {
         CustomerProfileResponse res = customerMapper.toProfile(c);
         otpAttempts.enrichProfileTier(res);
@@ -283,6 +291,35 @@ public class OrderDiscountServiceImpl implements OrderDiscountService {
         Order order = lockOrder(orderId);
         applyPromoInternal(order, request);
         em.refresh(order);
+        return toOrderResponse(order, List.of());
+    }
+
+    @Override
+    @Transactional
+    @PreAuthorize("hasAuthority('ORDER_CREATE')")
+    public OrderResponse applyPosBenefits(long orderId, com.artisan.cafe.dto.request.ApplyBenefitsRequest request) {
+        boolean hasCode = request.getPromotionCode() != null && !request.getPromotionCode().isBlank();
+        int choices = (hasCode ? 1 : 0) + (request.getPromotionId() != null ? 1 : 0)
+                + (request.isAutomaticPromotion() ? 1 : 0);
+        if (choices > 1 || (choices == 0 && request.getPoints() == null && request.getVoucherCode() == null)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Chọn ít nhất một ưu đãi và tối đa một khuyến mãi");
+        }
+        Order order = lockOrder(orderId);
+        if (choices == 1) {
+            ApplyPromotionRequest promotion = new ApplyPromotionRequest();
+            if (hasCode) promotion.setCode(request.getPromotionCode().trim());
+            promotion.setPromotionId(request.getPromotionId());
+            applyPromoInternal(order, promotion);
+            em.refresh(order);
+        }
+        if (request.getVoucherCode() != null) {
+            applyVoucherInternal(order, request.getVoucherCode());
+            em.refresh(order);
+        }
+        if (request.getPoints() != null) {
+            redeemPointsInternal(order, request.getPoints());
+            em.refresh(order);
+        }
         return toOrderResponse(order, List.of());
     }
 

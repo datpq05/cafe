@@ -4,6 +4,7 @@ import com.artisan.cafe.common.enums.GatewayEventKind;
 import com.artisan.cafe.common.enums.GatewayEventOutcome;
 import com.artisan.cafe.common.enums.PaymentProvider;
 import com.artisan.cafe.common.enums.PaymentStatus;
+import com.artisan.cafe.common.enums.OrderStatus;
 import com.artisan.cafe.dto.response.PageResponse;
 import com.artisan.cafe.dto.response.PaymentReviewEventResponse;
 import com.artisan.cafe.dto.response.VnpayIpnResponse;
@@ -293,6 +294,7 @@ public class GatewayResultServiceImpl implements GatewayResultService {
     private GatewayEventOutcome applySuccess(PaymentProvider provider, GatewayEventKind kind, Order order,
                                              Payment payment, String externalRef, String responseCode,
                                              Map<String, Object> payload) {
+        boolean wasPending = order.getStatus() == OrderStatus.PENDING;
         em.flush();
         String ruleError = markPaidWithSavepoint(payment.getId(), externalRef);
         if (ruleError != null) {
@@ -304,6 +306,10 @@ public class GatewayResultServiceImpl implements GatewayResultService {
         }
         em.refresh(payment);
         em.refresh(order);
+        if (wasPending && order.getStatus() == OrderStatus.CONFIRMED) {
+            notifications.onOrderStatus(order);
+            publisher.publishQueue(order);
+        }
         notifications.onPaymentPaid(order, payment.getAmount());
         saveEvent(provider, kind, payment.getProviderTxnRef(), payment.getId(), true,
                 responseCode, GatewayEventOutcome.APPLIED, payload);

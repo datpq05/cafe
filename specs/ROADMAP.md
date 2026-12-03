@@ -32,6 +32,7 @@ và kênh bán. Giá vốn bình quân.
 |---|---|
 | D01 | Đơn chỉ được `COMPLETED` khi `payment_status = PAID`, cả hai kênh. Service kiểm tra, database không bắt buộc |
 | D02 | Mang đi phải trả trước khi `CONFIRMED` nếu `order.takeaway_prepaid = true`. Tại chỗ được xác nhận khi chưa trả |
+| D02a | Khi đơn `PENDING` được thanh toán đủ (`PAID`), tự chuyển sang `CONFIRMED`; thanh toán một phần không tự xác nhận. Không chuyển lại đơn đã xác nhận, đang pha chế, sẵn sàng hoặc đã kết thúc |
 | D03 | Gọi thêm: đơn `PENDING`, `CONFIRMED`, `PREPARING` chưa trả thì thêm vào đơn; `READY` hoặc đã trả thì tạo đơn mới cùng bàn, `parent_order_id` là đơn cũ. Đơn mang đi `READY` hoặc đã trả thì không gọi thêm (409 `ORDER_LOCKED`), nhân viên tạo đơn mới tại quầy (chủ dự án duyệt 2026-12-01) |
 | D04 | Pha chế thao tác ở mức đơn, vì database chuyển mọi món `QUEUED` khi đơn vào `PREPARING`. Món thêm sau lúc đó được bắt đầu riêng. Lọc quầy BAR, BAKERY chỉ để xem |
 | D05 | Đơn web và QR bị từ chối khi món không đủ nguyên liệu (`v_variant_availability`) và `auto_sold_out`. POS chỉ cảnh báo, vẫn bán, tồn được âm |

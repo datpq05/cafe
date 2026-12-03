@@ -36,6 +36,22 @@ class CashShiftTests extends OrderTestBase {
     }
 
     @Test
+    void thanhToanDuTuDongXacNhanKhongXacNhanKhiMoiThuMotPhan() throws Exception {
+        String reg = Fixtures.unique("POS");
+        fixtures.openCashShift(cashierId, reg, 0);
+        long orderId = createdId(takeaway(line(latteM, 1)));
+        send("/api/pos/orders/" + orderId + "/payments", cashier,
+                cashPay(20_000, 20_000, reg), UUID.randomUUID()).andExpect(status().isCreated());
+        mvc.perform(get("/api/pos/orders/{id}", orderId).header("Authorization", cashier))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+        send("/api/pos/orders/" + orderId + "/payments", cashier,
+                cashPay(35_000, 35_000, reg), UUID.randomUUID()).andExpect(status().isCreated());
+        mvc.perform(get("/api/pos/orders/{id}", orderId).header("Authorization", cashier))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
+    }
+
+    @Test
     void thuTienMatKhiChuaCoCaBiTuChoi409() throws Exception {
         long orderId = createdId(takeaway(line(latteM, 1)));
         String reg = Fixtures.unique("POS");

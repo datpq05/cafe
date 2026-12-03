@@ -7,6 +7,7 @@ import com.artisan.cafe.dto.request.CustomerPasswordResetRequest;
 import com.artisan.cafe.dto.request.CustomerRegisterRequest;
 import com.artisan.cafe.dto.request.CustomerRegisterVerifyRequest;
 import com.artisan.cafe.dto.request.CustomerActivateRequest;
+import com.artisan.cafe.dto.request.CustomerActivateLinkRequest;
 import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.dto.response.CustomerLoginResponse;
 import com.artisan.cafe.dto.response.OtpSentResponse;
@@ -47,6 +48,12 @@ public class CustomerAuthController {
     @Operation(summary = "Kích hoạt tài khoản khách được tạo tại quầy")
     public CustomerLoginResponse activate(@Valid @RequestBody CustomerActivateRequest request) {
         return service.activate(request);
+    }
+
+    @PostMapping("/activate-link")
+    @Operation(summary = "Kích hoạt tài khoản bằng liên kết một lần")
+    public CustomerLoginResponse activateLink(@Valid @RequestBody CustomerActivateLinkRequest request) {
+        return service.activateLink(request);
     }
 
     @PostMapping("/otp")

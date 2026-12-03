@@ -187,7 +187,7 @@ export function PosOrdersPage() {
                       Thu tiền
                     </button>
                   )}
-                  {canCreate && canCancel && o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
+                  {canCreate && canCancel && o.paymentStatus !== 'PAID' && o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && (
                     <button type="button" className="btn s d" onClick={() => {
                       setCancelOrderId(o.id); setCancelStage('reason'); setCancelReason(''); setPinError('');
                     }}>

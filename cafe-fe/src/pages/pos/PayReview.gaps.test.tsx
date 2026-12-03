@@ -33,3 +33,18 @@ it('dùng số còn phải thu do máy chủ trả, kể cả khi khác tổng t
   await userEvent.setup().type(screen.getByLabelText('Tiền khách đưa'), '50000');
   expect(screen.getAllByText(/5\.000/).length).toBeGreaterThan(0);
 });
+
+it('không thu tiền mặt khi còn giao dịch đang chờ', async () => {
+  server.use(
+    http.get('*/api/pos/orders/3', () => HttpResponse.json({ id: 3, code: 'A3', status: 'PENDING', paymentStatus: 'PENDING', subtotal: 50000, discountAmount: 0, total: 50000, items: [], payments: [] })),
+    http.get('*/api/pos/orders/3/invoice', () => HttpResponse.json({ netPaidTotal: 0, remainingAmount: 50000, payments: [{ id: 5, status: 'PENDING', amount: 50000 }] })),
+    http.get('*/api/pos/cash-shifts/current', () => HttpResponse.json({ id: 1 })),
+    http.get('*/api/public/payment-gateways', () => HttpResponse.json([])),
+  );
+  render(<Providers><MemoryRouter initialEntries={['/pos/pay/3']}><Routes><Route path="/pos/pay/:id" element={<PosPayPage />} /></Routes></MemoryRouter></Providers>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Tiếp tục thanh toán' }));
+  await user.type(screen.getByLabelText('Tiền khách đưa'), '50000');
+  expect(screen.getByText(/Đơn có giao dịch đang chờ/)).toBeTruthy();
+  expect((screen.getByRole('button', { name: /Xác nhận thu/ }) as HTMLButtonElement).disabled).toBe(true);
+});

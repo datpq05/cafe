@@ -577,6 +577,23 @@ export function AdminPayrollPage() {
   const canEditPayroll = useSession((s) => s.session?.employee.permissions.includes('PAYROLL_FINALIZE') ?? false);
   const payKeyRef = useRef(createIdempotencyKey());
   const [sendOpen, setSendOpen] = useState(false);
+  const createPayroll = useMutation({
+    mutationFn: (value: string) => adminService.createPayroll(value),
+    onSuccess: async (period) => {
+      setSelectedId(period.id);
+      await qc.invalidateQueries({ queryKey: ['admin-payrolls'] });
+    },
+  });
+  const calculatePayroll = useMutation({
+    mutationFn: (id: number) => adminService.calculatePayroll(id),
+    onSuccess: async (_, id) => {
+      setNotice('Đã tính lương.');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['admin-payrolls'] }),
+        qc.invalidateQueries({ queryKey: ['admin-payroll-detail', id] }),
+      ]);
+    },
+  });
   const sendPayslips = useMutation({ mutationFn: (id: number) => hrService.sendPayslips(id), onSuccess: async (result) => { setSendOpen(false); setNotice(`Đã gửi ${result.sentCount} phiếu lương.`); await qc.invalidateQueries({ queryKey: ['admin-payroll-detail'] }); } });
 
   const periodsQuery = useQuery({
@@ -616,13 +633,15 @@ export function AdminPayrollPage() {
           <label className="f">Tháng
             <input className="in" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
           </label>
-          <button type="button" className="btn p" onClick={() => void adminService.createPayroll(month).then((p) => { setSelectedId(p.id); return qc.invalidateQueries({ queryKey: ['admin-payrolls'] }); })}>
-            Tạo kỳ lương
+          <button type="button" className="btn p" disabled={!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || createPayroll.isPending} onClick={() => createPayroll.mutate(month)}>
+            {createPayroll.isPending ? 'Đang tạo...' : 'Tạo kỳ lương'}
           </button>
         </div>
       </div>
 
       {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
+      {createPayroll.isError && <p role="alert" className="bad">{createPayroll.error.message}</p>}
+      {calculatePayroll.isError && <p role="alert" className="bad">{calculatePayroll.error.message}</p>}
 
       {periodsQuery.data && periodsQuery.data.length > 0 && (
         <div className="row">
@@ -643,8 +662,8 @@ export function AdminPayrollPage() {
              <div className="row">
                {detailQuery.data.period.status === 'DRAFT' && (
                  <>
-                   <button type="button" className="btn s" onClick={() => void adminService.calculatePayroll(activeId!).then(() => qc.invalidateQueries({ queryKey: ['admin-payroll-detail', activeId] }))}>
-                     Tính lương
+                    <button type="button" className="btn s" disabled={calculatePayroll.isPending} onClick={() => calculatePayroll.mutate(activeId!)}>
+                      {calculatePayroll.isPending ? 'Đang tính...' : 'Tính lương'}
                    </button>
                    <button type="button" className="btn s p" onClick={() => setConfirmAction('FINALIZE')}>Chốt lương</button>
                  </>

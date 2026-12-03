@@ -18,7 +18,7 @@ const order = {
 function renderAt(entry: string | { pathname: string; state: unknown }) {
   useSession.getState().start({
     accessToken: '', expiresAt: '2099-01-01T00:00:00Z',
-    employee: { id: 1, code: 'TN', fullName: 'Thu ngân', position: 'Thu ngân', permissions: ['ORDER_CREATE', 'ORDER_PAYMENT'] },
+    employee: { id: 1, code: 'TN', fullName: 'Thu ngân', position: 'Thu ngân', permissions: ['ORDER_CREATE', 'ORDER_PAYMENT', 'ORDER_CANCEL'] },
   });
   server.use(
     http.get('*/api/pos/orders', () => HttpResponse.json({ items: [order, { ...order, id: 6, code: 'A006', tableCode: 'B06' }], total: 2 })),
@@ -34,6 +34,17 @@ function renderAt(entry: string | { pathname: string; state: unknown }) {
 }
 
 afterEach(() => useSession.getState().logout());
+
+it('ẩn hủy đơn đã thanh toán nhưng vẫn cho phép hủy đơn chưa thanh toán', async () => {
+  renderAt('/pos/orders');
+  server.use(http.get('*/api/pos/orders', () => HttpResponse.json({
+    items: [order, { ...order, id: 6, code: 'A006', paymentStatus: 'PAID' }], total: 2,
+  })));
+  const unpaid = (await screen.findByRole('link', { name: 'A005' })).closest('article')!;
+  const paid = (await screen.findByRole('link', { name: 'A006' })).closest('article')!;
+  expect(within(unpaid).getByRole('button', { name: 'Hủy đơn' })).toBeTruthy();
+  expect(within(paid).queryByRole('button', { name: 'Hủy đơn' })).toBeNull();
+});
 
 it('lọc mặc định hôm nay theo giờ Việt Nam và gửi khoảng ngày đã chọn', async () => {
   const requested: string[] = [];

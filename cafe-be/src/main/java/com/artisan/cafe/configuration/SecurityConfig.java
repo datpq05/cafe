@@ -36,7 +36,7 @@ public class SecurityConfig {
                                 "/api/customer/auth/otp", "/api/customer/auth/otp/verify",
                                 "/api/customer/auth/login", "/api/customer/auth/password/reset",
                                 "/api/customer/auth/register", "/api/customer/auth/register/verify",
-                                "/api/customer/auth/activate").permitAll()
+                                "/api/customer/auth/activate", "/api/customer/auth/activate-link").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/media/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/tables/*", "/api/public/orders/*",
                                 "/api/public/queue", "/api/public/payment-gateways",

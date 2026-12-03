@@ -13,6 +13,7 @@ import com.artisan.cafe.dto.request.CustomerPasswordResetRequest;
 import com.artisan.cafe.dto.request.CustomerRegisterRequest;
 import com.artisan.cafe.dto.request.CustomerRegisterVerifyRequest;
 import com.artisan.cafe.dto.request.CustomerActivateRequest;
+import com.artisan.cafe.dto.request.CustomerActivateLinkRequest;
 import com.artisan.cafe.dto.response.CodeSentResponse;
 import com.artisan.cafe.dto.response.CustomerLoginResponse;
 import com.artisan.cafe.dto.response.CustomerProfileResponse;
@@ -31,6 +32,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Locale;
+import java.util.Base64;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -105,6 +107,39 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
             return prepareActivationCode(phone, normalized);
         });
         return deliverActivationCode(pending);
+    }
+
+    @Override
+    public CodeSentResponse verifyAtCounterAndSendActivation(String phone, String code) {
+        PendingActivation pending = transactions.execute(status -> {
+            Customer customer = customers.findByPhoneForUpdate(normalizePhone(phone))
+                    .orElseThrow(() -> new AppException(ErrorCode.OTP_INVALID, "Mã OTP không hợp lệ"));
+            if (customer.getPasswordHash() != null || customer.getEmailVerifiedAt() != null || !customer.isActive()) {
+                throw new AppException(ErrorCode.CUSTOMER_ALREADY_REGISTERED, "Thông tin kích hoạt đã thay đổi");
+            }
+            var otp = otpAttempts.findLatestActiveOtp(customer.getPhone(), OtpPurpose.ACTIVATE.name())
+                    .orElseThrow(() -> new AppException(ErrorCode.OTP_INVALID, "Mã OTP không hợp lệ"));
+            var details = otpAttempts.registrationDetails(otp.id()).orElseThrow(
+                    () -> new AppException(ErrorCode.OTP_INVALID, "Mã OTP không hợp lệ"));
+            if (customer.getEmail() == null || details.email() == null
+                    || !customer.getEmail().equalsIgnoreCase(details.email())) {
+                throw new AppException(ErrorCode.OTP_INVALID, "Mã OTP không hợp lệ");
+            }
+            consumeOtp(otp, code);
+            byte[] random = new byte[32];
+            RANDOM.nextBytes(random);
+            String token = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+            String ip = RequestIp.current();
+            long id = createEmailOtp(customer.getPhone(), customer.getEmail(), OtpPurpose.ACTIVATE_LINK, null, null, token, ip);
+            return new PendingActivation(id, customer.getPhone(), customer.getEmail(), token, ip);
+        });
+        deliverEmailOtp(pending.id(), pending.phone(), pending.email(), OtpPurpose.ACTIVATE_LINK, pending.code(), pending.ip());
+        CodeSentResponse response = new CodeSentResponse();
+        response.setSent(true);
+        response.setExpiresInSeconds(OTP_EXPIRES_SECONDS);
+        int at = pending.email().indexOf('@');
+        response.setMaskedEmail(pending.email().substring(0, Math.min(2, at)) + "***" + pending.email().substring(at));
+        return response;
     }
 
     @Override
@@ -213,6 +248,32 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
         return issueToken(customer);
     }
 
+    @Override
+    @Transactional
+    public CustomerLoginResponse activateLink(CustomerActivateLinkRequest request) {
+        String phone = normalizePhone(request.getPhone());
+        Customer customer = customers.findByPhoneForUpdate(phone)
+                .orElseThrow(() -> new AppException(ErrorCode.OTP_INVALID, "Liên kết không hợp lệ hoặc đã hết hạn"));
+        if (customer.getPasswordHash() != null || customer.getEmailVerifiedAt() != null)
+            throw new AppException(ErrorCode.CUSTOMER_ALREADY_REGISTERED, "Số điện thoại đã có tài khoản");
+        if (!customer.isActive()) throw new LockedException("Tài khoản khách đang bị khóa");
+        var otp = otpAttempts.findLatestActiveOtp(phone, OtpPurpose.ACTIVATE_LINK.name())
+                .orElseThrow(() -> new AppException(ErrorCode.OTP_INVALID, "Liên kết không hợp lệ hoặc đã hết hạn"));
+        var details = otpAttempts.registrationDetails(otp.id())
+                .orElseThrow(() -> new AppException(ErrorCode.OTP_INVALID, "Liên kết không hợp lệ hoặc đã hết hạn"));
+        if (customer.getEmail() == null || details.email() == null || !customer.getEmail().equalsIgnoreCase(details.email()))
+            throw new AppException(ErrorCode.OTP_INVALID, "Liên kết không hợp lệ hoặc đã hết hạn");
+        consumeOtp(otp, request.getToken());
+        customer.setPasswordHash(encoder.encode(request.getPassword()));
+        customer.setPasswordChangedAt(OffsetDateTime.now());
+        customer.setActivatedAt(OffsetDateTime.now());
+        customer.setEmailVerifiedAt(OffsetDateTime.now());
+        customers.saveAndFlush(customer);
+        audit.log(customer.getId(), "CUSTOMER_ACTIVATED", RequestIp.current());
+        customerService.claimPendingOrdersByPhone(customer.getId(), customer.getPhone());
+        return issueToken(customer);
+    }
+
     private void checkRegistration(String phone, String email) {
         Customer existing = customers.findByPhone(phone).orElse(null);
         if (existing != null) {
@@ -257,7 +318,7 @@ public class CustomerAuthServiceImpl implements CustomerAuthService {
             throw new AppException(ErrorCode.EMAIL_SEND_FAILED, "Chưa gửi được email, thử lại sau");
         }
         transactions.executeWithoutResult(status -> {
-            if (purpose == OtpPurpose.ACTIVATE) {
+            if (purpose == OtpPurpose.ACTIVATE || purpose == OtpPurpose.ACTIVATE_LINK) {
                 Customer customer = customers.findByPhoneForUpdate(phone).orElse(null);
                 if (customer == null || customer.getEmail() == null || !email.equalsIgnoreCase(customer.getEmail())
                         || customer.getActivatedAt() != null || customer.getPasswordHash() != null

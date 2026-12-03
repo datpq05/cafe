@@ -122,6 +122,7 @@ export interface CustomerProfile {
   emailVerifiedAt?: string | null;
   activated?: boolean;
   registeredByStaff?: boolean;
+  activationEmailSent?: boolean;
 }
 
 export interface CustomerRegistrationRequest {
