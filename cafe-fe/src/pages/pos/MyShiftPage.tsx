@@ -14,7 +14,6 @@ const passwordSchema = z.object({
   currentPassword: z.string().min(1, 'Nhập mật khẩu hiện tại.'),
   newPassword: z.string().min(8, 'Mật khẩu tối thiểu 8 ký tự.'),
 });
-const pinSchema = z.object({ pin: z.string().regex(/^\d{4,6}$/, 'PIN phải gồm 4 đến 6 chữ số.') });
 
 export function MyShiftPage() {
   const employeeId = useSession(s => s.session?.employee.id);
@@ -45,15 +44,13 @@ function MyShiftContent() {
     mutationFn: () => meService.createAdvanceRequest({ amount: advanceAmount, reason: advanceReason.trim() }),
     onSuccess: async () => { setAdvanceOpen(false); setAdvanceAmount(0); setAdvanceReason(''); setNotice('Đã gửi yêu cầu tạm ứng.'); await qc.invalidateQueries({ queryKey: ['me-advance-requests'] }); },
   });
-  const [security, setSecurity] = useState<'password' | 'pin' | null>(null);
+  const [security, setSecurity] = useState<'password' | null>(null);
   const passwordForm = useForm<z.infer<typeof passwordSchema>>({ resolver: zodResolver(passwordSchema), defaultValues: { currentPassword: '', newPassword: '' } });
-  const pinForm = useForm<z.infer<typeof pinSchema>>({ resolver: zodResolver(pinSchema), defaultValues: { pin: '' } });
   const securityMutation = useMutation({
-    mutationFn: (data: { kind: 'password'; currentPassword: string; newPassword: string } | { kind: 'pin'; pin: string }) =>
-      data.kind === 'password' ? meService.changePassword({ currentPassword: data.currentPassword, newPassword: data.newPassword }) : meService.setPin(data.pin),
+    mutationFn: (data: { kind: 'password'; currentPassword: string; newPassword: string }) =>
+      meService.changePassword({ currentPassword: data.currentPassword, newPassword: data.newPassword }),
     onSuccess: () => {
       passwordForm.reset();
-      pinForm.reset();
       setSecurity(null);
       setNotice('Đã cập nhật thông tin bảo mật.');
     },
@@ -151,7 +148,6 @@ function MyShiftContent() {
       </div>
       <div className="row">
         <button type="button" className="btn s" onClick={() => { securityMutation.reset(); setSecurity('password'); }}>Đổi mật khẩu</button>
-        <button type="button" className="btn s" onClick={() => { securityMutation.reset(); setSecurity('pin'); }}>Đặt PIN</button>
         <button type="button" className="btn s" onClick={() => { requestAdvance.reset(); setAdvanceOpen(true); }}>Xin tạm ứng</button>
       </div>
 
@@ -318,9 +314,8 @@ function MyShiftContent() {
         </Modal>
       )}
       {security && (
-        <Modal open title={security === 'password' ? 'Đổi mật khẩu' : 'Đặt PIN'}
-          onClose={() => { setSecurity(null); passwordForm.reset(); pinForm.reset(); securityMutation.reset(); }}>
-          {security === 'password' ? (
+        <Modal open title="Đổi mật khẩu"
+          onClose={() => { setSecurity(null); passwordForm.reset(); securityMutation.reset(); }}>
             <form className="col g6" onSubmit={(event) => void passwordForm.handleSubmit((values) => securityMutation.mutate({ kind: 'password', ...values }))(event)}>
               <label className="f">Mật khẩu hiện tại<input className="in" type="password" autoComplete="current-password" {...passwordForm.register('currentPassword')} /></label>
               {passwordForm.formState.errors.currentPassword && <p role="alert">{passwordForm.formState.errors.currentPassword.message}</p>}
@@ -328,13 +323,6 @@ function MyShiftContent() {
               {passwordForm.formState.errors.newPassword && <p role="alert">{passwordForm.formState.errors.newPassword.message}</p>}
               <button className="btn p" type="submit" disabled={securityMutation.isPending}>Lưu mật khẩu</button>
             </form>
-          ) : (
-            <form className="col g6" onSubmit={(event) => void pinForm.handleSubmit((values) => securityMutation.mutate({ kind: 'pin', ...values }))(event)}>
-              <label className="f">PIN mới<input className="in" type="password" inputMode="numeric" autoComplete="off" {...pinForm.register('pin')} /></label>
-              {pinForm.formState.errors.pin && <p role="alert">{pinForm.formState.errors.pin.message}</p>}
-              <button className="btn p" type="submit" disabled={securityMutation.isPending}>Lưu PIN</button>
-            </form>
-          )}
           {securityMutation.isError && <p role="alert">{securityMutation.error.message}</p>}
         </Modal>
       )}

@@ -11,7 +11,6 @@ import type { OrderChannel, PublicOrderResponse } from '../../types/customer';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
 import { quoteItems } from '../../features/menu/quote';
-import { formatDateTime } from '../../utils/datetime';
 
 export function CheckoutPage() {
   const navigate = useNavigate();
@@ -20,9 +19,9 @@ export function CheckoutPage() {
     payload: Parameters<typeof publicOrderService.createOrder>[0]; key: string;
   }) => publicOrderService.createOrder(payload, key) });
   const { cartItems, clear } = useCart();
-  const { session, qrTable, setQrTable, setLastGuestToken } = useCustomerSession();
+  const { session, setLastGuestToken } = useCustomerSession();
 
-  const [channel, setChannel] = useState<OrderChannel>(qrTable ? 'DINE_IN' : 'TAKEAWAY');
+  const [channel, setChannel] = useState<OrderChannel>('TAKEAWAY');
   const [guestName, setGuestName] = useState(session?.customer.fullName ?? '');
   const [guestPhone, setGuestPhone] = useState(session?.customer.phone ?? '');
   const [note, setNote] = useState('');
@@ -33,8 +32,6 @@ export function CheckoutPage() {
 
   const [promoCode, setPromoCode] = useState('');
   const [pointsInput, setPointsInput] = useState('');
-  const [pickupAt, setPickupAt] = useState('');
-  const [cupName, setCupName] = useState('');
   const points = session && pointsInput ? Number(pointsInput) : undefined;
   const invalidPoints = points !== undefined && (!Number.isSafeInteger(points) || points <= 0);
   const { lines, subtotal, quote, legacy } = useCartPreview(channel, promoCode.trim() || undefined, invalidPoints ? undefined : points);
@@ -59,18 +56,15 @@ export function CheckoutPage() {
     setErrorMsg('');
     setPriceChangedMsg('');
     try {
-      const effectiveChannel: OrderChannel = channel === 'DINE_IN' && qrTable ? 'DINE_IN' : 'TAKEAWAY';
+      const effectiveChannel: OrderChannel = channel;
       const payload = {
         channel: effectiveChannel,
-        qrToken: effectiveChannel === 'DINE_IN' ? qrTable?.qrToken : undefined,
         guestName: guestName.trim() || undefined,
         guestPhone: guestPhone.trim() || undefined,
         note: note.trim() || undefined,
         expectedTotal: subtotal ?? undefined,
         promotionCode: promoCode.trim() || undefined,
         points,
-        pickupAt: effectiveChannel === 'TAKEAWAY' && pickupAt ? `${pickupAt}:00+07:00` : undefined,
-        cupName: effectiveChannel === 'TAKEAWAY' ? cupName.trim() || undefined : undefined,
         items: quoteItems(cartItems),
       };
       const fingerprint = JSON.stringify(payload);
@@ -120,7 +114,7 @@ export function CheckoutPage() {
           <section className="card col g6">
             <div className="sb">
               <span>Hình thức</span>
-              <span className="b g">{createdOrder.channel === 'DINE_IN' ? `Tại bàn ${createdOrder.tableCode ?? ''}` : 'Mang đi'}</span>
+              <span className="b g">{createdOrder.channel === 'DINE_IN' ? 'Tại quán' : 'Mang đi'} · Số gọi #{createdOrder.queueNumber ?? '--'}</span>
             </div>
             <div className="sb sm">
               <span className="mut">Tạm tính</span>
@@ -182,18 +176,10 @@ export function CheckoutPage() {
           <Link className="back" to="/cart" aria-label="Quay lại">←</Link>
           <h1>Đặt món</h1>
         </div>
-        {qrTable && (
-          <>
             <div className="seg" style={{ alignSelf: 'flex-start' }}>
               <button type="button" aria-pressed={channel === 'DINE_IN'} onClick={() => setChannel('DINE_IN')}>Tại chỗ</button>
               <button type="button" aria-pressed={channel === 'TAKEAWAY'} onClick={() => setChannel('TAKEAWAY')}>Mang đi</button>
-              <button type="button" onClick={() => { setQrTable(null); setChannel('TAKEAWAY'); }}>Bỏ bàn</button>
             </div>
-            <div className="note">
-              <b>Đang gắn bàn QR.</b> Bàn {qrTable.code} · {qrTable.area}
-            </div>
-          </>
-        )}
 
         {!hasCart ? (
           <EmptyState
@@ -225,15 +211,6 @@ export function CheckoutPage() {
             <label className="f">Ghi chú đơn hàng
               <input className="in" value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
-            {channel === 'TAKEAWAY' && <>
-              <label className="f">Giờ lấy món (giờ Việt Nam)
-                <input className="in" type="datetime-local" value={pickupAt} onChange={e => setPickupAt(e.target.value)} />
-              </label>
-              <p className="mut sm">{pickupAt ? `Hẹn lấy: ${formatDateTime(`${pickupAt}:00+07:00`)}` : 'Để trống để lấy sớm nhất.'}</p>
-              <label className="f">Tên ghi trên ly
-                <input className="in" maxLength={100} value={cupName} onChange={e => setCupName(e.target.value)} />
-              </label>
-            </>}
             <section className="card col">
               <h2>Ưu đãi & điểm thưởng</h2>
               <label className="f">Mã ưu đãi

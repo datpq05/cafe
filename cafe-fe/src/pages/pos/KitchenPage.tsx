@@ -118,7 +118,7 @@ export function KitchenPage() {
               >
                 <div className="sb">
                   <b style={{ fontSize: 20 }}>
-                    {ticket.code} · {ticket.channel === 'DINE_IN' ? `Bàn ${ticket.tableCode ?? ''}` : `Số #${ticket.queueNumber ?? '--'}`}
+                    {ticket.code} · Số #{ticket.queueNumber ?? '--'}
                   </b>
                   {ticket.overdue ? (
                     <span className="b r">

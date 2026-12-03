@@ -17,8 +17,11 @@ const adminSession = {
   },
 };
 
-function renderAdmin(initialPath: string) {
-  useSession.getState().start(adminSession);
+function renderAdmin(initialPath: string, permissions = adminSession.employee.permissions) {
+  useSession.getState().start({
+    ...adminSession,
+    employee: { ...adminSession.employee, permissions },
+  });
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
@@ -27,6 +30,7 @@ function renderAdmin(initialPath: string) {
           <Route path="/admin/reports/sales" element={<div>Báo cáo doanh thu</div>} />
           <Route path="/admin/reports/profit" element={<div>Báo cáo lãi lỗ</div>} />
           <Route path="/admin/reports/products" element={<div>Hiệu quả món</div>} />
+          <Route path="/admin/cash-shifts" element={<div>Ca két</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -43,27 +47,30 @@ it('chỉ đánh dấu mục Doanh thu khi ở /admin/reports hoặc /admin/repo
   renderAdmin('/admin/reports');
 
   const salesLink = screen.getByRole('link', { name: 'Doanh thu' });
-  const profitLink = screen.getByRole('link', { name: 'Lãi lỗ' });
-  const productsLink = screen.getByRole('link', { name: 'Hiệu quả món' });
+  const cashShiftLink = screen.getByRole('link', { name: 'Ca két' });
 
   expect(salesLink.getAttribute('aria-current')).toBe('page');
-  expect(profitLink.getAttribute('aria-current')).toBeNull();
-  expect(productsLink.getAttribute('aria-current')).toBeNull();
+  expect(cashShiftLink.getAttribute('aria-current')).toBeNull();
 
-  await user.click(profitLink);
-  expect(profitLink.getAttribute('aria-current')).toBe('page');
+  await user.click(cashShiftLink);
+  expect(cashShiftLink.getAttribute('aria-current')).toBe('page');
   expect(salesLink.getAttribute('aria-current')).toBeNull();
-  expect(productsLink.getAttribute('aria-current')).toBeNull();
-
-  await user.click(productsLink);
-  expect(productsLink.getAttribute('aria-current')).toBe('page');
-  expect(salesLink.getAttribute('aria-current')).toBeNull();
-  expect(profitLink.getAttribute('aria-current')).toBeNull();
 
   await user.click(salesLink);
   expect(salesLink.getAttribute('aria-current')).toBe('page');
-  expect(profitLink.getAttribute('aria-current')).toBeNull();
-  expect(productsLink.getAttribute('aria-current')).toBeNull();
+  expect(cashShiftLink.getAttribute('aria-current')).toBeNull();
+});
+
+it.each([
+  ['chủ quán', ['PRODUCT_MANAGE', 'STOCK_MANAGE', 'REPORT_VIEW', 'SHIFT_MANAGE']],
+  ['quản lý', ['PRODUCT_MANAGE', 'STOCK_MANAGE', 'SHIFT_MANAGE']],
+  ['nhân viên', ['ORDER_CREATE']],
+])('không hiển thị các mục đã bỏ cho %s', (_role, permissions) => {
+  renderAdmin('/admin/reports', permissions);
+
+  for (const name of ['Công thức', 'Xuất hủy', 'Hiệu quả món', 'Lãi lỗ', 'Thu chi', 'Hóa đơn điện tử', 'Nhật ký']) {
+    expect(screen.queryByRole('link', { name: new RegExp(`^${name}$`) })).toBeNull();
+  }
 });
 
 it('sidebar cuộn độc lập và hỗ trợ thu gọn, mở rộng từng nhóm menu', async () => {
@@ -76,13 +83,13 @@ it('sidebar cuộn độc lập và hỗ trợ thu gọn, mở rộng từng nh�
 
   const financeToggle = screen.getByRole('button', { name: 'Tài chính' });
   expect(financeToggle.getAttribute('aria-expanded')).toBe('true');
-  expect(screen.getByRole('link', { name: 'Lãi lỗ' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Doanh thu' })).toBeTruthy();
 
   await user.click(financeToggle);
   expect(financeToggle.getAttribute('aria-expanded')).toBe('false');
-  expect(screen.queryByRole('link', { name: 'Lãi lỗ' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Doanh thu' })).toBeNull();
 
   await user.click(financeToggle);
   expect(financeToggle.getAttribute('aria-expanded')).toBe('true');
-  expect(screen.getByRole('link', { name: 'Lãi lỗ' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Doanh thu' })).toBeTruthy();
 });

@@ -58,11 +58,11 @@ it('đơn đã trả tạo đơn mới, thông báo mã và giữ nguồn điề
   setup(true);
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Gọi thêm món' }));
-  expect(screen.getByText(/Đơn A005 đã thanh toán — món thêm sẽ tạo đơn mới cho bàn B01/)).toBeTruthy();
+  expect(screen.getByText(/Đơn A005 đã thanh toán — món thêm sẽ tạo đơn mới và thu tiền riêng/)).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: /Latte/ }));
   await user.click(screen.getByLabelText(/Ít đường/));
   await user.click(screen.getByRole('button', { name: 'Thêm vào đơn' }));
-  expect(await screen.findByText('Đã tạo đơn gọi thêm A006 cho bàn B01')).toBeTruthy();
+  expect(await screen.findByText(/Đã tạo đơn gọi thêm A006 · Số gọi/)).toBeTruthy();
   expect(await screen.findByText('Đường dẫn /pos/orders/6 · tables')).toBeTruthy();
 });
 

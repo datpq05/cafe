@@ -93,8 +93,11 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @PreAuthorize("hasAuthority('ORDER_CREATE')")
-    public PageResponse<OrderSummaryResponse> list(OrderStatus status, OrderChannel channel, LocalDate date,
+    public PageResponse<OrderSummaryResponse> list(OrderStatus status, OrderChannel channel, LocalDate date, LocalDate from, LocalDate to,
                                                    String keyword, int page, int size) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Từ ngày không được sau đến ngày");
+        }
         Specification<Order> filter = (root, query, cb) -> {
             List<Predicate> all = new ArrayList<>();
             if (status != null) {
@@ -105,6 +108,12 @@ public class OrderServiceImpl implements OrderService {
             }
             if (date != null) {
                 all.add(cb.equal(root.get("businessDate"), date));
+            }
+            if (from != null) {
+                all.add(cb.greaterThanOrEqualTo(root.get("businessDate"), from));
+            }
+            if (to != null) {
+                all.add(cb.lessThanOrEqualTo(root.get("businessDate"), to));
             }
             if (keyword != null && !keyword.isBlank()) {
                 String pattern = "%" + keyword.trim().toLowerCase(Locale.ROOT)
@@ -214,7 +223,7 @@ public class OrderServiceImpl implements OrderService {
             return null;
         }
         if (request.getTableId() == null) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Đơn tại chỗ cần chọn bàn");
+            return null;
         }
         CafeTable table = tables.findById(request.getTableId())
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy bàn"));

@@ -60,4 +60,18 @@
     width: 72mm;
     max-width: 72mm;
   }
+  body:has(.pos-print-receipt) * {
+    visibility: hidden;
+  }
+  body:has(.pos-print-receipt) .pos-print-receipt,
+  body:has(.pos-print-receipt) .pos-print-receipt * {
+    visibility: visible;
+  }
+  body:has(.pos-print-receipt) .pos-print-receipt {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    padding: 0;
+  }
 }

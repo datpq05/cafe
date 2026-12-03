@@ -14,7 +14,7 @@ Dự án gồm:
 
 | Vai trò | Model |
 |---|---|
-| **Orchestrator** | `github-copilot/claude-opus-5.5` |
+| **Orchestrator** | `openai/gpt-6.1-terra#medium` |
 
 Orchestrator **không trực tiếp viết code triển khai** trừ thay đổi rất nhỏ (≤ 1 file, ≤ 20 dòng). Nhiệm vụ:
 
@@ -34,75 +34,51 @@ Orchestrator **không trực tiếp viết code triển khai** trừ thay đổi
 
 | Provider | Dùng cho | Lý do |
 |---|---|---|
-| `github-copilot` | **Chỉ Orchestrator** (`claude-opus-5.5`). Sub agent chỉ dùng khi cả OpenAI lẫn opencode free đều lỗi. | Quota ít, để dành cho điều phối. |
-| `openai` | **Provider chính của mọi sub agent triển khai.** | Đủ dải model từ nhẹ đến mạnh. |
-| `agy` (Antigravity CLI) | **Model chính của fe-engineer** và gemini-hydrogen (`gemini-4-hydrogen-low/medium/high/xhigh`). | Gemini mạnh về UI/React; quota riêng, không tốn OpenAI/Copilot. |
-| `opencode` | **Chỉ model `*-free`** (giá 0/0): explorer, việc nhẹ, dự phòng. | Model trả phí cần credit; KHÔNG dùng. |
+| `github-copilot` | Model giá thấp cho điều phối dự phòng và sub agent. | Ưu tiên tiết kiệm quota; kiểm tra giá và hạn mức trước khi dùng. |
+| `openai` | Dùng cho điều phối, triển khai, test và review theo bảng phân công. | Chọn model theo độ khó và hạn mức thực tế. |
+| `opencode` | Chỉ model được xác nhận miễn phí trong danh mục hiện tại: explorer, việc nhẹ, dự phòng. | Không dùng model trả phí. |
 
-**Bậc model OpenAI** (chọn theo độ khó, ưu tiên bản nhẹ nhất đủ dùng):
+**Chính sách model:** phân bổ `gpt-6.1-terra`, `gpt-6-sol`, `gpt-6-astra` và
+`gpt-6-luna` theo vai trò và độ khó trong bảng dưới; ưu tiên variant `low`/`medium`.
+Việc nhẹ có thể dùng `openai/gpt-6.1-terra-fast#low` hoặc `openai/gpt-6-luna-fast#low`.
+Không dùng `gpt-6.2-*` hoặc `gpt-6.1-sol*` cho sub agent, kể cả dự phòng, trừ khi
+model tiết kiệm đã thất bại hai lần và chủ dự án chấp thuận nâng cấp. Tên `-fast`
+không bảo đảm giá rẻ hơn: kiểm tra giá/quota thực tế trước khi chọn.
 
-| Bậc | Model | Dùng khi |
-|---|---|---|
-| Mạnh nhất | `gpt-6.2-sol`, `gpt-6.2-astra` | Logic nghiệp vụ phức tạp (tiền, kho, lương), kiến trúc, review sâu. |
-| Cân bằng | `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-sol`, `gpt-6-astra` | Code CRUD, migration, UI component, viết test. |
-| Nhanh / rẻ | Biến thể `-fast`, `-ultrafast`; `gpt-6-luna(-fast)`, `gpt-5.6-*` | Sửa nhỏ, chạy lệnh test, docs, đổi tên, format. |
-
-Có thể chỉnh độ suy luận qua variant: `openai/<model>#low|medium|high|xhigh|max` (một số có `none`). Mặc định `medium`; dùng `high`/`xhigh` cho task tiền/kho/lương, `low` cho việc lặt vặt.
-
-**Model opencode free được phép:** `deepseek-v4.1-flash-free` (đã test OK), `big-pickle`, `flint-40b-free`, `beam-free`, `seaglass-alpha-free`, `tidepool-alpha-free`, `hy4-flash-free`, `iceman-free`, `mimo-v2.6-flash-free`, `nemotron-3.5-super-vl-free` (đọc ảnh), `nemotron-3.5-lightning-free`.
+**Model opencode miễn phí đã thấy trong danh mục ngày 03/12/2026:** `deepseek-v4.1-flash-free`,
+`big-pickle`, `flint-40b-free`, `seaglass-alpha-free`, `tidepool-alpha-free`,
+`hy4-flash-free`, `iceman-free`, `mimo-v2.6-flash-free`, `nemotron-3.5-super-vl-free`,
+`nemotron-3.5-lightning-free`. Xác nhận lại danh mục và quota trước khi giao việc.
 
 ### 2.1. Phân công
 
 | Agent | Model chính | Dự phòng 1 | Dự phòng 2 | Phạm vi |
 |---|---|---|---|---|
-| **explorer** | `opencode/deepseek-v4.1-flash-free` | `opencode/big-pickle` | `openai/gpt-6-luna-fast` | Đọc/tìm code, tóm tắt cấu trúc. Chỉ đọc. |
-| **db-engineer** | `openai/gpt-6.1-terra` | `openai/gpt-6.2-sol` | `opencode/flint-40b-free` | `database/`, migration, entity mapping, index, ràng buộc. |
-| **be-engineer** | `openai/gpt-6.2-sol` | `openai/gpt-6.1-sol` | `opencode/deepseek-v4.1-flash-free` | `cafe-be/` — controller, service, repository, DTO, validation, security. |
-| **fe-engineer** | `agy` + `gemini-4-hydrogen-high` (xem 2.2) | `openai/gpt-6.2-astra` | `opencode/beam-free` | `cafe-fe/` — component, hook, service (mock + thật), state, UI tiếng Việt. |
-| **tester** | `openai/gpt-6.1-sol-fast` | `openai/gpt-6.1-terra-fast` | `opencode/deepseek-v4.1-flash-free` | Viết/chạy test, `./mvnw test`, `npm run lint`, `npm run build`. |
-| **reviewer** | `openai/gpt-6.2-astra#high` | `openai/gpt-6.2-sol#high` | `opencode/big-pickle` | Review theo constitution: tiền nguyên VND, nhật ký, không xóa vật lý, tách nghiệp vụ khỏi UI. Chỉ đọc. |
-| **docs-writer** | `opencode/big-pickle` | `opencode/deepseek-v4.1-flash-free` | `openai/gpt-6-luna-fast` | README, tài liệu API, cập nhật `specs/`. |
-| **quick-fix** | `openai/gpt-6.2-sol-ultrafast` | `openai/gpt-5.6-sol-fast` | `opencode/hy4-flash-free` | Sửa lỗi build/lint nhỏ, đổi tên, chỉnh 1–2 file. |
-| **gemini-hydrogen** (qua `agy`) | `gemini-4-hydrogen-high` | `gemini-4-hydrogen-xhigh` / `-medium` | — | Thiết kế UI/UX `cafe-fe/`, phân tích chéo DB ↔ BE ↔ FE, second opinion kiến trúc. Xem mục 2.2. |
+| **explorer** | `opencode/deepseek-v4.1-flash-free` | `opencode/flint-40b-free` | `github-copilot/claude-haiku-5.5` | Đọc/tìm code, tóm tắt cấu trúc. Chỉ đọc. |
+| **db-engineer** | `openai/gpt-6.1-terra#medium` | `opencode/flint-40b-free` | `github-copilot/mai-code-2-flash` | `database/`, migration, entity mapping, index, ràng buộc. |
+| **be-engineer** | `openai/gpt-6-sol#medium` | `openai/gpt-6.1-terra#medium` | `opencode/deepseek-v4.1-flash-free` | `cafe-be/` — controller, service, repository, DTO, validation, security. |
+| **fe-engineer** | `github-copilot/mai-code-2-flash` | `openai/gpt-6.1-terra#medium` | `opencode/mimo-v2.6-flash-free` | `cafe-fe/` — component, hook, service, state, UI tiếng Việt; làm sau backend. |
+| **tester** | `github-copilot/gpt-6-luna` | `openai/gpt-6-sol-fast#medium` | `opencode/deepseek-v4.1-flash-free` | Viết/chạy test, `./mvnw test`, `npm run lint`, `npm run build`. |
+| **reviewer** | `openai/gpt-6-astra#medium` | `openai/gpt-6.1-terra#medium` | `github-copilot/claude-haiku-5.5` | Review theo constitution: tiền nguyên VND, nhật ký, không xóa vật lý, tách nghiệp vụ khỏi UI. Chỉ đọc. |
+| **docs-writer** | `opencode/big-pickle` | `github-copilot/claude-haiku-5.5` | `openai/gpt-6-luna-fast#low` | README, tài liệu API, cập nhật `specs/`. |
+| **quick-fix** | `opencode/hy4-flash-free` | `github-copilot/mai-code-2-flash` | `openai/gpt-6-luna-fast#low` | Sửa lỗi build/lint nhỏ, đổi tên, chỉnh 1–2 file. |
+| **architecture-reviewer** | `openai/gpt-6-astra#medium` | `opencode/big-pickle` | `github-copilot/claude-haiku-5.5` | Phân tích chéo DB ↔ BE ↔ FE, góp ý kiến trúc. Chỉ đọc. |
 
-Cuối cùng, nếu mọi dự phòng đều lỗi mới dùng `github-copilot/claude-sonnet-5.5` (code) hoặc `github-copilot/claude-haiku-5.5` (đọc), và báo người dùng.
+Khi cần dùng Copilot, ưu tiên `github-copilot/claude-haiku-5.5`,
+`github-copilot/mai-code-2-flash` hoặc `github-copilot/gpt-6-luna`. Đây là những model
+có giá niêm yết thấp trong danh mục ngày 03/12/2026; chi phí/quota thực tế phụ thuộc gói.
+Orchestrator dự phòng: `github-copilot/claude-haiku-5.5`, sau đó `opencode/big-pickle`.
 
-### 2.2. Gọi agent qua `agy` (fe-engineer, gemini-hydrogen)
+### 2.2. Thực thi và dự phòng
 
-`fe-engineer` và `gemini-hydrogen` không chạy bằng tool subagent mà bằng CLI Antigravity (`agy`) qua tool shell, chế độ non-interactive:
+- Dùng cơ chế subagent của môi trường với đúng model trong bảng; nếu không hỗ trợ chọn
+  provider hoặc model thì báo rõ, không giả định cấu hình trong tài liệu tự áp dụng.
+- Khi model lỗi hoặc hết quota, chuyển theo thứ tự dự phòng. Với tác vụ tiền, kho, lương,
+  bảo mật hoặc đồng thời, vẫn phải qua review độc lập và kiểm thử, kể cả khi dùng model miễn phí.
+- Khi điều phối từ Claude Code, nếu cần dùng CLI OpenCode thì kiểm tra đường dẫn và cú pháp
+  `opencode ... --help` tại máy trước; không tự động bỏ qua các quyền bảo vệ.
 
-```bash
-# Task chỉ đọc (phân tích, review, second opinion)
-agy -p "<prompt theo mẫu mục 4>" --model gemini-4-hydrogen-high --mode plan
-
-# Task được sửa file (chỉ trong phạm vi đã giao)
-agy -p "<prompt theo mẫu mục 4>" --model gemini-4-hydrogen-high --mode accept-edits
-
-# Lấy conversation_id để retry đúng phiên: thêm --output-format json
-agy -p "<prompt>" --model gemini-4-hydrogen-high --mode accept-edits --output-format json
-# -> {"conversation_id":"...","status":"SUCCESS","response":"...","usage":{...}}
-
-# Vòng retry: dùng đúng conversation_id (KHÔNG dùng -c khi có nhiều phiên agy song song)
-agy --conversation <conversation_id> -p "<log lỗi + yêu cầu sửa>" --model gemini-4-hydrogen-high --mode accept-edits --output-format json
-```
-
-- Chạy từ thư mục gốc dự án; cần thêm thư mục thì dùng `--add-dir`.
-- Task dài: chạy với `background: true` của tool shell, hoặc đặt `--print-timeout`.
-- Cần kết quả có cấu trúc: thêm `--output-format json` (và `--json-schema` nếu cần).
-- KHÔNG dùng `--dangerously-skip-permissions`. Chế độ headless tự từ chối lệnh shell chưa được phép; cấp quyền theo phiên bằng
-  `--settings /tmp/opencode/agy-fe-settings.json` với nội dung dạng
-  `{"permissions":{"allow":["command(npm)","command(npx)","command(node)","command(ls)","command(cat)","command(grep)"]}}`
-  (cú pháp là tiền tố lệnh, không có `*`). Kiểm tra `denied_actions` trong JSON trả về.
-- Danh sách model hiện có: `agy models`. Chọn mức: `low` (đọc/sửa nhỏ), `medium` (component đơn giản), `high` (mặc định cho fe-engineer), `xhigh` (màn hình phức tạp: POS, thanh toán).
-- Nếu `agy` lỗi (status khác `SUCCESS`, hết quota, timeout) → giao lại cho dự phòng `openai/gpt-6.2-astra` qua tool subagent.
-- **01/12/2026: `agy` hết quota cá nhân (429 RESOURCE_EXHAUSTED), reset khoảng 08/12/2026.** Tới lúc đó fe-engineer dùng `openai/gpt-6.2-astra`.
-- **01/12/2026 (tối): OpenAI cũng hết hạn mức.** Chủ dự án duyệt dùng tạm `github-copilot/claude-sonnet-5.5` cho be/fe-engineer và reviewer cho tới khi OpenAI reset.
-- **opencode CLI** (sub agent OpenAI/opencode khi điều phối từ Claude Code) không có trong PATH: `/opt/OpenCode/resources/opencode-cli run --auto --format json -m "openai/<model>#<variant>" "<prompt>"`; xem model bằng `... models`.
-- **02/12/2026: OpenAI đã có hạn mức mới. Chủ dự án yêu cầu tiết kiệm token:** mặc định dùng bậc Cân bằng/Nhanh (`gpt-6.1-terra`, `gpt-6-astra`, `-fast`, `gpt-6-luna-fast`), variant `low`/`medium`. fe-engineer: `openai/gpt-6.1-terra` (UI/component), không dùng `gpt-6.2-astra` làm mặc định.
-- **02/12/2026 (chiều): Chủ dự án yêu cầu KHÔNG dùng `gpt-6.2-*` và `gpt-6.1-sol` vì quá đắt**, kể cả cho tiền/kho/lương và review. Mặc định cho mọi sub agent (be/fe/reviewer): `openai/gpt-6.1-terra#medium`; việc nhẹ: `gpt-6-astra-fast`, `gpt-6-luna-fast`, `gpt-5.6-*-fast`. Chỉ nâng cấp khi bản rẻ đã thất bại 2 lần và phải hỏi chủ dự án trước.
-- Kết quả từ `agy` vẫn PHẢI qua **reviewer** và **tester** như mọi sub agent khác.
-
-> Ghi chú (kiểm tra 01/12/2026): `agy` + `gemini-4-hydrogen-low` (~8 giây), `openai/gpt-6.2-sol`, `openai/gpt-6.2-astra#high` và `opencode/deepseek-v4.1-flash-free` gọi thành công; `opencode/kimi-k3.1-pro` (trả phí) lỗi "Insufficient balance". Model lỗi (hết quota, lỗi provider) → chuyển ngay sang dự phòng kế tiếp.
+> Danh mục model được kiểm tra ngày 03/12/2026; việc model xuất hiện trong danh mục không bảo đảm còn quota hoặc gọi thành công. Khi lỗi, chuyển theo bảng dự phòng và báo người dùng nếu cần dùng Copilot.
 
 ---
 
@@ -118,7 +94,7 @@ agy --conversation <conversation_id> -p "<log lỗi + yêu cầu sửa>" --model
 ## 4. Mẫu prompt giao task
 
 ```
-Vai trò: <be-engineer | fe-engineer | gemini-hydrogen | ...>
+Vai trò: <be-engineer | fe-engineer | architecture-reviewer | ...>
 Feature: specs/<feature>/ — Task: <ID trong tasks.md>
 Mục tiêu: <mô tả ngắn>
 Được phép sửa: <danh sách file/thư mục>

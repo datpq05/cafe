@@ -60,10 +60,12 @@ public class OrderController {
                                                    @RequestParam(required = false) OrderChannel channel,
                                                    @RequestParam(required = false)
                                                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                                    @RequestParam(required = false) String q,
                                                    @RequestParam(defaultValue = "0") int page,
                                                    @RequestParam(defaultValue = "20") int size) {
-        return service.list(status, channel, date, q, page, size);
+        return service.list(status, channel, date, from, to, q, page, size);
     }
 
     @GetMapping("/{id}")

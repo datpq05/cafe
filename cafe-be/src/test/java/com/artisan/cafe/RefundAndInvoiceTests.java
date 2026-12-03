@@ -103,6 +103,8 @@ class RefundAndInvoiceTests extends OrderTestBase {
     private String managerCode;
     private String managerPin;
     private String ownerToken;
+    private String managerToken;
+    private long managerId;
     private String register;
 
     @BeforeAll
@@ -110,7 +112,9 @@ class RefundAndInvoiceTests extends OrderTestBase {
         seedCatalog();
         managerCode = Fixtures.unique("MGR");
         managerPin = "789012";
-        fixtures.employee(managerCode, Fixtures.unique("mgr"), PASSWORD, managerPin, "MANAGER");
+        String managerUsername = Fixtures.unique("mgr");
+        managerId = fixtures.employee(managerCode, managerUsername, PASSWORD, managerPin, "MANAGER");
+        managerToken = fixtures.token(managerUsername, PASSWORD);
         fixtures.employee(Fixtures.unique("OWN"), "chuquan_test", PASSWORD, managerPin, "OWNER");
         ownerToken = fixtures.token("chuquan_test", PASSWORD);
         register = Fixtures.unique("POS");
@@ -139,16 +143,24 @@ class RefundAndInvoiceTests extends OrderTestBase {
                 UUID.randomUUID())
                 .andExpect(status().isCreated()));
         long paymentId = payment.get("id").asLong();
+        assertThat(count("""
+                SELECT count(*) FROM employee_roles er JOIN role_permissions rp ON rp.role_id = er.role_id
+                WHERE er.employee_id = ? AND rp.permission_code = 'ORDER_REFUND' AND rp.requires_pin
+                """, cashierId)).isPositive();
 
         // Hoàn 1 món (62.000đ) -> trừ két ca hiện tại, đơn vẫn PAID
-        String token1 = issueRefundApproval(paymentId);
         send("/api/pos/payments/" + paymentId + "/refunds", cashier,
-                refundBody(62_000, latteItemId, "Pha nhầm sữa", "CASH", token1, register),
+                refundBody(62_000, latteItemId, "Pha nhầm sữa", "CASH", null, register),
+                UUID.randomUUID()).andExpect(status().isForbidden());
+        send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
+                refundBody(62_000, latteItemId, "Pha nhầm sữa", "CASH", null, register),
                 UUID.randomUUID())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.amount").value(62_000))
                 .andExpect(jsonPath("$.orderItemId").value(latteItemId));
         assertThat(orderValue(orderId, "payment_status")).isEqualTo("PAID");
+        assertThat(count("SELECT count(*) FROM payment_refunds WHERE payment_id = ? AND approved_by = " + managerId,
+                paymentId)).isEqualTo(1);
 
         // Kiểm tra két ca hiện tại đã trừ 62.000đ
         mvc.perform(get("/api/pos/cash-shifts/current").param("register", register)
@@ -157,9 +169,8 @@ class RefundAndInvoiceTests extends OrderTestBase {
                 .andExpect(jsonPath("$.cashRefunds").value(62_000));
 
         // Hoàn nốt 45.000đ -> payment & order thành REFUNDED
-        String token2 = issueRefundApproval(paymentId);
-        send("/api/pos/payments/" + paymentId + "/refunds", cashier,
-                refundBody(45_000, null, "Khách đổi ý", "CASH", token2, register),
+        send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
+                refundBody(45_000, null, "Khách đổi ý", "CASH", null, register),
                 UUID.randomUUID())
                 .andExpect(status().isCreated());
         assertThat(orderValue(orderId, "payment_status")).isEqualTo("REFUNDED");
@@ -189,8 +200,8 @@ class RefundAndInvoiceTests extends OrderTestBase {
                 Map.of("method", "CARD", "amount", 55_000), UUID.randomUUID())
                 .andExpect(status().isCreated())).get("id").asLong();
 
-        String t1 = issueRefundApproval(paymentId);
-        String t2 = issueRefundApproval(paymentId);
+        String t1 = UUID.randomUUID().toString();
+        String t2 = UUID.randomUUID().toString();
 
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -201,7 +212,7 @@ class RefundAndInvoiceTests extends OrderTestBase {
                 Callable<Integer> task = () -> {
                     ready.countDown();
                     start.await();
-                    return send("/api/pos/payments/" + paymentId + "/refunds", cashier,
+                    return send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
                             refundBody(40_000, null, "Hoàn song song", "CARD", token, null),
                             UUID.randomUUID())
                             .andReturn().getResponse().getStatus();
@@ -240,8 +251,8 @@ class RefundAndInvoiceTests extends OrderTestBase {
                 "vnp_TransactionNo", "14000999",
                 "vnp_TransactionStatus", "02"));
 
-        String tokenReject = issueRefundApproval(paymentId);
-        send("/api/pos/payments/" + paymentId + "/refunds", cashier,
+        String tokenReject = UUID.randomUUID().toString();
+        send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
                 refundBody(55_000, null, "Hoàn thử thất bại", "BANK_QR", tokenReject, null),
                 UUID.randomUUID())
                 .andExpect(status().isBadGateway());
@@ -261,8 +272,8 @@ class RefundAndInvoiceTests extends OrderTestBase {
         try {
             doThrow(new DataRetrievalFailureException("Simulated DB write failure"))
                     .when(refundRepoSpy).saveAndFlush(any());
-            String tokenFailDb = issueRefundApproval(paymentId);
-            send("/api/pos/payments/" + paymentId + "/refunds", cashier,
+            String tokenFailDb = UUID.randomUUID().toString();
+            send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
                     refundBody(55_000, null, "Hoàn lỗi ghi DB", "BANK_QR", tokenFailDb, null),
                     UUID.randomUUID())
                     .andExpect(status().isInternalServerError());
@@ -279,8 +290,8 @@ class RefundAndInvoiceTests extends OrderTestBase {
                         .value(org.hamcrest.Matchers.hasItem("NEEDS_REVIEW")));
 
         // Lần gọi thứ hai bị chặn trước khi gọi VNPAY (số lần gọi HTTP vẫn là 1)
-        String tokenSecond = issueRefundApproval(paymentId);
-        send("/api/pos/payments/" + paymentId + "/refunds", cashier,
+        String tokenSecond = UUID.randomUUID().toString();
+        send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
                 refundBody(55_000, null, "Hoàn lần hai", "BANK_QR", tokenSecond, null),
                 UUID.randomUUID())
                 .andExpect(status().isConflict())
@@ -296,8 +307,8 @@ class RefundAndInvoiceTests extends OrderTestBase {
         owner.sql("UPDATE payments SET status = 'PAID', external_ref = ? WHERE id = ?")
                 .param("VNP-RF2-" + txn2).param(pay2).update();
 
-        String tokenOk = issueRefundApproval(pay2);
-        send("/api/pos/payments/" + pay2 + "/refunds", cashier,
+        String tokenOk = UUID.randomUUID().toString();
+        send("/api/pos/payments/" + pay2 + "/refunds", managerToken,
                 refundBody(55_000, null, "Hoàn VNPAY thành công", "BANK_QR", tokenOk, null),
                 UUID.randomUUID())
                 .andExpect(status().isCreated())

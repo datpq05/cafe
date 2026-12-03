@@ -19,6 +19,18 @@ public final class CurrentUser {
         return employeeId().orElseThrow(() -> new AccessDeniedException("Chỉ dành cho nhân viên"));
     }
 
+    /** Quyền trực tiếp của nhân viên đang đăng nhập; không chấp nhận quyền chỉ được duyệt bằng PIN. */
+    public static long requirePermission(String permission) {
+        long id = staffId();
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean permitted = authentication.getAuthorities().stream()
+                .anyMatch(authority -> permission.equals(authority.getAuthority()));
+        if (!permitted) {
+            throw new AccessDeniedException("Không có quyền " + permission);
+        }
+        return id;
+    }
+
     public static Optional<Long> customerId() {
         return SecurityContextHolder.getContext().getAuthentication() instanceof CustomerAuthentication customer
                 ? Optional.of(customer.getCustomerId())

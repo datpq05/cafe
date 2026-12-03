@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { adminService } from '../../services/admin.service';
 import { hrService } from '../../services/admin/hr.service';
 import { formatDate, formatDateTime } from '../../utils/datetime';
-import type { AdminPayslipRow, CashFund } from '../../types/admin';
+import type { AdminPayslipRow, AdminRoleRow, CashFund } from '../../types/admin';
 import type { AdvanceInput, CompensationInput, EmployeeCreate, EmployeeDetail, ShiftTemplateDetail } from '../../types/admin-hr';
 import { useSession } from '../../stores/session';
 import { createIdempotencyKey } from '../../utils/idempotency';
@@ -134,20 +134,34 @@ function EmployeeEditor({ employee, onClose, onSaved }: { employee: EmployeeDeta
     }
     setError(''); mutation.mutate(value);
   });
-  return <Modal open title={employee ? 'Sửa nhân viên' : 'Thêm nhân viên'} onClose={onClose} loading={mutation.isPending}>
-    <form className="fg" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+  return <Modal open title={employee ? 'Sửa nhân viên' : 'Thêm nhân viên'} onClose={onClose} loading={mutation.isPending}
+    footer={<>
+      <button type="button" className="btn" onClick={onClose} disabled={mutation.isPending}>Hủy</button>
+      <button type="submit" form="employee-editor-form" className="btn p" disabled={mutation.isPending || !roles.data?.length}>
+        {mutation.isPending ? 'Đang lưu...' : 'Lưu nhân viên'}
+      </button>
+    </>}>
+    <form id="employee-editor-form" className="fg items-start" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       {!employee && <><label className="f">Mã nhân viên<input className="in" {...form.register('code')} /></label><label className="f">Tên đăng nhập<input className="in" {...form.register('username')} /></label><label className="f">Ngày nhận việc<input className="in" type="date" {...form.register('hiredOn')} /></label></>}
       <label className="f">Họ tên<input className="in" {...form.register('fullName')} /></label>
       <label className="f">Số điện thoại<input className="in" type="tel" {...form.register('phone')} /></label>
       <label className="f">Email<input className="in" type="email" {...form.register('email')} /></label>
       <label className="f">Vị trí<input className="in" {...form.register('position')} /></label>
       <label className="f">Hợp đồng<select className="in" {...form.register('employmentType')}><option value="FULL_TIME">Toàn thời gian</option><option value="PART_TIME">Bán thời gian</option></select></label>
-      <label className="f"><input type="checkbox" {...form.register('hasInsurance')} /> Tham gia bảo hiểm</label>
-      <fieldset><legend>Vai trò</legend>
-        {roles.isPending ? <Skeleton title="Đang tải vai trò" /> : roles.isError ? <ErrorState description={roles.error.message} onRetry={() => void roles.refetch()} /> : roles.data.length === 0 ? <p>Chưa có vai trò.</p> : roles.data.map((role) => <label className="f" key={role.id}><input type="checkbox" value={role.id} {...form.register('roleIds')} /> {role.name}</label>)}
+      <label className="flex min-h-[44px] items-center gap-2 self-end text-sm font-semibold">
+        <input type="checkbox" className="h-4 w-4 shrink-0" {...form.register('hasInsurance')} />
+        <span>Tham gia bảo hiểm</span>
+      </label>
+      <fieldset className="col-span-full min-w-0">
+        <legend className="mb-2 text-sm font-semibold">Vai trò</legend>
+        {roles.isPending ? <Skeleton title="Đang tải vai trò" /> : roles.isError ? <ErrorState description={roles.error.message} onRetry={() => void roles.refetch()} /> : roles.data.length === 0 ? <p>Chưa có vai trò.</p> : <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+          {roles.data.map((role) => <label className="flex min-h-[44px] items-center gap-2 text-sm" key={role.id}>
+            <input type="checkbox" className="h-4 w-4 shrink-0" value={role.id} {...form.register('roleIds')} />
+            <span>{role.name}</span>
+          </label>)}
+        </div>}
       </fieldset>
-      {(error || mutation.isError) && <p role="alert">{error || mutation.error?.message}</p>}
-      <button type="submit" className="btn p" disabled={mutation.isPending || !roles.data?.length}>Lưu nhân viên</button>
+      {(error || mutation.isError) && <p className="col-span-full" role="alert">{error || mutation.error?.message}</p>}
     </form>
   </Modal>;
 }
@@ -236,6 +250,9 @@ function AdvanceEditor({ employee, onClose }: { employee: EmployeeDetail; onClos
 export function AdminRolesPage() {
   const qc = useQueryClient();
   const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busyRoles, setBusyRoles] = useState<number[]>([]);
+  const busyRef = useRef(new Set<number>());
   const rolesQuery = useQuery({
     queryKey: ['admin-roles'],
     queryFn: ({ signal }) => adminService.listRoles(signal),
@@ -245,20 +262,34 @@ export function AdminRolesPage() {
     queryFn: ({ signal }) => adminService.listPermissions(signal),
   });
 
-  async function updatePermState(roleId: number, roleName: string, currentPerms: { permissionCode: string; requiresPin: boolean }[], permCode: string, state: 'NONE' | 'GRANTED' | 'PIN') {
+  async function updatePermState(roleId: number, roleName: string, currentPerms: { permissionCode: string; requiresPin: boolean }[], permCode: string, state: 'NONE' | 'GRANTED') {
+    if (busyRef.current.has(roleId)) return;
+    busyRef.current.add(roleId);
+    setBusyRoles([...busyRef.current]);
+    setError('');
     const filtered = currentPerms.filter((p) => p.permissionCode !== permCode);
     const next = state === 'NONE'
       ? filtered
-      : [...filtered, { permissionCode: permCode, requiresPin: state === 'PIN' }];
-    await adminService.updateRole(roleId, { name: roleName, permissions: next });
-    setNotice('Đã cập nhật quyền vai trò.');
-    await qc.invalidateQueries({ queryKey: ['admin-roles'] });
+      : [...filtered, { permissionCode: permCode, requiresPin: false }];
+    try {
+      const updated = await adminService.updateRole(roleId, { name: roleName, permissions: next });
+      qc.setQueryData<AdminRoleRow[]>(['admin-roles'], roles => roles?.map(role => role.id === roleId ? updated : role));
+      await qc.invalidateQueries({ queryKey: ['admin-roles'] }, { throwOnError: true });
+      setNotice('Đã cập nhật quyền vai trò.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không cập nhật được quyền vai trò.');
+      await rolesQuery.refetch();
+    } finally {
+      busyRef.current.delete(roleId);
+      setBusyRoles([...busyRef.current]);
+    }
   }
 
   return (
     <>
       <div className="head"><h1>Phân quyền</h1></div>
       {notice && <Toast variant="success" message={notice} onClose={() => setNotice('')} />}
+      {error && <p role="alert">{error}</p>}
       {rolesQuery.isPending || permsQuery.isPending ? <Skeleton title="Đang tải ma trận phân quyền" /> :
        rolesQuery.isError ? <ErrorState description={rolesQuery.error.message} onRetry={() => void rolesQuery.refetch()} /> :
        <section className="card tw">
@@ -275,7 +306,7 @@ export function AdminRolesPage() {
                  <td>{p.code}</td>
                  {rolesQuery.data.map((role) => {
                    const existing = role.permissions.find((rp) => rp.permissionCode === p.code);
-                   const value = !existing ? 'NONE' : existing.requiresPin ? 'PIN' : 'GRANTED';
+                   const value = !existing || existing.requiresPin ? 'NONE' : 'GRANTED';
                    return (
                      <td key={role.id}>
                        <select
@@ -283,11 +314,11 @@ export function AdminRolesPage() {
                          className="in"
                          style={{ minWidth: 96 }}
                          value={value}
-                         onChange={(e) => void updatePermState(role.id, role.name, role.permissions, p.code, e.target.value as 'NONE' | 'GRANTED' | 'PIN')}
+                         disabled={busyRoles.includes(role.id)}
+                         onChange={(e) => void updatePermState(role.id, role.name, role.permissions, p.code, e.target.value as 'NONE' | 'GRANTED')}
                        >
                          <option value="NONE">Không</option>
                          <option value="GRANTED">Có</option>
-                         <option value="PIN">Cần PIN</option>
                        </select>
                      </td>
                    );

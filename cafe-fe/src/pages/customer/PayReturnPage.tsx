@@ -5,6 +5,7 @@ import { publicOrderService } from '../../services/publicOrder.service';
 import { useCustomerSession } from '../../stores/customerSession';
 import type { PublicOrderResponse } from '../../types/customer';
 import { formatVnd } from '../../utils/money';
+import { findPosPayment } from '../../utils/posPaymentReturn';
 
 const MAX_WAIT_MS = 60_000;
 const POLL_MS = 3_000;
@@ -14,6 +15,9 @@ export function PayReturnPage() {
   const navigate = useNavigate();
   const lastGuestToken = useCustomerSession((s) => s.lastGuestToken);
   const guestToken = params.get('guestToken') ?? lastGuestToken ?? '';
+  const txnRef = params.get('txnRef') ?? '';
+  const posOrderId = params.get('provider')?.toUpperCase() === 'MOMO' && txnRef
+    ? findPosPayment(txnRef) : null;
   const providerName = params.get('provider')?.toUpperCase() === 'MOMO' ? 'MoMo' : 'VNPAY';
   const [order, setOrder] = useState<PublicOrderResponse | null>(null);
   const [error, setError] = useState('');
@@ -27,7 +31,13 @@ export function PayReturnPage() {
   }
 
   useEffect(() => {
-    if (!guestToken) return;
+    if (posOrderId !== null) {
+      void navigate(`/pos/pay/${posOrderId}`, { replace: true });
+    }
+  }, [navigate, posOrderId]);
+
+  useEffect(() => {
+    if (!guestToken || posOrderId !== null) return;
     let cancelled = false;
     const deadline = Date.now() + MAX_WAIT_MS;
 
@@ -57,7 +67,11 @@ export function PayReturnPage() {
     return () => {
       cancelled = true;
     };
-  }, [guestToken, attempt]);
+  }, [guestToken, attempt, posOrderId]);
+
+  if (posOrderId !== null) {
+    return <main className="ph"><Skeleton title="Đang mở màn hình thanh toán POS" /></main>;
+  }
 
   if (!guestToken) {
     return (

@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { http, HttpResponse } from 'msw';
@@ -7,7 +8,7 @@ import { server } from '../../test/msw';
 import { useSession } from '../../stores/session';
 import { PosOrdersPage } from './PosOrdersPage';
 
-// Luồng Sơ đồ bàn → "Mở đơn": chi tiết đơn phải thấy ngay trong khung riêng, không nằm dưới cả danh sách.
+// Chi tiết đơn phải thấy ngay trong khung riêng, không nằm dưới cả danh sách.
 const order = {
   id: 5, code: 'A005', channel: 'DINE_IN', tableCode: 'B05', status: 'PREPARING', paymentStatus: 'UNPAID',
   total: 50000, createdAt: '2026-12-02T01:00:00Z', payments: [], warnings: [],
@@ -34,11 +35,28 @@ function renderAt(entry: string | { pathname: string; state: unknown }) {
 
 afterEach(() => useSession.getState().logout());
 
-it('mở đơn từ sơ đồ bàn: chi tiết ở khung riêng, đơn được đánh dấu và có đường về sơ đồ bàn', async () => {
+it('lọc mặc định hôm nay theo giờ Việt Nam và gửi khoảng ngày đã chọn', async () => {
+  const requested: string[] = [];
+  renderAt('/pos/orders');
+  server.use(http.get('*/api/pos/orders', ({ request }) => {
+    requested.push(new URL(request.url).search);
+    return HttpResponse.json({ items: [], total: 0 });
+  }));
+  const from = screen.getByLabelText('Từ ngày') as HTMLInputElement;
+  const to = screen.getByLabelText('Đến ngày') as HTMLInputElement;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  expect(from.value).toBe(today);
+  expect(to.value).toBe(today);
+  await userEvent.clear(from);
+  await userEvent.type(from, '2026-01-01');
+  await waitFor(() => expect(requested.some(query => query.includes('from=2026-01-01'))).toBe(true));
+});
+
+it('mở đơn: chi tiết ở khung riêng và đơn được đánh dấu', async () => {
   renderAt({ pathname: '/pos/orders/5', state: { from: 'tables' } });
   const detail = screen.getByRole('complementary', { name: 'Chi tiết đơn' });
   expect(await within(detail).findByRole('heading', { name: 'Chi tiết A005' })).toBeTruthy();
-  expect(within(detail).getByRole('link', { name: '← Sơ đồ bàn' }).getAttribute('href')).toBe('/pos/tables');
+  expect(within(detail).queryByRole('link', { name: '← Sơ đồ bàn' })).toBeNull();
   expect(document.activeElement).toBe(detail);
   const selected = (await screen.findByRole('link', { name: 'A005' })).closest('article');
   expect(selected?.getAttribute('aria-current')).toBe('true');

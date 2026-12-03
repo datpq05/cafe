@@ -1,18 +1,14 @@
 -- Dữ liệu mẫu hư cấu cho môi trường phát triển. Chỉ chạy một lần trên database trống.
--- Nhân viên mẫu không có mật khẩu hay PIN; backend tự đặt bản băm khi tạo tài khoản thử.
+-- Tài khoản mẫu chỉ dành cho môi trường phát triển; mật khẩu trùng tên đăng nhập,
+-- được lưu dưới dạng BCrypt. Không dùng dữ liệu mẫu này trong môi trường production.
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM employees) THEN RAISE EXCEPTION 'Database đã có dữ liệu, không nạp mẫu lần hai'; END IF; END $$;
 
-INSERT INTO employees (code, full_name, phone, position, employment_type, has_insurance, hired_on) VALUES
-  ('NV01', 'Chủ quán mẫu', '0000000001', 'Chủ quán', 'FULL_TIME', false, '2025-01-01'),
-  ('NV02', 'Trần Minh Anh', '0000000002', 'Quản lý', 'FULL_TIME', true, '2025-02-01'),
-  ('NV03', 'Lê Quốc Huy', '0000000003', 'Pha chế trưởng', 'FULL_TIME', true, '2025-03-01'),
-  ('NV04', 'Phạm Thu Hà', '0000000004', 'Thu ngân', 'FULL_TIME', true, '2025-03-15'),
-  ('NV05', 'Nguyễn Bảo Ngọc', '0000000005', 'Pha chế', 'PART_TIME', false, '2025-06-01'),
-  ('NV06', 'Võ Gia Khánh', '0000000006', 'Phục vụ', 'PART_TIME', false, '2025-06-01'),
-  ('NV07', 'Đỗ Thanh Trúc', '0000000007', 'Phục vụ', 'PART_TIME', false, '2025-07-01'),
-  ('NV08', 'Hoàng Đức Long', '0000000008', 'Pha chế', 'PART_TIME', false, '2025-07-01'),
-  ('NV09', 'Bùi Khánh Linh', '0000000009', 'Thu ngân', 'PART_TIME', false, '2025-08-01'),
-  ('NV10', 'Mai Nhật Nam', '0000000010', 'Phục vụ', 'PART_TIME', false, '2026-01-01');
+INSERT INTO employees (code, full_name, phone, position, employment_type, has_insurance, hired_on, username, password_hash) VALUES
+  ('NV01', 'Chủ quán mẫu', '0000000001', 'Chủ quán', 'FULL_TIME', false, '2025-01-01', 'admin', '$2a$10$s6C504r85vzeFPFhM5V5Hu2/kn03leCuA04rNMeHByY2qNHQeOvFa'),
+  ('NV02', 'Trần Minh Anh', '0000000002', 'Quản lý', 'FULL_TIME', true, '2025-02-01', 'manager', '$2a$10$dilBBeFHCNoBrix9pyelzOYnL2Q8lOv28sAw9eBoTFY7VZ9WEl7YG'),
+  ('NV03', 'Lê Quốc Huy', '0000000003', 'Pha chế trưởng', 'FULL_TIME', true, '2025-03-01', 'barista', '$2a$10$n9XSCirJ6/ksGnNQanaIkuXkmD7UdYRF30yVj0RXtxeMWNP7DBXuG'),
+  ('NV06', 'Võ Gia Khánh', '0000000006', 'Phục vụ', 'PART_TIME', false, '2025-06-01', 'server', '$2a$10$r3AjQs8nHqj1xE/Q6Hv5LuFdnzL00rLBFl91dtfoNSfuUsFetbo3S'),
+  ('NV09', 'Bùi Khánh Linh', '0000000009', 'Thu ngân', 'PART_TIME', false, '2025-08-01', 'cashier', '$2a$10$i3Wk6.bMts2CcR37roCGx.lgY.997hbXJZCSJcn1F0Cc0h9i2lrMi');
 INSERT INTO employee_roles (employee_id, role_id)
 SELECT e.id, r.id FROM employees e JOIN roles r ON r.code = CASE
   WHEN e.position = 'Chủ quán' THEN 'OWNER' WHEN e.position = 'Quản lý' THEN 'MANAGER' WHEN e.position = 'Thu ngân' THEN 'CASHIER'
@@ -21,9 +17,8 @@ SELECT set_config('app.employee_id', (SELECT id::text FROM employees WHERE code 
 
 INSERT INTO compensations (employee_id, valid_from, pay_type, amount, standard_days, allowance)
 SELECT e.id, e.hired_on, v.t, v.a, v.d, v.al FROM (VALUES
-  ('NV02', 'MONTHLY', 12000000, 26, 1000000), ('NV03', 'MONTHLY', 10400000, 26, 500000), ('NV04', 'MONTHLY', 8320000, 26, 500000),
-  ('NV05', 'HOURLY', 27000, NULL, 200000), ('NV06', 'HOURLY', 26000, NULL, 200000), ('NV07', 'HOURLY', 26000, NULL, 200000),
-  ('NV08', 'HOURLY', 27000, NULL, 200000), ('NV09', 'HOURLY', 27000, NULL, 200000), ('NV10', 'HOURLY', 26000, NULL, 200000)
+  ('NV02', 'MONTHLY', 12000000, 26, 1000000), ('NV03', 'MONTHLY', 10400000, 26, 500000),
+  ('NV06', 'HOURLY', 26000, NULL, 200000), ('NV09', 'HOURLY', 27000, NULL, 200000)
 ) v(c, t, a, d, al) JOIN employees e ON e.code = v.c;
 
 -- Thực đơn
@@ -151,4 +146,4 @@ BEGIN
 END $$;
 
 -- Xếp ca hôm nay
-SELECT assign_shift(e.id, business_date(), v.s) FROM (VALUES ('NV02', 'S'), ('NV04', 'S'), ('NV05', 'S'), ('NV03', 'C'), ('NV09', 'C'), ('NV06', 'T')) v(c, s) JOIN employees e ON e.code = v.c \g /dev/null
+SELECT assign_shift(e.id, business_date(), v.s) FROM (VALUES ('NV02', 'S'), ('NV03', 'C'), ('NV09', 'C'), ('NV06', 'T')) v(c, s) JOIN employees e ON e.code = v.c \g /dev/null

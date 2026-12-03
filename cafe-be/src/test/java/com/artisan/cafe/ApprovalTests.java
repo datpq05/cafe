@@ -3,6 +3,7 @@ package com.artisan.cafe;
 import com.artisan.cafe.common.enums.ErrorCode;
 import com.artisan.cafe.configuration.CustomerAuthentication;
 import com.artisan.cafe.configuration.StaffAuthentication;
+import com.artisan.cafe.controller.ApprovalController;
 import com.artisan.cafe.exception.AppException;
 import com.artisan.cafe.service.ApprovalService;
 import com.artisan.cafe.support.Fixtures;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -28,6 +30,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -38,7 +42,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@Import(ApprovalTests.LegacyApprovalTestController.class)
 class ApprovalTests extends IntegrationTestBase {
+
+    // Route dành riêng cho kiểm thử service lịch sử, không có trong ứng dụng.
+    @RestController
+    @RequestMapping("/api/pos/test-legacy-approvals")
+    static class LegacyApprovalTestController extends ApprovalController {
+        LegacyApprovalTestController(ApprovalService service) {
+            super(service);
+        }
+    }
 
     private static final String PERMISSION = "ORDER_CANCEL";
     private static final String TARGET = "order-item:42";
@@ -81,10 +95,14 @@ class ApprovalTests extends IntegrationTestBase {
     @Test
     void chiNhanVienDaDangNhapMoiXinDuyet() throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths['/api/pos/approvals'].post").exists());
+                .andExpect(jsonPath("$.paths['/api/pos/approvals']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/me/pin']").doesNotExist());
         mvc.perform(post("/api/pos/approvals").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/pos/approvals").with(authentication(new CustomerAuthentication(requesterId)))
+        mvc.perform(post("/api/pos/approvals").header("Authorization", requesterToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(issueBody(approverCode, pin, PERMISSION, TARGET)))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/pos/test-legacy-approvals").with(authentication(new CustomerAuthentication(requesterId)))
                         .contentType(MediaType.APPLICATION_JSON).content(issueBody(approverCode, pin, PERMISSION, TARGET)))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("PERMISSION_DENIED"));
         issue(approverCode, pin, "", TARGET).andExpect(status().isBadRequest())
@@ -288,7 +306,7 @@ class ApprovalTests extends IntegrationTestBase {
     }
 
     private ResultActions issue(String code, String pin, String permission, String target) throws Exception {
-        return mvc.perform(post("/api/pos/approvals").header("Authorization", requesterToken)
+        return mvc.perform(post("/api/pos/test-legacy-approvals").header("Authorization", requesterToken)
                 .contentType(MediaType.APPLICATION_JSON).content(issueBody(code, pin, permission, target)));
     }
 

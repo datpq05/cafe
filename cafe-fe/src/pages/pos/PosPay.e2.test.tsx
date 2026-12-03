@@ -60,7 +60,7 @@ it('kiểm tra email, cập nhật khách chưa kích hoạt và gửi lại mã
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Khách hàng & ưu đãi' }));
   await user.click(await screen.findByRole('button', { name: 'Thêm/sửa email' }));
-  const dialog = screen.getByRole('dialog');
+  const dialog = screen.getByRole('dialog', { name: 'Thêm/sửa email' });
   const email = within(dialog).getByLabelText('Email kích hoạt');
   await user.type(email, 'sai');
   await user.click(within(dialog).getByRole('button', { name: 'Lưu và gửi email kích hoạt' }));
@@ -81,7 +81,7 @@ it('không cho sửa email khách đã kích hoạt', async () => {
   setupLinkedCustomer(true);
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Khách hàng & ưu đãi' }));
-  await screen.findByRole('button', { name: /Gắn An/ });
+  await screen.findByRole('button', { name: 'Gỡ khách' });
   expect(screen.queryByRole('button', { name: 'Thêm/sửa email' })).toBeNull();
 });
 
@@ -91,7 +91,7 @@ it('hiện lỗi email trùng từ máy chủ trong modal', async () => {
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Khách hàng & ưu đãi' }));
   await user.click(await screen.findByRole('button', { name: 'Thêm/sửa email' }));
-  const dialog = screen.getByRole('dialog');
+  const dialog = screen.getByRole('dialog', { name: 'Thêm/sửa email' });
   await user.type(within(dialog).getByLabelText('Email kích hoạt'), 'an@example.com');
   await user.click(within(dialog).getByRole('button', { name: 'Lưu và gửi email kích hoạt' }));
   expect((await within(dialog).findByRole('alert')).textContent).toContain('Email đã được sử dụng');

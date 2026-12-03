@@ -1,13 +1,14 @@
 import { afterEach, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { Providers } from '../../app/providers';
 import { AppRoutes } from '../../app/router';
 import { server } from '../../test/msw';
 import { usePosCart } from '../../stores/posCart';
 import { useSession } from '../../stores/session';
+import { PosMainPage } from './PosMainPage';
 
 const staffSession = {
   accessToken: 'staff-tok',
@@ -35,6 +36,39 @@ function renderPos(path: string) {
 afterEach(() => {
   usePosCart.getState().clear();
   useSession.getState().logout();
+});
+
+it('tạo đơn tại quán không cần chọn bàn', async () => {
+  let payload: Record<string, unknown> | undefined;
+  server.use(
+    http.get('*/api/pos/cash-shifts/current', () => HttpResponse.json(null)),
+    http.get('*/api/menu/categories', () => HttpResponse.json([])),
+    http.get('*/api/menu/products', () => HttpResponse.json({
+      items: [{ id: 1, sku: 'CF1', name: 'Espresso', status: 'ACTIVE', categoryId: 1,
+        categoryName: 'Cà phê', variants: [{ id: 11, name: 'M', price: 45000 }] }],
+      page: 0, size: 50, total: 1,
+    })),
+    http.post('*/api/pos/orders', async ({ request }) => {
+      payload = await request.json() as Record<string, unknown>;
+      return HttpResponse.json({ id: 101, code: 'A101', warnings: [] }, { status: 201 });
+    }),
+    http.get('*/api/pos/orders/101/invoice', () => HttpResponse.json({ orderId: 101, items: [], payments: [] })),
+    http.get('*/api/pos/orders/101', () => HttpResponse.json({ id: 101, code: 'A101', items: [], payments: [] })),
+  );
+  useSession.getState().start(staffSession);
+  render(<Providers><MemoryRouter initialEntries={['/pos']}><Routes>
+    <Route path="/pos" element={<PosMainPage />} />
+    <Route path="/pos/pay/:id" element={<h1>Thu tiền đơn A101</h1>} />
+  </Routes></MemoryRouter></Providers>);
+  expect(screen.getByRole('region', { name: 'Danh sách món trong đơn' }).className).toContain('overflow-y-auto');
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Tại chỗ' }));
+  expect(screen.queryByLabelText('Chọn bàn')).toBeNull();
+  await user.click(await screen.findByRole('button', { name: /Espresso/ }));
+  await user.click(screen.getByRole('button', { name: 'Thu tiền' }));
+  await screen.findByRole('heading', { name: /Thu tiền đơn A101/ });
+  expect(payload).toMatchObject({ channel: 'DINE_IN' });
+  expect(payload).not.toHaveProperty('tableId');
 });
 
 it('chưa mở ca vẫn tạo đơn mang đi được và dùng cùng Idempotency-Key', async () => {

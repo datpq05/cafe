@@ -77,6 +77,8 @@ class PaymentOptionsAndDiscountTests extends OrderTestBase {
 
     private String managerCode;
     private String managerPin;
+    private String managerToken;
+    private long managerId;
     private String register;
     private long exact189800;
 
@@ -85,7 +87,9 @@ class PaymentOptionsAndDiscountTests extends OrderTestBase {
         seedCatalog();
         managerCode = Fixtures.unique("MGR");
         managerPin = "654321";
-        fixtures.employee(managerCode, Fixtures.unique("mgr"), PASSWORD, managerPin, "MANAGER");
+        String username = Fixtures.unique("mgr");
+        managerId = fixtures.employee(managerCode, username, PASSWORD, managerPin, "MANAGER");
+        managerToken = fixtures.token(username, PASSWORD);
         register = Fixtures.unique("POS");
         fixtures.openCashShift(cashierId, register, 1_000_000);
         long cat = fixtures.category(Fixtures.unique("US3"));
@@ -153,34 +157,62 @@ class PaymentOptionsAndDiscountTests extends OrderTestBase {
     }
 
     @Test
-    void giamGiaTayCanMaDuyetPinVaXoaKhoiPhucTongTien() throws Exception {
+    void giamGiaTayCanQuyenTrucTiepVaXoaKhoiPhucTongTien() throws Exception {
         long orderId = createdId(takeaway(line(latteM, 1)));
+        assertThat(count("""
+                SELECT count(*) FROM employee_roles er JOIN role_permissions rp ON rp.role_id = er.role_id
+                WHERE er.employee_id = ? AND rp.permission_code = 'ORDER_DISCOUNT' AND rp.requires_pin
+                """, cashierId)).isPositive();
 
-        // Thu ngân không có mã duyệt -> 403
+        // Thu ngân chỉ có quyền yêu cầu PIN -> 403.
         send("/api/pos/orders/" + orderId + "/discounts/manual", cashier,
                 Map.of("amount", 10_000, "reason", "Khách quen"), null)
                 .andExpect(status().isForbidden());
 
-        // Xin mã duyệt PIN quản lý cho ORDER_DISCOUNT
-        JsonNode approval = tree(send("/api/pos/approvals", cashier,
-                Map.of("employeeCode", managerCode, "pin", managerPin,
-                        "permission", "ORDER_DISCOUNT", "target", "order:" + orderId), null)
-                .andExpect(status().isOk()));
-        String token = approval.get("approvalToken").asString();
-
         // Áp giảm giá tay 10.000đ -> tổng còn 45.000đ
-        send("/api/pos/orders/" + orderId + "/discounts/manual", cashier,
-                Map.of("amount", 10_000, "reason", "Khách quen", "approvalToken", token), null)
+        send("/api/pos/orders/" + orderId + "/discounts/manual", managerToken,
+                Map.of("amount", 10_000, "reason", "Khách quen"), null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.discountAmount").value(10_000))
                 .andExpect(jsonPath("$.total").value(45_000));
+        assertThat(count("SELECT count(*) FROM order_discounts WHERE order_id = ? AND approved_by = " + managerId,
+                orderId)).isEqualTo(1);
 
-        // Xóa giảm giá tay -> tổng về 55.000đ
+        long discountId = owner.sql("SELECT id FROM order_discounts WHERE order_id = ? AND kind = 'MANUAL'")
+                .param(orderId).query(Long.class).single();
+
+        // Không thể xóa nếu chỉ có ORDER_PAYMENT và ORDER_DISCOUNT yêu cầu PIN.
         mvc.perform(delete("/api/pos/orders/" + orderId + "/discounts/manual")
                         .header("Authorization", cashier))
+                .andExpect(status().isForbidden());
+        assertThat(count("SELECT count(*) FROM order_discounts WHERE id = ?", discountId)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM audit_log WHERE module = 'order_discounts' AND action = 'DELETE' AND record_id = ?",
+                String.valueOf(discountId))).isZero();
+
+        long discountOnlyRole = fixtures.role(Fixtures.unique("DISCOUNT_ONLY"));
+        fixtures.permission(discountOnlyRole, "ORDER_DISCOUNT", false);
+        String discountOnlyCode = Fixtures.unique("discount");
+        long discountOnlyId = fixtures.employee(discountOnlyCode, discountOnlyCode, PASSWORD, null);
+        owner.sql("INSERT INTO employee_roles (employee_id, role_id) VALUES (?, ?)")
+                .param(discountOnlyId).param(discountOnlyRole).update();
+        mvc.perform(delete("/api/pos/orders/" + orderId + "/discounts/manual")
+                        .header("Authorization", fixtures.token(discountOnlyCode, PASSWORD)))
+                .andExpect(status().isForbidden());
+        assertThat(count("SELECT count(*) FROM order_discounts WHERE id = ?", discountId)).isEqualTo(1);
+
+        // Người có cả hai quyền xóa, tổng trở lại và audit ghi nhận người xóa cùng giá trị cũ.
+        mvc.perform(delete("/api/pos/orders/" + orderId + "/discounts/manual")
+                        .header("Authorization", managerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.discountAmount").value(0))
                 .andExpect(jsonPath("$.total").value(55_000));
+        assertThat(count("""
+                SELECT count(*) FROM audit_log
+                WHERE module = 'order_discounts' AND action = 'DELETE' AND record_id = ?
+                  AND employee_id = %d AND old_value ->> 'amount' = '10000'
+                  AND old_value ->> 'reason' = 'Khách quen' AND new_value IS NULL
+                  AND created_at IS NOT NULL
+                """.formatted(managerId), String.valueOf(discountId))).isEqualTo(1);
     }
 
     private static String s(Object o) {

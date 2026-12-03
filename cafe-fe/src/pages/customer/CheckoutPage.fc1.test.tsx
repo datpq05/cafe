@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { http, HttpResponse } from 'msw';
@@ -47,7 +47,7 @@ it('giỏ có tùy chọn lấy tổng từ quote, không cộng giá biến th�
   expect(screen.getByRole('button', { name: 'Tiếp tục đặt món' })).toHaveProperty('disabled', false);
 });
 
-it('báo giá mã/điểm trước khi đặt, gửi cùng optionValueIds, expectedTotal, giờ lấy và tên ly', async () => {
+it('báo giá mã/điểm trước khi đặt và không gửi giờ lấy hoặc tên ly', async () => {
   cart();
   login();
   const quotes: CartQuoteRequest[] = [];
@@ -71,9 +71,8 @@ it('báo giá mã/điểm trước khi đặt, gửi cùng optionValueIds, expec
   const user = userEvent.setup();
   await user.type(screen.getByLabelText('Mã ưu đãi'), ' CAFE10 ');
   await user.type(screen.getByLabelText('Dùng X điểm'), '10');
-  await user.type(screen.getByLabelText('Tên ghi trên ly'), ' My ');
-  // datetime-local values represent the explicitly labelled Vietnam timezone.
-  fireEvent.change(screen.getByLabelText('Giờ lấy món (giờ Việt Nam)'), { target: { value: '2099-12-03T12:00' } });
+  expect(screen.queryByLabelText('Tên ghi trên ly')).toBeNull();
+  expect(screen.queryByLabelText('Giờ lấy món (giờ Việt Nam)')).toBeNull();
   await waitFor(() => expect(quotes.at(-1)).toMatchObject({ promotionCode: 'CAFE10', points: 10 }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt món' })).toHaveProperty('disabled', false));
   expect(authorization).toBe('Bearer customer-fc1');
@@ -81,9 +80,10 @@ it('báo giá mã/điểm trước khi đặt, gửi cùng optionValueIds, expec
   expect(await screen.findByText('Xác nhận & Thanh toán đơn A017')).toBeTruthy();
   expect(payload).toMatchObject({
     channel: 'TAKEAWAY', promotionCode: 'CAFE10', points: 10, expectedTotal: 56000,
-    cupName: 'My', pickupAt: '2099-12-03T12:00:00+07:00',
     items: [{ variantId: 42, quantity: 1, optionValueIds: [18] }],
   });
+  expect(payload).not.toHaveProperty('cupName');
+  expect(payload).not.toHaveProperty('pickupAt');
   expect(key).toMatch(/^[0-9a-f-]{36}$/);
 });
 
@@ -130,9 +130,8 @@ it('bắt buộc nhập số điện thoại khi đặt món vãng lai', async (
   expect(createdCount).toBe(0);
 });
 
-it('QR báo giá đúng kênh tại chỗ và không gửi giờ lấy hoặc tên trên ly', async () => {
+it('tại chỗ báo giá đúng kênh, không gửi bàn, giờ lấy hoặc tên trên ly', async () => {
   cart();
-  useCustomerSession.getState().setQrTable({ qrToken: 'qr-fc1', code: 'B01', area: 'Tầng 1' });
   let requestBody: CartQuoteRequest | undefined;
   let payload: Record<string, unknown> | undefined;
   server.use(
@@ -147,13 +146,15 @@ it('QR báo giá đúng kênh tại chỗ và không gửi giờ lấy hoặc t�
     }),
   );
   show();
+  await userEvent.click(screen.getByRole('button', { name: 'Tại chỗ' }));
   expect(screen.queryByLabelText('Giờ lấy món (giờ Việt Nam)')).toBeNull();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Xác nhận đặt món' })).toHaveProperty('disabled', false));
   expect(requestBody?.channel).toBe('DINE_IN');
   await userEvent.type(screen.getByLabelText(/Số điện thoại/), '0901234567');
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận đặt món' }));
   await screen.findByText('Xác nhận & Thanh toán đơn A018');
-  expect(payload).toMatchObject({ channel: 'DINE_IN', qrToken: 'qr-fc1', guestPhone: '0901234567' });
+  expect(payload).toMatchObject({ channel: 'DINE_IN', guestPhone: '0901234567' });
+  expect(payload).not.toHaveProperty('qrToken');
   expect(payload).not.toHaveProperty('pickupAt');
   expect(payload).not.toHaveProperty('cupName');
 });

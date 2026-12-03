@@ -6,15 +6,11 @@ import { z } from 'zod';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   Button,
-  ConfirmDialog,
   ErrorState,
-  Input,
   Modal,
   MoneyInput,
-  PinDialog,
   Skeleton,
   Tabs,
-  type PinSubmitPayload,
 } from '../../components/ui';
 import { posService } from '../../services/pos.service';
 import { ApiRequestError } from '../../services/http';
@@ -22,11 +18,13 @@ import { publicOrderService } from '../../services/publicOrder.service';
 import type { PaymentProvider, VnpayCreateResponse } from '../../types/customer';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
+import { formatDateTime } from '../../utils/datetime';
 import { useSession } from '../../stores/session';
 import type { CustomerProfile } from '../../types/customer';
 import type { PosOrderResponse } from '../../types/pos';
 import { paymentStatusLabel } from '../../utils/labels';
 import { calculateChange } from '../../features/pos/change';
+import { rememberPosPayment } from '../../utils/posPaymentReturn';
 
 type PayTab = 'CASH' | PaymentProvider;
 
@@ -38,18 +36,16 @@ export function PosPayPage() {
 
   const [tab, setTab] = useState<PayTab>('CASH');
   const [tendered, setTendered] = useState(0);
+  const [cashInputVersion, setCashInputVersion] = useState(0);
   const [validMoney, setValidMoney] = useState(true);
   const [gatewayAmountOverride, setGatewayAmountOverride] = useState<number | null>(null);
   const [validGatewayAmount, setValidGatewayAmount] = useState(true);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState('');
   const [gatewayInfo, setGatewayInfo] = useState<VnpayCreateResponse | null>(null);
-  const [discountOpen, setDiscountOpen] = useState(false);
-  const [discountAmount, setDiscountAmount] = useState(10_000);
-  const [discountReason, setDiscountReason] = useState('');
-  const [pinError, setPinError] = useState('');
   const [printOpen, setPrintOpen] = useState(false);
   const [benefitsOpen, setBenefitsOpen] = useState(false);
+  const [paymentStep, setPaymentStep] = useState<'benefits' | 'payment'>('benefits');
   const [benefitsBusy, setBenefitsBusy] = useState(false);
   const canEditBenefits = useSession((s) => s.session?.employee.permissions.includes('ORDER_CREATE') ?? false);
 
@@ -111,6 +107,9 @@ export function PosPayPage() {
   const hasRemaining = invoiceQuery.data?.remainingAmount != null;
   const remaining = invoiceQuery.data?.remainingAmount ?? 0;
   const changeDue = calculateChange(tendered, remaining);
+  const cashSuggestions = [...new Set([10_000, 20_000, 50_000, 100_000, 200_000, 500_000]
+    .map(unit => Math.ceil(remaining / unit) * unit)
+    .filter(amount => amount > remaining && Number.isSafeInteger(amount)))].sort((a, b) => a - b);
   const gateways = gatewaysQuery.data ?? [];
   const gatewayAmount = gatewayAmountOverride ?? remaining;
 
@@ -161,6 +160,9 @@ export function PosPayPage() {
 
   async function handleStartGateway(provider: PaymentProvider) {
     if (!hasRemaining || benefitsBusy || payingRef.current || gatewayOutOfRange || !validGatewayAmount || gatewayAmount <= 0) return;
+    // Mở trong thao tác click để tránh trình duyệt chặn popup sau lời gọi API bất đồng bộ.
+    const momoWindow = provider === 'MOMO' ? window.open('', '_blank') : null;
+    if (momoWindow) momoWindow.opener = null;
     payingRef.current = true;
     setPaying(true);
     setPayError('');
@@ -173,7 +175,18 @@ export function PosPayPage() {
           : await posService.createVnpay(orderId, 'POS-1', key, amountArg);
       gatewayKeyRef.current[provider] = createIdempotencyKey();
       setGatewayInfo({ ...res, provider: res.provider ?? provider });
+      if (provider === 'MOMO' && res.txnRef) rememberPosPayment(res.txnRef, orderId);
+      if (momoWindow && !momoWindow.closed) {
+        try {
+          if (res.paymentUrl) momoWindow.location.replace(res.paymentUrl);
+          else momoWindow.close();
+        } catch {
+          // Giao dịch đã tạo; giữ liên kết thủ công thay vì báo tạo giao dịch thất bại.
+          momoWindow.close();
+        }
+      }
     } catch (err) {
+      if (momoWindow && !momoWindow.closed) momoWindow.close();
       const gwName = provider === 'MOMO' ? 'MoMo' : 'VNPAY';
       setPayError(err instanceof Error ? err.message : `Không tạo được mã ${gwName}.`);
     } finally {
@@ -200,32 +213,6 @@ export function PosPayPage() {
     } finally {
       payingRef.current = false;
       setPaying(false);
-    }
-  }
-
-  async function handleDiscountPin(payload: PinSubmitPayload) {
-    if (!discountReason.trim()) {
-      setPinError('Nhập lý do giảm giá trước khi xác nhận.');
-      return;
-    }
-    setPinError('');
-    try {
-      const approval = await posService.approvePin({
-        employeeCode: payload.employeeCode ?? '',
-        pin: payload.pin,
-        permission: 'ORDER_DISCOUNT',
-        target: `Giảm giá đơn ${order.code}`,
-      });
-      await posService.addManualDiscount(orderId, {
-        amount: discountAmount,
-        reason: discountReason.trim(),
-        approvalToken: approval.approvalToken,
-      });
-      setDiscountOpen(false);
-      await qc.invalidateQueries({ queryKey: ['pos-order', orderId] });
-      await qc.invalidateQueries({ queryKey: ['pos-invoice', orderId] });
-    } catch (err) {
-      setPinError(err instanceof Error ? err.message : 'Duyệt PIN giảm giá không thành công.');
     }
   }
 
@@ -262,17 +249,6 @@ export function PosPayPage() {
             <span>Giảm giá</span>
             <span className="num ok">-{formatVnd(order.discountAmount)}</span>
           </div>
-          {canEditBenefits && (
-            <>
-              <button type="button" className="btn" disabled={benefitsBusy} aria-expanded={benefitsOpen} onClick={() => setBenefitsOpen(!benefitsOpen)}>
-                Khách hàng & ưu đãi
-              </button>
-              {benefitsOpen && (
-                <OrderBenefits order={order} onBusy={setBenefitsBusy}
-                  blocked={paying || !!gatewayInfo || order.paymentStatus === 'PENDING' || order.paymentStatus === 'PAID' || order.status === 'CANCELLED' || order.status === 'COMPLETED'} />
-              )}
-            </>
-          )}
           <div className="sb">
             <span>Đã thu</span>
             <span className="num">{paidSoFar == null ? '—' : formatVnd(paidSoFar)}</span>
@@ -283,19 +259,33 @@ export function PosPayPage() {
             <b className="num" style={{ fontSize: 34 }}>{hasRemaining ? formatVnd(remaining) : '—'}</b>
           </div>
           {invoiceQuery.isPending ? <p role="status">Đang tải số tiền thanh toán...</p> : invoiceQuery.isError ? <ErrorState description={invoiceQuery.error.message} onRetry={() => void invoiceQuery.refetch()} /> : !hasRemaining && <p role="alert">Máy chủ chưa cung cấp số tiền còn phải thu đã đối soát. Không thể thu tiền; vui lòng liên hệ quản trị viên.</p>}
-          {order.paymentStatus !== 'PAID' && (
-            <button type="button" className="btn" disabled={benefitsBusy} onClick={() => setDiscountOpen(true)}>
-              Giảm giá tay (PIN)
-            </button>
-          )}
           <button type="button" className="btn" onClick={() => setPrintOpen(true)}>
             Xem & In hóa đơn (80mm)
           </button>
         </section>
 
-        {order.paymentStatus !== 'PAID' && (
+        {order.paymentStatus !== 'PAID' && paymentStep === 'benefits' && (
           <section className="card col">
-            <h3>Hình thức</h3>
+            <h3>1. Khách hàng & ưu đãi</h3>
+            <p className="mut">Chọn khách hàng và áp dụng ưu đãi nếu có trước khi thu tiền. Khách lẻ có thể tiếp tục mà không chọn.</p>
+            {canEditBenefits && (
+              <button type="button" className="btn" disabled={benefitsBusy || paying} onClick={() => setBenefitsOpen(true)}>
+                Khách hàng & ưu đãi
+              </button>
+            )}
+            <button type="button" className="btn a full" disabled={benefitsBusy || paying || benefitsOpen}
+              onClick={() => setPaymentStep('payment')}>
+              Tiếp tục thanh toán
+            </button>
+          </section>
+        )}
+        {order.paymentStatus !== 'PAID' && paymentStep === 'payment' && (
+          <section className="card col">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3>2. Hình thức thanh toán</h3>
+              <button type="button" className="btn s" disabled={paying || !!gatewayInfo || order.paymentStatus === 'PENDING'}
+                onClick={() => setPaymentStep('benefits')}>Quay lại ưu đãi</button>
+            </div>
             <Tabs activeId={tab} onChange={(v) => selectTab(v as PayTab)} items={tabItems} />
 
             {tab === 'CASH' ? (
@@ -306,7 +296,17 @@ export function PosPayPage() {
                     <Link className="underline" to="/pos/open-shift">Mở ca</Link>
                   </p>
                 )}
-                <MoneyInput label="Tiền khách đưa" value={tendered} onChange={setTendered} onValidityChange={setValidMoney} />
+                <MoneyInput key={cashInputVersion} label="Tiền khách đưa" value={tendered} onChange={setTendered} onValidityChange={setValidMoney} />
+                {hasRemaining && remaining > 0 && (
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Chọn nhanh tiền khách đưa">
+                    {[remaining, ...cashSuggestions].map((amount, index) => (
+                      <button key={amount} type="button" className="btn s" disabled={paying}
+                        onClick={() => { setTendered(amount); setCashInputVersion(version => version + 1); }}>
+                        {index === 0 ? `Vừa đủ · ${formatVnd(amount)}` : formatVnd(amount)}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="sb">
                   <h2>Tiền thối lại</h2>
                   <b className="num ok" style={{ fontSize: 34 }}>{hasRemaining ? formatVnd(changeDue) : '—'}</b>
@@ -379,22 +379,10 @@ export function PosPayPage() {
         )}
       </div>
 
-      <PinDialog
-        open={discountOpen}
-        requireEmployeeCode
-        title="Duyệt giảm giá tay"
-        description="Nhập mã nhân viên và PIN quản lý có quyền ORDER_DISCOUNT."
-        error={pinError}
-        onCancel={() => setDiscountOpen(false)}
-        onSubmit={(p) => void handleDiscountPin(p)}
-      />
-
-      {discountOpen && (
-        <Modal open title="Thông tin giảm giá tay" onClose={() => setDiscountOpen(false)}>
-          <div className="grid gap-3">
-            <MoneyInput label="Số tiền giảm" value={discountAmount} onChange={setDiscountAmount} />
-            <Input label="Lý do giảm giá" value={discountReason} onChange={(e) => setDiscountReason(e.target.value)} />
-          </div>
+      {benefitsOpen && (
+        <Modal open title="Khách hàng & ưu đãi" loading={benefitsBusy} onClose={() => setBenefitsOpen(false)}>
+          <OrderBenefits order={order} onBusy={setBenefitsBusy}
+            blocked={paying || !!gatewayInfo || order.paymentStatus === 'PENDING' || order.paymentStatus === 'PAID' || order.status === 'CANCELLED' || order.status === 'COMPLETED'} />
         </Modal>
       )}
 
@@ -405,19 +393,31 @@ export function PosPayPage() {
           onClose={() => setPrintOpen(false)}
           footer={<Button variant="primary" onClick={() => window.print()}>In hóa đơn 80mm</Button>}
         >
-          <div className="receipt-80mm grid gap-2 text-xs font-mono">
-            <p className="text-center font-bold">ARTISAN CAFE</p>
-            <p>Đơn: {order.code}</p>
+          <div className="receipt-80mm pos-print-receipt mx-auto w-full max-w-[72mm] bg-white px-2 py-4 font-mono text-[12px] leading-relaxed text-black">
+            <header className="border-b border-dashed border-black pb-3 text-center">
+              <p className="text-lg font-bold tracking-widest">ARTISAN CAFE</p>
+              <p className="mt-1 font-bold">{order.paymentStatus === 'PAID' ? 'HÓA ĐƠN THANH TOÁN' : 'PHIẾU TẠM TÍNH'}</p>
+            </header>
+            <div className="space-y-1 border-b border-dashed border-black py-3">
+              <div className="flex justify-between gap-2"><span>Mã đơn</span><strong>{order.code}</strong></div>
+              {order.createdAt && <div className="flex justify-between gap-2"><span>Ngày tạo</span><span>{formatDateTime(order.createdAt)}</span></div>}
+              <div className="flex justify-between gap-2"><span>Hình thức</span><span>{order.channel === 'DINE_IN' ? 'Tại quán' : 'Mang đi'}</span></div>
+            </div>
+            <div className="flex justify-between border-b border-dashed border-black py-2 font-bold"><span>Món / SL</span><span>Thành tiền</span></div>
             {order.items.map((item) => (
-              <div key={item.id} className="flex justify-between">
-                <span>{item.quantity}x {item.productName} ({item.variantName})</span>
-                <span>{formatVnd(item.lineTotal)}</span>
+              <div key={item.id} className="flex justify-between gap-3 py-1">
+                <span className="min-w-0 break-words">{item.quantity} × {item.productName} ({item.variantName})</span>
+                <span className="shrink-0">{formatVnd(item.lineTotal)}</span>
               </div>
             ))}
-            <div className="flex justify-between border-t pt-1 font-bold">
-              <span>Tổng thanh toán</span>
-              <span>{formatVnd(order.total)}</span>
+            <div className="mt-2 space-y-1 border-t border-dashed border-black pt-2">
+              <div className="flex justify-between gap-2"><span>Tạm tính</span><span>{formatVnd(order.subtotal)}</span></div>
+              <div className="flex justify-between gap-2"><span>Giảm giá</span><span>-{formatVnd(order.discountAmount)}</span></div>
+              <div className="flex justify-between gap-2 border-t border-black pt-2 text-sm font-bold">
+                <span>TỔNG CỘNG</span><span>{formatVnd(order.total)}</span>
+              </div>
             </div>
+            <p className="mt-4 border-t border-dashed border-black pt-3 text-center">Cảm ơn quý khách!<br />Hẹn gặp lại.</p>
           </div>
         </Modal>
       )}
@@ -433,8 +433,8 @@ function OrderBenefits({ order, blocked, onBusy }: {
   const qc = useQueryClient();
   const [phone, setPhone] = useState('');
   const [search, setSearch] = useState('');
-  // Danh sách khách hiện như cũ; đóng lại sau khi đã gắn khách, mở lại khi tìm hoặc tạo khách.
-  const [showResults, setShowResults] = useState(true);
+  // Chỉ hiện danh sách khi nhân viên chủ động tìm.
+  const [showResults, setShowResults] = useState(false);
   const [fullName, setFullName] = useState('');
   const emailForm = useForm<{ email: string }>({
     resolver: zodResolver(z.object({ email: z.union([z.literal(''), z.email('Email không hợp lệ.')]) })),
@@ -450,9 +450,11 @@ function OrderBenefits({ order, blocked, onBusy }: {
   const [voucher, setVoucher] = useState('');
   const [points, setPoints] = useState('');
   const [confirmation, setConfirmation] = useState<'points' | 'voucher' | 'promotion' | 'customer' | null>(null);
+  const [section, setSection] = useState<'customer' | 'promotion' | 'loyalty'>('customer');
   const customers = useQuery({
     queryKey: ['pos-customers', search],
     queryFn: ({ signal }) => posService.searchCustomers(search, signal),
+    enabled: showResults,
   });
   const linkedCustomers = useQuery({
     queryKey: ['pos-customers', ''],
@@ -538,6 +540,11 @@ function OrderBenefits({ order, blocked, onBusy }: {
 
   return (
     <div className="col">
+      <div className="seg w-full" role="group" aria-label="Khách hàng và ưu đãi">
+        <button type="button" aria-pressed={section === 'customer'} onClick={() => setSection('customer')}>Khách hàng</button>
+        <button type="button" aria-pressed={section === 'promotion'} onClick={() => setSection('promotion')}>Khuyến mãi</button>
+        <button type="button" aria-pressed={section === 'loyalty'} onClick={() => setSection('loyalty')}>Điểm & phiếu</button>
+      </div>
       {order.customerId ? (
         <div className="opt">
           <b>{customer?.fullName ?? `Khách #${order.customerId}`}</b>
@@ -569,6 +576,7 @@ function OrderBenefits({ order, blocked, onBusy }: {
             ))}
             {pointsUsed > 0 && <div className="sb"><span>Đã đổi {pointsUsed} điểm</span><span className="num ok">-{formatVnd(invoice.data.pointsDiscount)}</span></div>}
           </>}
+      <div className="col" style={{ display: section === 'customer' ? undefined : 'none' }}>
       <label className="f">Số điện thoại khách
         <input className="in" type="tel" value={phone} onChange={e => setPhone(e.target.value)} />
       </label>
@@ -588,6 +596,9 @@ function OrderBenefits({ order, blocked, onBusy }: {
             ))}
       <label className="f">Tên khách mới
         <input className="in" value={fullName} onChange={e => setFullName(e.target.value)} />
+      </label>
+      <label className="f">Số điện thoại khách mới
+        <input className="in" type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} />
       </label>
       <label className="f">Email khách mới (không bắt buộc)
         <input className="in" type="email" {...emailForm.register('email')} />
@@ -615,7 +626,8 @@ function OrderBenefits({ order, blocked, onBusy }: {
         setFullName('');
         emailForm.reset();
       }))()}>Tạo khách</button>
-      <hr className="hr" />
+      </div>
+      <div className="col" style={{ display: section === 'promotion' ? undefined : 'none' }}>
       <h3>Mã ưu đãi</h3>
       <label className="f">Mã ưu đãi
         <input className="in" value={code} onChange={e => setCode(e.target.value)} />
@@ -633,6 +645,8 @@ function OrderBenefits({ order, blocked, onBusy }: {
                 Chọn {p.name} · giảm dự kiến {formatVnd(p.estimatedDiscount)}{p.best ? ' · Tốt nhất' : ''}{p.stackable ? ' · Dùng chung ưu đãi hạng' : ' · Không dùng chung ưu đãi hạng'}
               </button>
             )))}
+      </div>
+      <div className="col" style={{ display: section === 'loyalty' ? undefined : 'none' }}>
       <label className="f">Số điểm đổi
         <input className="in" type="number" min="1" step="1" value={points} onChange={e => setPoints(e.target.value)} />
       </label>
@@ -642,11 +656,24 @@ function OrderBenefits({ order, blocked, onBusy }: {
         <input className="in" value={voucher} onChange={e => setVoucher(e.target.value)} placeholder="Mã UUID trên phiếu quà" />
       </label>
       <button type="button" className="btn" disabled={disabled || !order.customerId || !voucherValid} onClick={() => setConfirmation('voucher')}>Áp phiếu quà</button>
-      <ConfirmDialog open={confirmation !== null}
+      </div>
+      <Modal open={confirmation !== null} role="alertdialog"
         title={confirmation === 'points' ? 'Xác nhận đổi điểm' : confirmation === 'voucher' ? 'Sử dụng phiếu quà' : confirmation === 'customer' ? 'Gỡ khách khỏi đơn' : 'Gỡ khuyến mãi'}
-        description={confirmation === 'points' ? `Đổi ${points} điểm cho đơn này? Không thể gỡ điểm đã đổi.` : 'Xác nhận cập nhật ưu đãi trên đơn? Tổng tiền sẽ do máy chủ tính lại.'}
-        confirmLabel={confirmation === 'points' ? 'Xác nhận đổi điểm' : 'Xác nhận'}
-        loading={action.isPending} onConfirm={confirm} onCancel={() => { if (!action.isPending) setConfirmation(null); }} />
+        description={confirmation === 'points'
+          ? `Đổi ${points} điểm cho đơn này? Điểm đã đổi không thể gỡ trừ khi hủy đơn.`
+          : confirmation === 'voucher' ? 'Phiếu quà sẽ được áp dụng vào đơn và tổng tiền sẽ được tính lại.'
+            : confirmation === 'customer' ? 'Gỡ khách hàng khỏi đơn? Các ưu đãi liên quan sẽ được tính lại.'
+              : 'Gỡ khuyến mãi đang áp dụng? Tổng tiền của đơn sẽ được tính lại.'}
+        loading={action.isPending} onClose={() => { if (!action.isPending) setConfirmation(null); }}
+        footer={<>
+          <Button variant="secondary" disabled={action.isPending} onClick={() => setConfirmation(null)}>Quay lại</Button>
+          <Button variant={confirmation === 'promotion' || confirmation === 'customer' ? 'danger' : 'primary'}
+            loading={action.isPending} onClick={confirm}>
+            {confirmation === 'points' ? 'Xác nhận đổi điểm' : confirmation === 'voucher' ? 'Áp phiếu quà' : confirmation === 'customer' ? 'Gỡ khách' : 'Gỡ khuyến mãi'}
+          </Button>
+        </>}>
+        <p className="text-sm text-[var(--color-text-muted)]">Vui lòng kiểm tra thông tin trước khi xác nhận.</p>
+      </Modal>
     </div>
   );
 }

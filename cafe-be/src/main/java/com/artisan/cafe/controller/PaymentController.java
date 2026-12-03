@@ -1,6 +1,7 @@
 package com.artisan.cafe.controller;
 
 import com.artisan.cafe.configuration.IdempotencyRequest;
+import com.artisan.cafe.configuration.CurrentUser;
 import com.artisan.cafe.dto.request.CreatePaymentRequest;
 import com.artisan.cafe.dto.request.ManualDiscountRequest;
 import com.artisan.cafe.dto.request.RefundRequest;
@@ -48,7 +49,10 @@ public class PaymentController {
     public ResponseEntity<?> refund(IdempotencyRequest key, @PathVariable long id,
                                     @Valid @RequestBody RefundRequest request,
                                     HttpServletRequest http) throws Throwable {
-        return idempotency.execute(key, service::requirePayment,
+        return idempotency.execute(key, () -> {
+                    service.requirePayment();
+                    CurrentUser.requirePermission("ORDER_REFUND");
+                },
                 () -> ResponseEntity.status(HttpStatus.CREATED)
                         .body(refundService.refund(id, request, http.getRemoteAddr())));
     }

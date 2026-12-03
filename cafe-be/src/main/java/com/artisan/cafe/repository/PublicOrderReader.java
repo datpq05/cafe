@@ -41,7 +41,7 @@ public class PublicOrderReader {
                                    LIMIT 3
                                ) END AS item_names
                         FROM orders o
-                        WHERE o.channel = 'TAKEAWAY' AND o.business_date = business_date()
+                        WHERE o.queue_number IS NOT NULL AND o.business_date = business_date()
                           AND o.status IN ('READY', 'CONFIRMED', 'PREPARING')
                         ORDER BY o.queue_number""")
                 .query(rs -> {

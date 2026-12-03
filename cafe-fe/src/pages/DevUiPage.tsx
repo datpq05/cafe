@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Avatar, Badge, Button, Card, Checkbox, ConfirmDialog, Drawer, EmptyState, ErrorState,
-  Input, Modal, MoneyInput, Pagination, PinDialog, Select, Skeleton, Switch, Table, Tabs, Toast,
+  Input, Modal, MoneyInput, Pagination, Select, Skeleton, Switch, Table, Tabs, Toast,
 } from '../components/ui';
 
 const drinks = ['Cà phê sữa', 'Trà đào'];
@@ -15,7 +15,7 @@ function Gallery() {
   const [available, setAvailable] = useState(true);
   const [tab, setTab] = useState('hot');
   const [page, setPage] = useState(0);
-  const [dialog, setDialog] = useState<'modal' | 'drawer' | 'confirm' | 'pin' | null>(null);
+  const [dialog, setDialog] = useState<'modal' | 'drawer' | 'confirm' | null>(null);
   const [showToast, setShowToast] = useState(true);
   const close = () => setDialog(null);
 
@@ -46,7 +46,6 @@ function Gallery() {
         <Button onClick={() => setDialog('modal')}>Mở hộp thoại</Button>
         <Button onClick={() => setDialog('drawer')}>Mở ngăn kéo</Button>
         <Button onClick={() => setDialog('confirm')}>Mở xác nhận</Button>
-        <Button onClick={() => setDialog('pin')}>Nhập PIN</Button>
         <Button onClick={() => setShowToast(true)}>Hiện thông báo</Button>
       </div>
       {showToast && <Toast message="Đã cập nhật món mẫu" onClose={() => setShowToast(false)} />}
@@ -54,7 +53,6 @@ function Gallery() {
       <Drawer open={dialog === 'drawer'} title="Đơn hiện tại" onClose={close}>{drinks[1]}</Drawer>
       <ConfirmDialog open={dialog === 'confirm'} title="Hủy món?" description="Xác nhận hủy món mẫu."
         onCancel={close} onConfirm={close} />
-      <PinDialog open={dialog === 'pin'} onCancel={close} onSubmit={close} />
     </main>
   );
 }

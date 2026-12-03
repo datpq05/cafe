@@ -21,8 +21,19 @@ tự chạy migration (Flyway, `db-migrate`) và nạp dữ liệu mẫu một l
 - Chủ sở hữu lược đồ: `CAFE_DB_USER`/`CAFE_DB_PASSWORD` (mặc định `cafe`/`cafe`) — dùng cho Flyway và DBeaver.
 - Tài khoản ứng dụng: `CAFE_APP_DB_USER`/`CAFE_APP_DB_PASSWORD` (`cafe_be_app`) — backend dùng khi chạy, quyền hạn chế.
 
-Chạy backend với profile `dev` để có tài khoản thử cho nhân viên mẫu (`nv01` đến `nv10`, mật khẩu là
-`CAFE_DEV_PASSWORD`).
+Dữ liệu mẫu cho môi trường phát triển có năm tài khoản; mật khẩu ban đầu trùng tên đăng nhập:
+
+| Vai trò | Tên đăng nhập | Mật khẩu |
+|---|---|---|
+| Chủ quán | `admin` | `admin` |
+| Quản lý | `manager` | `manager` |
+| Thu ngân | `cashier` | `cashier` |
+| Pha chế | `barista` | `barista` |
+| Phục vụ | `server` | `server` |
+
+Không dùng các tài khoản và mật khẩu mẫu này trong production. Seed chỉ chạy khi database trống;
+thay đổi seed không tự cập nhật tài khoản trong database đã có dữ liệu. PIN không được đặt sẵn.
+Ở profile `dev`, `CAFE_DEV_PASSWORD` vẫn chỉ dùng để khởi tạo nhân viên khác chưa có mật khẩu.
 
 Dừng, giữ dữ liệu:
 

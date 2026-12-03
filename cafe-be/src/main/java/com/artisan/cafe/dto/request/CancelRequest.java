@@ -6,7 +6,7 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Hủy món hoặc hủy đơn; món đã pha cần {@code approvalToken} của người có quyền ORDER_CANCEL (D12). */
+/** Hủy món hoặc hủy đơn; món đã pha yêu cầu quyền ORDER_CANCEL trực tiếp. */
 @Getter
 @Setter
 public class CancelRequest {

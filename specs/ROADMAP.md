@@ -2,6 +2,15 @@
 
 ## 1. Luồng nghiệp vụ
 
+> Quyết định mới của chủ dự án: quán không xếp bàn. Đơn tại quán và mang đi đều
+> nhận số gọi để khách nhận món tại quầy. Bỏ các chức năng bàn khỏi giao diện;
+> dữ liệu và API bàn cũ được giữ để tương thích lịch sử. Quyết định này thay thế
+> các mô tả chọn bàn/QR bàn trong tài liệu lịch sử bên dưới.
+>
+> Quyết định mới của chủ dự án: bỏ bước duyệt bằng PIN. Các thao tác nhạy cảm chỉ
+> được thực hiện bởi nhân viên đang đăng nhập có quyền trực tiếp tương ứng và vẫn
+> phải ghi nhật ký; quyết định này thay thế D12 và các yêu cầu PIN lịch sử bên dưới.
+
 **Tại chỗ.** Nhân viên hoặc khách quét QR tạo đơn gắn bàn → xác nhận → pha chế → sẵn sàng → phục vụ → thu tiền →
 hoàn thành, bàn chuyển chờ dọn. Được trả sau.
 

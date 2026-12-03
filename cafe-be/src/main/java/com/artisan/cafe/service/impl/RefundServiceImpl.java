@@ -90,8 +90,7 @@ public class RefundServiceImpl implements RefundService {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @PreAuthorize("hasAuthority('ORDER_PAYMENT')")
     public PaymentRefundResponse refund(long paymentId, RefundRequest request, String clientIp) {
-        long employeeId = CurrentUser.employeeId()
-                .orElseThrow(() -> new AccessDeniedException("Cần tài khoản nhân viên"));
+        long employeeId = CurrentUser.requirePermission(REFUND_PERMISSION);
         PaymentProvider provider = txNew.execute(status -> {
             Payment payment = payments.findById(paymentId)
                     .orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
@@ -112,7 +111,7 @@ public class RefundServiceImpl implements RefundService {
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy giao dịch"));
 
         validateRefundable(order, payment, request);
-        long approverId = approvals.consume(request.getApprovalToken(), REFUND_PERMISSION, "payment:" + paymentId);
+        long approverId = CurrentUser.requirePermission(REFUND_PERMISSION);
 
         Long shiftId = null;
         if (request.getMethod() == PaymentMethod.CASH) {
@@ -150,7 +149,7 @@ public class RefundServiceImpl implements RefundService {
                         "Giao dịch đang có yêu cầu hoàn chưa hoàn tất hoặc cần xử lý");
             }
             long alreadyRefunded = validateRefundable(order, payment, request);
-            long approverId = approvals.consume(request.getApprovalToken(), REFUND_PERMISSION, "payment:" + paymentId);
+            long approverId = CurrentUser.requirePermission(REFUND_PERMISSION);
             boolean fullRefund = alreadyRefunded + request.getAmount() == payment.getAmount();
             String staffUser = employees.findById(employeeId).map(e -> e.getUsername() != null ? e.getUsername() : e.getCode())
                     .orElse("staff");

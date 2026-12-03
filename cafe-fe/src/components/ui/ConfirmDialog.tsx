@@ -9,6 +9,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'primary' | 'danger';
   loading?: boolean;
+  error?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -24,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel = 'Hủy',
   variant = 'primary',
   loading = false,
+  error,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -36,6 +38,7 @@ export function ConfirmDialog({
       onClose={onCancel}
       loading={loading}
     >
+      {error && <p role="alert">{error}</p>}
       <div className="row">
         <Button className="btn" variant="secondary" onClick={onCancel} disabled={loading}>
           {cancelLabel}

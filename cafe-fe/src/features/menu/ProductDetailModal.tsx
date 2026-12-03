@@ -97,9 +97,8 @@ function ProductDetails({ product, onClose, onAdd, onRequireLogin }: Props) {
 }
 
 function QuoteAdd({ product, line, onAdd }: { product: MenuProduct; line: CartLine; onAdd: Props['onAdd'] }) {
-  const qrTable = useCustomerSession(state => state.qrTable);
   const valid = optionsValid(product, line.optionIds) && !!line.variantId && product.status === 'ACTIVE' && product.availableForSale !== false;
-  const quote = useQuote({ channel: qrTable ? 'DINE_IN' : 'TAKEAWAY', items: quoteItems([line]) }, valid);
+  const quote = useQuote({ channel: 'TAKEAWAY', items: quoteItems([line]) }, valid);
   return <div className="col grow" aria-live="polite">
     {!optionsValid(product, line.optionIds) && <p className="note">Vui lòng chọn đủ các nhóm bắt buộc.</p>}
     {quote.error && <p role="alert">{quote.error.message}</p>}
