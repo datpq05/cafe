@@ -6,6 +6,7 @@ import com.artisan.cafe.dto.response.PageResponse;
 import com.artisan.cafe.dto.response.PaymentReviewEventResponse;
 import com.artisan.cafe.dto.response.VnpayIpnResponse;
 import com.artisan.cafe.service.PaymentGateway.GatewayQueryResult;
+import com.artisan.cafe.service.PaymentGateway.GatewayNotification;
 import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Optional;
@@ -35,7 +36,13 @@ public interface GatewayResultService {
                              boolean signatureValid, String responseCode, Map<String, Object> payload);
 
     String applyQueryResult(PaymentProvider provider, GatewayEventKind kind, String txnRef,
-                            GatewayQueryResult queryResult, Map<String, String> rawParams);
+                             GatewayQueryResult queryResult, Map<String, String> rawParams);
+
+    String applySignedFailure(PaymentProvider provider, GatewayEventKind kind, GatewayNotification notification);
+
+    String applyTrustedSignedVnpayReturn(GatewayNotification notification);
+
+    void recordQueryUncertain(PaymentProvider provider, GatewayEventKind kind, String txnRef, long paymentId);
 
     boolean applyExpiryQuery(long paymentId, GatewayQueryResult queryResult);
 

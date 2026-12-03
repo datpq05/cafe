@@ -63,6 +63,7 @@ public class AppProperties {
         private String feReturnUrl = "http://localhost:5173/payment-result";
         private long minAmount = 5_000L;
         private long maxAmount = 1_000_000_000L;
+        private boolean trustSignedReturn = false;
 
         public boolean isConfigured() {
             return tmnCode != null && !tmnCode.isBlank() && hashSecret != null && !hashSecret.isBlank();

@@ -90,9 +90,17 @@ public class GatewayResultServiceImpl implements GatewayResultService {
         if (note.isSuccess()) {
             applySuccess(PaymentProvider.VNPAY, GatewayEventKind.IPN, order, payment, note.getExternalRef(),
                     note.getResponseCode(), note.getRawPayload());
+        } else if (note.isDefinitiveFailure()) {
+            if (payment.getStatus() == PaymentStatus.FAILED) {
+                saveEvent(PaymentProvider.VNPAY, GatewayEventKind.IPN, note.getTxnRef(), payment.getId(), true,
+                        note.getResponseCode(), GatewayEventOutcome.DUPLICATE, note.getRawPayload());
+            } else {
+                applyFailure(PaymentProvider.VNPAY, GatewayEventKind.IPN, order, payment,
+                        note.getResponseCode(), note.getRawPayload());
+            }
         } else {
-            applyFailure(PaymentProvider.VNPAY, GatewayEventKind.IPN, order, payment,
-                    note.getResponseCode(), note.getRawPayload());
+            saveEvent(PaymentProvider.VNPAY, GatewayEventKind.IPN, note.getTxnRef(), payment.getId(), true,
+                    note.getResponseCode(), GatewayEventOutcome.NEEDS_REVIEW, note.getRawPayload());
         }
         return new VnpayIpnResponse("00", "Confirm Success");
     }
@@ -138,9 +146,17 @@ public class GatewayResultServiceImpl implements GatewayResultService {
         if (note.isSuccess()) {
             applySuccess(PaymentProvider.MOMO, GatewayEventKind.IPN, order, payment, note.getExternalRef(),
                     note.getResponseCode(), note.getRawPayload());
+        } else if (note.isDefinitiveFailure()) {
+            if (payment.getStatus() == PaymentStatus.FAILED) {
+                saveEvent(PaymentProvider.MOMO, GatewayEventKind.IPN, note.getTxnRef(), payment.getId(), true,
+                        note.getResponseCode(), GatewayEventOutcome.DUPLICATE, note.getRawPayload());
+            } else {
+                applyFailure(PaymentProvider.MOMO, GatewayEventKind.IPN, order, payment,
+                        note.getResponseCode(), note.getRawPayload());
+            }
         } else {
-            applyFailure(PaymentProvider.MOMO, GatewayEventKind.IPN, order, payment,
-                    note.getResponseCode(), note.getRawPayload());
+            saveEvent(PaymentProvider.MOMO, GatewayEventKind.IPN, note.getTxnRef(), payment.getId(), true,
+                    note.getResponseCode(), GatewayEventOutcome.NEEDS_REVIEW, note.getRawPayload());
         }
         return MomoIpnStatus.APPLIED;
     }
@@ -173,6 +189,78 @@ public class GatewayResultServiceImpl implements GatewayResultService {
     public void recordRejectedEvent(PaymentProvider provider, GatewayEventKind kind, String txnRef, Long paymentId,
                                     boolean signatureValid, String responseCode, Map<String, Object> payload) {
         saveEvent(provider, kind, txnRef, paymentId, signatureValid, responseCode, GatewayEventOutcome.REJECTED, payload);
+    }
+
+    @Override
+    @Transactional
+    public void recordQueryUncertain(PaymentProvider provider, GatewayEventKind kind, String txnRef, long paymentId) {
+        saveEvent(provider, kind, txnRef, paymentId, false, "QUERY_ERROR",
+                GatewayEventOutcome.NEEDS_REVIEW, Map.of("reason", "QUERY_ERROR"));
+    }
+
+    @Override
+    @Transactional
+    public String applySignedFailure(PaymentProvider provider, GatewayEventKind kind, GatewayNotification note) {
+        if (!note.isSignatureValid() || !note.isDefinitiveFailure()) {
+            saveEvent(provider, kind, note.getTxnRef(), null, note.isSignatureValid(),
+                    note.getResponseCode(), GatewayEventOutcome.REJECTED, note.getRawPayload());
+            return "REJECTED";
+        }
+        Optional<Long> orderId = note.getTxnRef() == null ? Optional.empty()
+                : payments.findOrderIdByProviderTxnRef(note.getTxnRef());
+        if (orderId.isEmpty()) {
+            saveEvent(provider, kind, note.getTxnRef(), null, true,
+                    note.getResponseCode(), GatewayEventOutcome.REJECTED, note.getRawPayload());
+            return "NOT_FOUND";
+        }
+        Order order = orders.findForUpdate(orderId.get()).orElseThrow();
+        Payment payment = payments.findForUpdateByProviderTxnRef(note.getTxnRef()).orElseThrow();
+        if (payment.getProvider() != provider || payment.getAmount() != note.getAmountVnd()) {
+            saveEvent(provider, kind, note.getTxnRef(), payment.getId(), true,
+                    note.getResponseCode(), GatewayEventOutcome.REJECTED, note.getRawPayload());
+            return "REJECTED";
+        }
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            saveEvent(provider, kind, note.getTxnRef(), payment.getId(), true,
+                    note.getResponseCode(), GatewayEventOutcome.DUPLICATE, note.getRawPayload());
+            return payment.getStatus() == PaymentStatus.PAID ? "PAID" : "DUPLICATE";
+        }
+        applyFailure(provider, kind, order, payment, note.getResponseCode(), note.getRawPayload());
+        return "FAILED";
+    }
+
+    @Override
+    @Transactional
+    public String applyTrustedSignedVnpayReturn(GatewayNotification note) {
+        Map<String, Object> payload = new LinkedHashMap<>(note.getRawPayload());
+        payload.put("trustedSignedReturn", true);
+        if (!note.isSignatureValid() || !note.isSuccess()) {
+            saveEvent(PaymentProvider.VNPAY, GatewayEventKind.RETURN, note.getTxnRef(), null,
+                    note.isSignatureValid(), note.getResponseCode(), GatewayEventOutcome.REJECTED, payload);
+            return "REJECTED";
+        }
+        Optional<Long> orderId = note.getTxnRef() == null ? Optional.empty()
+                : payments.findOrderIdByProviderTxnRef(note.getTxnRef());
+        if (orderId.isEmpty()) {
+            saveEvent(PaymentProvider.VNPAY, GatewayEventKind.RETURN, note.getTxnRef(), null, true,
+                    note.getResponseCode(), GatewayEventOutcome.REJECTED, payload);
+            return "NOT_FOUND";
+        }
+        Order order = orders.findForUpdate(orderId.get()).orElseThrow();
+        Payment payment = payments.findForUpdateByProviderTxnRef(note.getTxnRef()).orElseThrow();
+        if (payment.getProvider() != PaymentProvider.VNPAY || note.getAmountVnd() != payment.getAmount()) {
+            saveEvent(PaymentProvider.VNPAY, GatewayEventKind.RETURN, note.getTxnRef(), payment.getId(), true,
+                    note.getResponseCode(), GatewayEventOutcome.REJECTED, payload);
+            return "REJECTED";
+        }
+        if (payment.getStatus() == PaymentStatus.PAID || payment.getStatus() == PaymentStatus.REFUNDED) {
+            saveEvent(PaymentProvider.VNPAY, GatewayEventKind.RETURN, note.getTxnRef(), payment.getId(), true,
+                    note.getResponseCode(), GatewayEventOutcome.DUPLICATE, payload);
+            return payment.getStatus().name();
+        }
+        GatewayEventOutcome outcome = applySuccess(PaymentProvider.VNPAY, GatewayEventKind.RETURN, order, payment,
+                note.getExternalRef(), note.getResponseCode(), payload);
+        return outcome == GatewayEventOutcome.NEEDS_REVIEW ? "NEEDS_REVIEW" : "PAID";
     }
 
     @Override
@@ -261,6 +349,22 @@ public class GatewayResultServiceImpl implements GatewayResultService {
             applyFailure(provider, GatewayEventKind.QUERY, order, payment, queryResult.getResponseCode(),
                     queryResult.getRawPayload());
             return true;
+        }
+        // Khóa payment đã giữ: chỉ lưu một lần cho mỗi cặp mã phản hồi/trạng thái, kể cả khi job chạy mỗi phút.
+        String code = Objects.toString(queryResult.getResponseCode(), "");
+        String status = Objects.toString(queryResult.getTransactionStatus(), "");
+        Number duplicates = (Number) em.createNativeQuery("""
+                SELECT count(*) FROM payment_gateway_events
+                WHERE payment_id = ?1 AND kind = 'QUERY' AND outcome = 'NEEDS_REVIEW'
+                  AND coalesce(response_code, '') = ?2
+                  AND coalesce(payload ->> '_queryTransactionStatus', '') = ?3
+                """).setParameter(1, paymentId).setParameter(2, code)
+                .setParameter(3, status).getSingleResult();
+        if (duplicates.longValue() == 0) {
+            Map<String, Object> payload = new LinkedHashMap<>(queryResult.getRawPayload());
+            payload.put("_queryTransactionStatus", status);
+            saveEvent(provider, GatewayEventKind.QUERY, txnRef, payment.getId(), true,
+                    queryResult.getResponseCode(), GatewayEventOutcome.NEEDS_REVIEW, payload);
         }
         return false;
     }

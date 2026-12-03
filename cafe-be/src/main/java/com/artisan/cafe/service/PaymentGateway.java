@@ -58,6 +58,7 @@ public interface PaymentGateway {
         private final String transactionStatus;
         private final String externalRef;
         private final boolean success;
+        private final boolean definitiveFailure;
         private final Map<String, Object> rawPayload;
     }
 

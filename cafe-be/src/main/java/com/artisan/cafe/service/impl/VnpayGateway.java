@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +23,9 @@ public class VnpayGateway implements PaymentGateway {
     private static final String VERSION = "2.1.0";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter VNPAY_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    // VNPAY sandbox: https://sandbox.vnpayment.vn/apis/docs/bang-ma-loi/ (07/99 không xác nhận thất bại).
+    private static final Set<String> DEFINITIVE_FAILURES =
+            Set.of("09", "10", "11", "12", "13", "24", "51", "65", "75", "79");
 
     private final AppProperties props;
     private final VnpayClient client;
@@ -80,7 +84,7 @@ public class VnpayGateway implements PaymentGateway {
         String externalRef = blankToNull(params.get("vnp_TransactionNo"));
         boolean success = valid && "00".equals(responseCode) && "00".equals(txnStatus);
         return new GatewayNotification(valid, txnRef, amountVnd, responseCode, txnStatus,
-                externalRef, success, sanitizePayload(params));
+                externalRef, success, valid && DEFINITIVE_FAILURES.contains(responseCode), sanitizePayload(params));
     }
 
     @Override
@@ -112,8 +116,9 @@ public class VnpayGateway implements PaymentGateway {
         long amountVnd = parseAmountVnd(str(raw.get("vnp_Amount")));
         String externalRef = blankToNull(str(raw.get("vnp_TransactionNo")));
         boolean paid = valid && "00".equals(responseCode) && "00".equals(txnStatus);
+        // 01 chưa hoàn tất, 02 lỗi; 04 đã đảo giao dịch và 07 nghi gian lận có thể đã trừ tiền.
         boolean notPaidYet = valid && ("91".equals(responseCode)
-                || ("00".equals(responseCode) && !"00".equals(txnStatus)));
+                || ("00".equals(responseCode) && ("01".equals(txnStatus) || "02".equals(txnStatus))));
         return new GatewayQueryResult(valid, str(raw.get("vnp_TxnRef")), amountVnd,
                 responseCode, txnStatus, externalRef, paid, notPaidYet, raw);
     }

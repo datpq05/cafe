@@ -337,22 +337,33 @@ public class PaymentServiceImpl implements PaymentService {
         }
         Payment pending = pendingOpt.get();
         PaymentGateway existingGw = registry.get(pending.getProvider());
+        String unresolved = "Giao dịch " + existingGw.displayName()
+                + " trước của đơn chưa xác định được kết quả. Vui lòng thử lại sau ít phút.";
         if (!existingGw.isConfigured()) {
-            throw new AppException(ErrorCode.PAYMENT_NOT_PENDING,
-                    "Đơn đang có giao dịch " + existingGw.displayName() + " đang chờ xử lý");
+            throw new AppException(ErrorCode.PAYMENT_NOT_PENDING, unresolved);
         }
         Order order = orders.findById(orderId).orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
-        GatewayQueryResult queried = existingGw.queryTransaction(new QueryCommand(
-                UUID.randomUUID().toString().replace("-", ""),
-                pending.getProviderTxnRef(),
-                pending.getCreatedAt(),
-                clientIp,
-                "Tra cuu giao dich cho don " + order.getCode()));
+        GatewayQueryResult queried;
+        try {
+            queried = existingGw.queryTransaction(new QueryCommand(
+                    UUID.randomUUID().toString().replace("-", ""),
+                    pending.getProviderTxnRef(),
+                    pending.getCreatedAt(),
+                    clientIp,
+                    "Tra cuu giao dich cho don " + order.getCode()));
+        } catch (RuntimeException ex) {
+            gatewayResults.recordQueryUncertain(pending.getProvider(), GatewayEventKind.QUERY,
+                    pending.getProviderTxnRef(), pending.getId());
+            throw new AppException(ErrorCode.PAYMENT_NOT_PENDING, unresolved);
+        }
         String outcome = gatewayResults.applyQueryResult(
                 pending.getProvider(), GatewayEventKind.QUERY, pending.getProviderTxnRef(), queried, Map.of());
         if ("PAID".equals(outcome)) {
             throw new AppException(ErrorCode.INVALID_INPUT,
                     "Đơn đã được thanh toán qua " + existingGw.displayName());
+        }
+        if (!"FAILED".equals(outcome)) {
+            throw new AppException(ErrorCode.PAYMENT_NOT_PENDING, unresolved);
         }
     }
 

@@ -72,6 +72,7 @@ app:
     fe-return-url: ${VNPAY_FE_RETURN_URL:http://localhost:5173/payment-result}
     min-amount: ${VNPAY_MIN_AMOUNT:5000}
     max-amount: ${VNPAY_MAX_AMOUNT:1000000000}
+    trust-signed-return: ${VNPAY_TRUST_SIGNED_RETURN:false}
   momo:
     partner-code: ${MOMO_PARTNER_CODE:}
     access-key: ${MOMO_ACCESS_KEY:}

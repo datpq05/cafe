@@ -86,7 +86,7 @@ public class MomoController {
         }
     }
 
-    /** Trang trả về không tin tham số URL một chiều; luôn tra cứu lại MoMo ngoài transaction trước khi ghi nhận. */
+    /** Chỉ nhận thất bại chắc chắn đã ký; thành công vẫn cần tra cứu ngoài transaction. */
     @GetMapping("/api/public/momo/return")
     public ResponseEntity<Void> momoReturn(@RequestParam Map<String, String> params, HttpServletRequest http) {
         PaymentGateway gateway = registry.get(PaymentProvider.MOMO);
@@ -104,17 +104,29 @@ public class MomoController {
             return redirectResult(null, callback.getTxnRef(), "NOT_FOUND");
         }
         var meta = metaOpt.get();
-        GatewayQueryResult queried = gateway.queryTransaction(new QueryCommand(
-                UUID.randomUUID().toString().replace("-", ""),
-                meta.getTxnRef(),
-                meta.getCreatedAt(),
-                http.getRemoteAddr(),
-                "Tra cuu don " + meta.getOrderCode()));
+        if (callback.isDefinitiveFailure()) {
+            String outcome = gatewayResults.applySignedFailure(PaymentProvider.MOMO, GatewayEventKind.RETURN, callback);
+            return redirectResult(meta.getOrderCode(), meta.getTxnRef(), outcome);
+        }
+        GatewayQueryResult queried;
+        try {
+            queried = gateway.queryTransaction(new QueryCommand(
+                    UUID.randomUUID().toString().replace("-", ""),
+                    meta.getTxnRef(),
+                    meta.getCreatedAt(),
+                    http.getRemoteAddr(),
+                    "Tra cuu don " + meta.getOrderCode()));
+        } catch (RuntimeException ex) {
+            gatewayResults.recordQueryUncertain(PaymentProvider.MOMO, GatewayEventKind.RETURN,
+                    meta.getTxnRef(), meta.getPaymentId());
+            return redirectResult(meta.getOrderCode(), meta.getTxnRef(), "PENDING");
+        }
 
         Map<String, String> rawCopy = new LinkedHashMap<>(params);
         String outcome = gatewayResults.applyQueryResult(
                 PaymentProvider.MOMO, GatewayEventKind.RETURN, meta.getTxnRef(), queried, rawCopy);
-        return redirectResult(meta.getOrderCode(), meta.getTxnRef(), outcome);
+        return redirectResult(meta.getOrderCode(), meta.getTxnRef(),
+                "NEEDS_REVIEW".equals(outcome) || "INVALID_SIGNATURE".equals(outcome) ? "PENDING" : outcome);
     }
 
     private ResponseEntity<Void> redirectResult(String orderCode, String txnRef, String status) {

@@ -75,7 +75,7 @@ public class VnpayController {
         }
     }
 
-    /** Trang trả về không tin tham số URL một chiều; luôn tra cứu lại ngoài transaction trước khi ghi nhận. */
+    /** Thành công chỉ tin tra cứu, trừ khi bật rõ cờ local và tra cứu không kết luận được. */
     @GetMapping("/api/public/vnpay/return")
     public ResponseEntity<Void> vnpayReturn(@RequestParam Map<String, String> params, HttpServletRequest http) {
         PaymentGateway gateway = registry.get(PaymentProvider.VNPAY);
@@ -93,17 +93,38 @@ public class VnpayController {
             return redirectResult(null, callback.getTxnRef(), "NOT_FOUND");
         }
         var meta = metaOpt.get();
-        GatewayQueryResult queried = gateway.queryTransaction(new QueryCommand(
-                UUID.randomUUID().toString().replace("-", ""),
-                meta.getTxnRef(),
-                meta.getCreatedAt(),
-                http.getRemoteAddr(),
-                "Tra cuu don " + meta.getOrderCode()));
+        if (callback.isDefinitiveFailure()) {
+            String outcome = gatewayResults.applySignedFailure(PaymentProvider.VNPAY, GatewayEventKind.RETURN, callback);
+            return redirectResult(meta.getOrderCode(), meta.getTxnRef(), outcome);
+        }
+        GatewayQueryResult queried;
+        try {
+            queried = gateway.queryTransaction(new QueryCommand(
+                    UUID.randomUUID().toString().replace("-", ""),
+                    meta.getTxnRef(),
+                    meta.getCreatedAt(),
+                    http.getRemoteAddr(),
+                    "Tra cuu don " + meta.getOrderCode()));
+        } catch (RuntimeException ex) {
+            if (props.getVnpay().isTrustSignedReturn() && callback.isSuccess()) {
+                return redirectResult(meta.getOrderCode(), meta.getTxnRef(),
+                        gatewayResults.applyTrustedSignedVnpayReturn(callback));
+            }
+            gatewayResults.recordQueryUncertain(PaymentProvider.VNPAY, GatewayEventKind.RETURN,
+                    meta.getTxnRef(), meta.getPaymentId());
+            return redirectResult(meta.getOrderCode(), meta.getTxnRef(), "PENDING");
+        }
 
         Map<String, String> rawCopy = new LinkedHashMap<>(params);
+        if (props.getVnpay().isTrustSignedReturn() && callback.isSuccess()
+                && !queried.isSignatureValid()) {
+            return redirectResult(meta.getOrderCode(), meta.getTxnRef(),
+                    gatewayResults.applyTrustedSignedVnpayReturn(callback));
+        }
         String outcome = gatewayResults.applyQueryResult(
                 PaymentProvider.VNPAY, GatewayEventKind.RETURN, meta.getTxnRef(), queried, rawCopy);
-        return redirectResult(meta.getOrderCode(), meta.getTxnRef(), outcome);
+        return redirectResult(meta.getOrderCode(), meta.getTxnRef(),
+                "NEEDS_REVIEW".equals(outcome) || "INVALID_SIGNATURE".equals(outcome) ? "PENDING" : outcome);
     }
 
     private ResponseEntity<Void> redirectResult(String orderCode, String txnRef, String status) {

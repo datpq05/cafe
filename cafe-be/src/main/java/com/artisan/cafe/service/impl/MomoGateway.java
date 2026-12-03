@@ -9,6 +9,7 @@ import com.artisan.cafe.utils.MomoSigner;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,9 @@ public class MomoGateway implements PaymentGateway {
 
     private static final String PARTNER_NAME = "Artisan Cafe";
     private static final String STORE_ID = "ArtisanCafe";
+    // MoMo resultCode: các mã từ chối/hủy xác định; 1000/9000/7000/7002 còn đang xử lý.
+    private static final Set<String> DEFINITIVE_FAILURES = Set.of(
+            "1001", "1002", "1003", "1004", "1005", "1006", "1007", "1017", "1026", "4001", "4100");
 
     private final AppProperties props;
     private final MomoClient client;
@@ -111,7 +115,7 @@ public class MomoGateway implements PaymentGateway {
         String externalRef = blankToNull(params.get("transId"));
         boolean success = valid && "0".equals(resultCode);
         return new GatewayNotification(valid, txnRef, amountVnd, resultCode, payType,
-                externalRef, success, sanitizePayload(params));
+                externalRef, success, valid && DEFINITIVE_FAILURES.contains(resultCode), sanitizePayload(params));
     }
 
     @Override
@@ -145,7 +149,7 @@ public class MomoGateway implements PaymentGateway {
         String payType = str(raw.get("payType"));
         String externalRef = blankToNull(str(raw.get("transId")));
         boolean paid = valid && "0".equals(resultCode);
-        // 1000 = chưa xác nhận/đang chờ, 1003/1005/1006/42 = đã hủy/hết hạn/từ chối
+        // 1000 = đã tạo, chờ khách xác nhận: chưa trả nên có thể hủy; thành công đến muộn được xử lý riêng.
         boolean notPaidYet = valid && !"0".equals(resultCode)
                 && ("1000".equals(resultCode) || "1003".equals(resultCode)
                 || "1005".equals(resultCode) || "1006".equals(resultCode)

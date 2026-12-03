@@ -20,6 +20,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -56,6 +57,8 @@ class MomoPaymentsTests extends OrderTestBase {
     private static final AtomicReference<Map<String, Object>> MOMO_QUERY_RESP = new AtomicReference<>();
     private static final AtomicReference<Map<String, Object>> MOMO_REFUND_RESP = new AtomicReference<>();
     private static final AtomicInteger MOMO_CREATE_STATUS = new AtomicInteger(200);
+    private static final AtomicInteger MOMO_QUERY_STATUS = new AtomicInteger(200);
+    private static final AtomicLong NEXT_TEST_TRANS_ID = new AtomicLong(9_000_000_000L);
     private static final AtomicInteger VNP_QUERY_CALLS = new AtomicInteger();
     private static final AtomicInteger MOMO_QUERY_CALLS = new AtomicInteger();
     private static final AtomicReference<Map<String, Object>> LAST_MOMO_CREATE_REQ = new AtomicReference<>();
@@ -117,6 +120,11 @@ class MomoPaymentsTests extends OrderTestBase {
             });
             MOCK_SERVER.createContext("/momo/query", exchange -> {
                 MOMO_QUERY_CALLS.incrementAndGet();
+                if (MOMO_QUERY_STATUS.get() != 200) {
+                    exchange.getRequestBody().readAllBytes();
+                    writeJson(exchange, 502, Map.of("message", "Unavailable"));
+                    return;
+                }
                 byte[] reqBytes = exchange.getRequestBody().readAllBytes();
                 @SuppressWarnings("unchecked")
                 Map<String, Object> req = MAPPER.readValue(reqBytes, Map.class);
@@ -497,6 +505,206 @@ class MomoPaymentsTests extends OrderTestBase {
                 .isEqualTo(40_000);
         assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE provider = 'MOMO' AND payment_id = ? AND kind = 'REFUND' AND outcome = 'APPLIED'", paymentId))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void momoReturnHuyDaKyKhongQueryChoThuLaiVaIpnMoHoChoXemXet() throws Exception {
+        MOMO_CREATE_STATUS.set(200);
+        MOMO_CREATE_RESP.set(null);
+        long orderId = createdId(takeaway(line(latteM, 1)));
+        String txn = tree(send("/api/pos/orders/" + orderId + "/momo", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated())).get("txnRef").asString();
+        for (int code : List.of(9000, 1000, 7000, 7002, 99)) {
+            send("/api/public/momo/ipn", null, momoIpnBody(txn, 55_000, code, 900111L), null)
+                    .andExpect(status().isNoContent());
+        }
+        assertThat(orderValue(orderId, "payment_status")).isEqualTo("PENDING");
+        assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE txn_ref = ? AND kind = 'IPN' AND outcome = 'NEEDS_REVIEW'", txn))
+                .isEqualTo(5);
+        Map<String, Object> cancelled = momoIpnBody(txn, 55_000, 1006, 900111L);
+        int before = MOMO_QUERY_CALLS.get();
+        var ret = get("/api/public/momo/return");
+        cancelled.forEach((k, v) -> ret.param(k, String.valueOf(v)));
+        mvc.perform(ret).andExpect(status().isFound())
+                .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("status=FAILED")));
+        mvc.perform(ret).andExpect(status().isFound());
+        assertThat(MOMO_QUERY_CALLS.get()).isEqualTo(before);
+        assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE txn_ref = ? AND kind = 'RETURN' AND outcome = 'DUPLICATE'", txn))
+                .isEqualTo(1);
+        assertThat(orderValue(orderId, "payment_status")).isEqualTo("FAILED");
+        send("/api/pos/orders/" + orderId + "/momo", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.amount").value(55_000));
+    }
+
+    @Test
+    void momoReturnQueryLoiKhongTraJsonVaKhongGhiNhanPaid() throws Exception {
+        MOMO_CREATE_STATUS.set(200);
+        MOMO_CREATE_RESP.set(null);
+        long orderId = createdId(takeaway(line(latteM, 1)));
+        String txn = tree(send("/api/pos/orders/" + orderId + "/momo", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated())).get("txnRef").asString();
+        MOMO_QUERY_RESP.set(Map.of("resultCode", 9000, "amount", 55_000L));
+        var callback = momoIpnBody(txn, 55_000, 0, 900222L);
+        var ret = get("/api/public/momo/return");
+        callback.forEach((k, v) -> ret.param(k, String.valueOf(v)));
+        mvc.perform(ret).andExpect(status().isFound())
+                .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("status=PENDING")));
+        assertThat(orderValue(orderId, "payment_status")).isEqualTo("PENDING");
+        MOMO_QUERY_STATUS.set(502);
+        try {
+            mvc.perform(ret).andExpect(status().isFound())
+                    .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("status=PENDING")));
+        } finally {
+            MOMO_QUERY_STATUS.set(200);
+        }
+        assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE txn_ref = ? AND kind = 'RETURN' AND outcome = 'NEEDS_REVIEW' AND response_code = 'QUERY_ERROR'", txn))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void momoQuery1000ChoDoiSangVnpayVaHuyChoTaiQuay() throws Exception {
+        MOMO_CREATE_STATUS.set(200);
+        MOMO_CREATE_RESP.set(null);
+        MOMO_QUERY_RESP.set(Map.of("resultCode", 1000, "amount", 55_000L));
+
+        long switchOrder = createdId(takeaway(line(latteM, 1)));
+        JsonNode old = tree(send("/api/pos/orders/" + switchOrder + "/momo", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated()));
+        send("/api/pos/orders/" + switchOrder + "/vnpay", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.provider").value("VNPAY"))
+                .andExpect(jsonPath("$.amount").value(55_000));
+        assertThat(count("SELECT count(*) FROM payments WHERE id = ? AND status = 'FAILED'",
+                old.get("paymentId").asLong())).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE txn_ref = ? AND kind = 'QUERY' AND outcome = 'APPLIED'",
+                old.get("txnRef").asString())).isEqualTo(1);
+
+        long cancelOrder = createdId(takeaway(line(latteM, 1)));
+        JsonNode pending = tree(send("/api/pos/orders/" + cancelOrder + "/momo", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated()));
+        send("/api/pos/payments/" + pending.get("paymentId").asLong() + "/cancel", cashier, null, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"));
+        assertThat(count("SELECT count(*) FROM payments WHERE id = ? AND status = 'FAILED'",
+                pending.get("paymentId").asLong())).isEqualTo(1);
+    }
+
+    @Test
+    void momoReturnSaiChuKySaiTienVaIpnThatBaiLapDuocGhiDung() throws Exception {
+        MOMO_CREATE_STATUS.set(200);
+        MOMO_CREATE_RESP.set(null);
+        long orderId = createdId(takeaway(line(latteM, 1)));
+        String txn = tree(send("/api/pos/orders/" + orderId + "/momo", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated())).get("txnRef").asString();
+        Map<String, Object> badSignature = momoIpnBody(txn, 55_000, 1006, 900111L);
+        badSignature.put("signature", "0".repeat(64));
+        performMomoReturn(badSignature).andExpect(status().isFound());
+        performMomoReturn(momoIpnBody(txn, 54_000, 1006, 900111L)).andExpect(status().isFound())
+                .andExpect(header().string("Location", org.hamcrest.Matchers.containsString("status=REJECTED")));
+        assertThat(orderValue(orderId, "payment_status")).isEqualTo("PENDING");
+        assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE txn_ref = ? AND kind = 'RETURN' AND outcome = 'REJECTED'",
+                txn)).isEqualTo(2);
+        Map<String, Object> cancelled = momoIpnBody(txn, 55_000, 1006, 900111L);
+        performMomoReturn(cancelled).andExpect(status().isFound());
+        send("/api/public/momo/ipn", null, cancelled, null).andExpect(status().isNoContent());
+        send("/api/public/momo/ipn", null, cancelled, null).andExpect(status().isNoContent());
+        assertThat(count("SELECT count(*) FROM payment_gateway_events WHERE txn_ref = ? AND kind = 'IPN' AND outcome = 'DUPLICATE'",
+                txn)).isEqualTo(2);
+        assertThat(orderValue(orderId, "payment_status")).isEqualTo("FAILED");
+    }
+
+    @Test
+    void momoReturnThatBaiVaIpnThanhCongDongThoiKhongThuTrung() throws Exception {
+        MOMO_CREATE_STATUS.set(200);
+        MOMO_CREATE_RESP.set(null);
+        long orderId = createdId(takeaway(line(latteM, 1)));
+        String txn = tree(send("/api/pos/orders/" + orderId + "/momo", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated())).get("txnRef").asString();
+        Map<String, Object> cancelled = momoIpnBody(txn, 55_000, 1006, 900111L);
+        Map<String, Object> paid = momoIpnBody(txn, 55_000, 0, NEXT_TEST_TRANS_ID.incrementAndGet());
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Future<?> returned = pool.submit(() -> {
+                start.await();
+                performMomoReturn(cancelled).andExpect(status().isFound());
+                return null;
+            });
+            Future<?> ipn = pool.submit(() -> {
+                start.await();
+                send("/api/public/momo/ipn", null, paid, null).andExpect(status().isNoContent());
+                return null;
+            });
+            start.countDown();
+            returned.get();
+            ipn.get();
+        }
+        assertThat(orderValue(orderId, "payment_status")).isEqualTo("PAID");
+        assertThat(count("SELECT coalesce(sum(amount), 0) FROM payments WHERE order_id = ? AND status = 'PAID'",
+                orderId)).isEqualTo(55_000);
+        assertThat(count("""
+                SELECT count(*) FROM payment_gateway_events WHERE txn_ref = ? AND kind = 'IPN'
+                  AND response_code = '0' AND outcome = 'APPLIED'
+                """, txn)).isEqualTo(1);
+    }
+
+    @Test
+    void momoIpnThanhCongDenMuonSauKhiDaTaoGiaoDichThayThe() throws Exception {
+        MOMO_CREATE_STATUS.set(200);
+        MOMO_CREATE_RESP.set(null);
+        for (boolean replacementPaid : List.of(false, true)) {
+            long orderId = createdId(takeaway(line(latteM, 1)));
+            String original = tree(send("/api/pos/orders/" + orderId + "/momo",
+                    cashier, null, UUID.randomUUID()).andExpect(status().isCreated())).get("txnRef").asString();
+            performMomoReturn(momoIpnBody(original, 55_000, 1006, 900111L))
+                    .andExpect(status().isFound());
+            String replacement = tree(send("/api/pos/orders/" + orderId + "/momo",
+                    cashier, null, UUID.randomUUID()).andExpect(status().isCreated())).get("txnRef").asString();
+            if (replacementPaid) {
+                send("/api/public/momo/ipn", null, momoIpnBody(replacement, 55_000, 0,
+                                NEXT_TEST_TRANS_ID.incrementAndGet()), null)
+                        .andExpect(status().isNoContent());
+            } else {
+                performMomoReturn(momoIpnBody(replacement, 55_000, 1006, 900222L))
+                        .andExpect(status().isFound());
+            }
+            send("/api/public/momo/ipn", null, momoIpnBody(original, 55_000, 0,
+                            NEXT_TEST_TRANS_ID.incrementAndGet()), null)
+                    .andExpect(status().isNoContent());
+            assertThat(count("SELECT coalesce(sum(amount), 0) FROM payments WHERE order_id = ? AND status = 'PAID'",
+                    orderId)).isEqualTo(55_000);
+            assertThat(count("""
+                    SELECT count(*) FROM payment_gateway_events WHERE txn_ref = ? AND kind = 'IPN'
+                      AND response_code = '0' AND outcome = ?
+                    """, original, replacementPaid ? "NEEDS_REVIEW" : "APPLIED")).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void congCuKhongCauHinhBaoChuaXacDinhKetQua() throws Exception {
+        MOMO_CREATE_STATUS.set(200);
+        MOMO_CREATE_RESP.set(null);
+        long orderId = createdId(takeaway(line(latteM, 1)));
+        send("/api/pos/orders/" + orderId + "/vnpay", cashier, null, UUID.randomUUID())
+                .andExpect(status().isCreated());
+        String saved = props.getVnpay().getTmnCode();
+        try {
+            props.getVnpay().setTmnCode("");
+            send("/api/pos/orders/" + orderId + "/momo", cashier, null, UUID.randomUUID())
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("PAYMENT_NOT_PENDING"))
+                    .andExpect(jsonPath("$.message").value(
+                            org.hamcrest.Matchers.containsString(
+                                    "Giao dịch VNPAY trước của đơn chưa xác định được kết quả. Vui lòng thử lại sau ít phút.")));
+        } finally {
+            props.getVnpay().setTmnCode(saved);
+        }
+    }
+
+    private org.springframework.test.web.servlet.ResultActions performMomoReturn(Map<String, Object> params)
+            throws Exception {
+        var request = get("/api/public/momo/return");
+        params.forEach((k, v) -> request.param(k, String.valueOf(v)));
+        return mvc.perform(request);
     }
 
     private String issueRefundApproval(long paymentId) throws Exception {

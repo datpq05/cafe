@@ -106,6 +106,7 @@ services:
 #       VNPAY_API_URL: ${VNPAY_API_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
 #       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-http://localhost:8080/api/public/vnpay/return}
 #       VNPAY_FE_RETURN_URL: ${VNPAY_FE_RETURN_URL:-http://localhost:5173/payment-result}
+#       VNPAY_TRUST_SIGNED_RETURN: ${VNPAY_TRUST_SIGNED_RETURN:-false}
 #       JAVA_TOOL_OPTIONS: -Xmx384m
 #     volumes:
 #       - cafe-media:/app/media
