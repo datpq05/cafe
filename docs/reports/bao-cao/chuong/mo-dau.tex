@@ -1,0 +1,100 @@
+\chapter*{Mở đầu}\addcontentsline{toc}{chapter}{Mở đầu}
+
+\section*{1. Thông tin chung về dự án}
+\phantomsection
+\addcontentsline{toc}{section}{1. Thông tin chung về dự án}
+
+\textbf{Tên dự án:} Hệ thống quản lý và bán hàng quán cà phê Artisan Cafe.
+
+\textbf{Mục tiêu chung:} Xây dựng một hệ thống hỗ trợ hoạt động bán hàng và quản lý quán cà phê trên nền tảng web, kết nối các công việc từ tiếp nhận đơn, thanh toán, pha chế đến quản lý nguyên liệu, nhân sự và theo dõi kết quả kinh doanh. Hệ thống hướng tới việc sử dụng dữ liệu thống nhất giữa khách hàng, nhân viên và người quản lý, đồng thời hỗ trợ kiểm soát các nghiệp vụ liên quan đến tiền, hàng hóa và quyền truy cập.
+
+\textbf{Các mục tiêu cụ thể:}
+\begin{itemize}
+  \item \textbf{Hỗ trợ bán hàng và phục vụ khách hàng:}
+  \begin{itemize}
+    \item Cung cấp màn hình bán hàng tại quầy (POS), giúp nhân viên chọn món, tạo và theo dõi đơn, thực hiện thu tiền cho khách sử dụng tại chỗ hoặc mang đi.
+    \item Cho phép khách hàng truy cập thực đơn qua web hoặc mã QR, lựa chọn món, cỡ và tùy chọn, tạo đơn và theo dõi tiến trình xử lý. Khách nhận món tại quầy theo số gọi.
+    \item Hỗ trợ khách hàng có tài khoản xem lịch sử đơn, thông tin tích điểm và các nội dung liên quan đến tài khoản.
+  \end{itemize}
+  \item \textbf{Kết nối quầy bán hàng với khu vực pha chế:}
+  \begin{itemize}
+    \item Cung cấp màn hình pha chế (KDS) để nhân viên theo dõi các đơn cần chuẩn bị, bắt đầu pha chế và cập nhật khi đơn sẵn sàng.
+    \item Chia sẻ trạng thái đơn giữa các bộ phận, giúp nhân viên nắm được tiến độ và hỗ trợ gọi khách nhận món.
+  \end{itemize}
+  \item \textbf{Quản lý thực đơn và nguyên liệu:}
+  \begin{itemize}
+    \item Hỗ trợ quản lý danh mục, món, cỡ và tùy chọn; theo dõi nguyên liệu và các nghiệp vụ nhập, kiểm kê kho.
+    \item Gắn công thức với món để hỗ trợ trừ nguyên liệu khi bắt đầu pha chế, từ đó đối chiếu tình hình sử dụng nguyên liệu với hoạt động bán hàng.
+  \end{itemize}
+  \item \textbf{Hỗ trợ quản lý nhân sự và tài chính:}
+  \begin{itemize}
+    \item Quản lý nhân viên, xếp và công bố ca làm theo quyền được cấp.
+    \item Theo dõi doanh thu, ca tiền mặt và đối chiếu khi chốt ca để hỗ trợ quản lý.
+  \end{itemize}
+  \item \textbf{Đa dạng hóa thanh toán và chăm sóc khách hàng:}
+  \begin{itemize}
+    \item Hỗ trợ thu tiền mặt tại quầy và thanh toán qua MoMo, VNPAY khi cổng tương ứng được cấu hình; trạng thái thanh toán được hệ thống kiểm tra trước khi ghi nhận.
+    \item Hỗ trợ áp dụng chương trình khuyến mãi, tích điểm và đổi điểm theo điều kiện nghiệp vụ, góp phần duy trì mối quan hệ với khách hàng.
+  \end{itemize}
+\end{itemize}
+
+Các chức năng công thức, xuất hủy, chấm công, bảng lương, phân quyền, lãi lỗ, hiệu quả món, thu chi, hóa đơn điện tử và nhật ký không hiển thị trên menu quản trị; hệ thống vẫn giữ trang, API và dữ liệu để người có quyền truy cập trực tiếp.
+
+\section*{2. Lí do thực hiện}
+\phantomsection
+\addcontentsline{toc}{section}{2. Lí do thực hiện}
+
+Hoạt động kinh doanh quán cà phê bao gồm nhiều công việc diễn ra đồng thời, từ nhận yêu cầu của khách đến chuẩn bị sản phẩm và kiểm soát nguồn lực. Việc ứng dụng công nghệ thông tin vào các công việc này không chỉ nhằm thay thế sổ sách, mà còn tạo điều kiện kết nối dữ liệu giữa các bộ phận và hỗ trợ người quản lý theo dõi hoạt động của quán.
+
+\begin{itemize}
+  \item \textbf{Nhu cầu chuyển đổi số trong lĩnh vực dịch vụ ăn uống:}
+  \begin{itemize}
+    \item Các quán cà phê cần phối hợp bán hàng, phục vụ và quản lý trong cùng một quy trình. Khi thông tin được lưu trữ phân tán, nhân viên phải trao đổi hoặc nhập lại dữ liệu ở nhiều nơi, làm tăng thời gian xử lý.
+    \item Một hệ thống web dùng chung có thể hỗ trợ luân chuyển thông tin từ quầy và khách hàng đến khu vực pha chế, đồng thời cung cấp dữ liệu cho công tác quản lý.
+  \end{itemize}
+  \item \textbf{Hạn chế sai sót trong quản lý thủ công:}
+  \begin{itemize}
+    \item Việc ghi món, tính tiền hoặc tổng hợp đơn bằng tay dễ dẫn đến thiếu thông tin, nhầm số lượng và khó đối chiếu khi lượng khách tăng. Theo dõi trạng thái trên hệ thống giúp các bộ phận có căn cứ phối hợp rõ ràng hơn.
+    \item Quản lý nguyên liệu chỉ dựa vào ghi chép rời rạc gây khó khăn trong việc phát hiện chênh lệch. Liên kết công thức với nghiệp vụ kho giúp theo dõi lượng nguyên liệu sử dụng và hỗ trợ kiểm kê, dù vẫn cần đối chiếu với thực tế.
+    \item Tiền mặt cần được theo dõi theo ca và đối chiếu với số tiền thực đếm khi chốt ca. Cách làm này hỗ trợ nhận diện chênh lệch và truy vết khi cần kiểm tra.
+  \end{itemize}
+  \item \textbf{Đáp ứng nhu cầu tự gọi món và thanh toán điện tử:}
+  \begin{itemize}
+    \item Khách hàng có thể muốn xem thực đơn, chọn món và đặt hàng trên thiết bị cá nhân thay vì phụ thuộc hoàn toàn vào thao tác tại quầy. Hình thức web hoặc QR góp phần giảm tiếp xúc trong khâu gọi món và cho phép khách chủ động theo dõi đơn.
+    \item Bên cạnh tiền mặt, thanh toán điện tử qua MoMo và VNPAY đem lại thêm lựa chọn cho khách. Việc ghi nhận kết quả cần dựa trên xác nhận hợp lệ của cổng, tránh coi việc khách quay lại trang bán hàng là bằng chứng đã thanh toán.
+  \end{itemize}
+  \item \textbf{Khai thác dữ liệu phục vụ điều hành:}
+  \begin{itemize}
+    \item Dữ liệu về đơn hàng, doanh thu và nguyên liệu là cơ sở để người quản lý xem xét tình hình kinh doanh, thay vì chỉ dựa vào nhận định chủ quan. Các báo cáo hỗ trợ việc theo dõi và ra quyết định phù hợp với thực tế của quán.
+    \item Thông tin về nhân viên và ca làm giúp quá trình quản lý nhân sự có cơ sở đối chiếu; dữ liệu khách hàng, điểm và ưu đãi hỗ trợ triển khai hoạt động chăm sóc khách hàng.
+  \end{itemize}
+  \item \textbf{Đối tượng hướng tới:}
+  \begin{itemize}
+    \item Khách hàng có nhu cầu xem thực đơn, tự đặt món, thanh toán và theo dõi đơn trên web.
+    \item Nhân viên thu ngân và pha chế cần công cụ tiếp nhận, xử lý đơn và cập nhật tiến độ phục vụ.
+    \item Người quản lý và chủ quán cần theo dõi thực đơn, kho, nhân sự, tài chính và báo cáo theo quyền được cấp.
+  \end{itemize}
+\end{itemize}
+
+Thông qua dự án, nhóm vận dụng kiến thức đã học để phân tích nghiệp vụ, xây dựng cơ sở dữ liệu và phát triển ứng dụng web có nhiều nhóm người dùng. Sản phẩm là cơ sở thực hành việc kết nối các quy trình của một quán cà phê, đồng thời chú trọng tính nhất quán của dữ liệu và kiểm soát các thao tác quan trọng.
+
+\section*{3. Phạm vi và phân chia module}
+\phantomsection
+\addcontentsline{toc}{section}{3. Phạm vi và phân chia module}
+
+Nhóm gồm bốn sinh viên, mỗi người phụ trách một module theo nhóm nghiệp vụ trong bảng sau. Các module dùng chung dữ liệu và phối hợp xuyên suốt quá trình đặt món, phục vụ và quản lý; việc phân công không tách rời trách nhiệm phối hợp giữa các thành viên.
+
+\begin{table}[H]
+\centering\small
+\caption{Phạm vi chức năng và phân công module}
+\begin{tabularx}{\linewidth}{@{}p{2.8cm}Xp{2.6cm}@{}}
+\toprule
+\textbf{Module} & \textbf{Phạm vi chức năng} & \textbf{Người phụ trách}\\
+\midrule
+M1: \modA & Thực đơn, chi tiết món, giỏ hàng, đặt món tại quán hoặc mang đi theo số gọi, thanh toán MoMo/VNPAY và theo dõi đơn; tài khoản, mã email, kích hoạt qua liên kết, điểm đổi quà, món yêu thích, lịch sử và thông báo. & Trần Văn Hoàng\\
+M2: \modB & Đăng nhập nhân viên, mở/chốt ca két, bán hàng POS, tùy chọn món, danh sách và chi tiết đơn, gọi thêm, tách/gộp, thu tiền, đăng ký khách tại quầy, hủy đơn chưa thanh toán, hóa đơn, ca của tôi, KDS, màn gọi số và WebSocket. & Nguyễn Thành Vinh\\
+M3: \modC & Món, biến thể, danh mục, nhóm tùy chọn và topping, khuyến mãi, ảnh Cloudinary, tồn kho, nhập kho và nhà cung cấp; công thức, kiểm kho và xuất hủy ẩn khỏi menu. & Phạm Quang Đạt\\
+M4: \modD & Tổng quan, đơn hàng và khách hàng quản trị, điều chỉnh điểm, nhân viên, xếp ca, duyệt nghỉ/đổi ca, doanh thu, duyệt ca két, cài đặt và bảo mật; các trang quản trị bổ sung ẩn khỏi menu như đã nêu ở mục 1. & Phùng Minh Dương\\
+\bottomrule
+\end{tabularx}
+\end{table}

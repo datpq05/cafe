@@ -27,7 +27,6 @@ export const adminPages = [
   page('/admin/promotions', 'Khuyến mãi', 'PRODUCT_MANAGE', 'Thực đơn'),
   page('/admin/inventory', 'Tồn kho', 'STOCK_MANAGE', 'Kho'),
   page('/admin/receipts', 'Nhập kho', 'STOCK_MANAGE', 'Kho'),
-  page('/admin/stocktakes', 'Kiểm kho', 'STOCK_MANAGE', 'Kho'),
   page('/admin/suppliers', 'Nhà cung cấp', 'STOCK_MANAGE', 'Kho'),
   page('/admin/employees', 'Nhân viên', 'USER_MANAGE', 'Nhân sự'),
   page('/admin/shifts', 'Xếp ca', 'SHIFT_MANAGE', 'Nhân sự'),

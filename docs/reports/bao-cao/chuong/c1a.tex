@@ -1,0 +1,219 @@
+\chapter{Các kiến thức chung}
+
+\section{Tìm hiểu các hệ thống tương tự như dự án đã được triển khai trong thực tế}
+
+Việc khảo sát các sản phẩm đang được sử dụng trong lĩnh vực dịch vụ ăn uống giúp xác định những nghiệp vụ cốt lõi, cách phối hợp giữa các bộ phận và những yêu cầu cần cân nhắc khi xây dựng Artisan Cafe. Nội dung dưới đây tổng hợp từ thông tin công khai của nhà cung cấp, không nhằm đánh giá toàn diện mọi phiên bản hoặc gói dịch vụ. Khả năng sử dụng một chức năng cụ thể còn phụ thuộc sản phẩm, cấu hình và điều kiện triển khai.
+
+\subsection{Hệ thống KiotViet F\&B}
+KiotViet F\&B là giải pháp quản lý dành cho các cơ sở kinh doanh ăn uống, trong đó có quán cà phê. Nhà cung cấp giới thiệu các công cụ hỗ trợ bán hàng tại quầy, chuyển thông tin món tới bộ phận chế biến và theo dõi tình hình kinh doanh từ xa.
+
+\paragraph*{a, Bán hàng và thanh toán}
+Nhân viên có thể ghi nhận món trên thiết bị bán hàng, theo dõi yêu cầu của khách, tính tiền và in hóa đơn. Thông tin gọi món được chuyển đến bộ phận liên quan, góp phần hạn chế việc ghi chép thủ công. Theo giới thiệu của nhà cung cấp, hệ thống còn hỗ trợ kết nối thiết bị như máy in hóa đơn và két tiền.
+
+\textit{Nhận xét:} Nhóm chức năng này phù hợp với nhu cầu phục vụ nhanh và giúp thu ngân tra cứu thông tin tập trung. Tuy nhiên, hiệu quả thực tế phụ thuộc việc cấu hình thiết bị, đường truyền và cách tổ chức thao tác tại quán; cần kiểm tra tính tương thích trước khi triển khai.
+
+\paragraph*{b, Pha chế và theo dõi đơn}
+Thông tin gọi món có thể được chuyển tới bếp hoặc quầy bar; màn hình chế biến cho phép theo dõi danh sách và trạng thái món. Việc sử dụng thông tin chung giữa thu ngân và pha chế giúp giảm nguy cơ thất lạc phiếu hoặc bỏ sót yêu cầu.
+
+\textit{Nhận xét:} Phương án hiển thị trạng thái hỗ trợ phối hợp trong giờ cao điểm, nhưng nhân viên vẫn phải kiểm tra ghi chú và xác nhận đúng món. Tốc độ cập nhật trên từng thiết bị phụ thuộc môi trường vận hành.
+
+\paragraph*{c, Kho, nhân viên và báo cáo}
+Giải pháp hỗ trợ quản lý hàng hóa, nguyên liệu, định lượng, dữ liệu nhân viên và các báo cáo kinh doanh. Người quản lý có thể theo dõi hoạt động trên thiết bị có kết nối mạng.
+
+\textit{Nhận xét:} Dữ liệu tổng hợp giúp chủ quán xem doanh thu và hỗ trợ quyết định nhập hàng. Độ tin cậy của báo cáo vẫn phụ thuộc việc khai báo thực đơn, định lượng và ghi nhận chứng từ đầy đủ. Khả năng sử dụng các chức năng cụ thể cần được xác nhận theo gói dịch vụ.
+
+Nguồn tham khảo: \href{https://www.kiotviet.vn/phan-mem-quan-ly-quan-cafe/}{KiotViet, giới thiệu giải pháp quản lý quán cà phê}.
+
+\subsection{Hệ thống iPOS.vn}
+iPOS.vn cung cấp hệ sinh thái phần mềm cho lĩnh vực ăn uống. Các sản phẩm được giới thiệu gồm công cụ bán hàng FABi, quản lý chế biến KDS, quản lý kho, nhân sự và chăm sóc khách hàng. Tùy mô hình kinh doanh, cơ sở có thể lựa chọn các sản phẩm phù hợp thay vì mặc định mọi chức năng nằm trong một ứng dụng duy nhất.
+
+\paragraph*{a, Ghi nhận đơn và thanh toán}
+Nhân viên sử dụng phần mềm bán hàng để chọn món, ghi nhận đơn, tính tiền và in hóa đơn. Hệ sinh thái cũng giới thiệu công cụ gọi món trên thiết bị cầm tay và thực đơn điện tử, hỗ trợ các mô hình phục vụ khác nhau.
+
+\textit{Nhận xét:} Nhiều phương thức ghi nhận đơn tạo điều kiện bố trí quy trình theo đặc điểm quán. Đổi lại, cơ sở cần lựa chọn thiết bị, kiểm tra tích hợp và hướng dẫn nhân viên dùng đúng công cụ; không nên mặc định mọi phương thức đều có trong một gói.
+
+\paragraph*{b, Điều phối chế biến và kho}
+Sản phẩm KDS được giới thiệu để quản lý chế biến tại bếp hoặc quầy bar; sản phẩm kho hỗ trợ quản lý nguyên liệu. Thông tin công khai cũng đề cập định lượng món, tính giá vốn và báo cáo nhập, xuất, tồn.
+
+\textit{Nhận xét:} Việc kết hợp thông tin đơn với dữ liệu kho giúp người quản lý có cơ sở theo dõi nguyên liệu. Định lượng phải được duy trì theo thực tế; sai công thức hoặc bỏ sót chứng từ có thể làm số liệu trên phần mềm lệch so với kiểm kê.
+
+\paragraph*{c, Quản trị và chăm sóc khách hàng}
+Hệ sinh thái giới thiệu các công cụ theo dõi doanh thu, chi phí, nhân sự và thông tin khách hàng. Người quản lý có thể chọn báo cáo theo nhu cầu điều hành và sử dụng các sản phẩm chuyên biệt khi cần.
+
+\textit{Nhận xét:} Cách chia thành các sản phẩm chuyên biệt tạo thuận lợi cho việc mở rộng phạm vi quản lý. Mặt khác, cơ sở cần xem xét chi phí, phạm vi từng sản phẩm và khả năng kết nối giữa chúng; thông tin giới thiệu không thay thế việc thử nghiệm theo quy trình thực tế của quán.
+
+Nguồn tham khảo: \href{https://ipos.vn/phan-mem-quan-ly-quan-cafe/}{iPOS.vn, giới thiệu phần mềm quản lý quán cà phê} và \href{https://ipos.vn/}{danh mục sản phẩm iPOS.vn}.
+
+\subsection{So sánh và bài học cho dự án}
+Bảng sau đối chiếu theo nhóm nghiệp vụ ở mức khái quát. Với hai sản phẩm thương mại, nội dung là khả năng được nhà cung cấp giới thiệu, không khẳng định từng chức năng thuộc mọi gói. Với Artisan Cafe, bảng phản ánh phạm vi mã nguồn của dự án, không đồng nghĩa đã vận hành thương mại.
+
+\begin{table}[H]
+\centering\small
+\caption{So sánh khái quát các hệ thống quản lý quán cà phê}
+\label{bang:c1a-so-sanh}
+\begin{tabularx}{\linewidth}{@{}p{2.7cm}XXX@{}}
+\toprule
+\textbf{Tiêu chí} & \textbf{KiotViet F\&B} & \textbf{iPOS.vn} & \textbf{Artisan Cafe}\\
+\midrule
+Bán hàng & Gọi món, tính tiền, in hóa đơn & Bán hàng và công cụ gọi món & POS, đơn tại chỗ hoặc mang đi\\
+Pha chế & Chuyển yêu cầu, theo dõi món & Sản phẩm KDS cho bếp/bar & Màn KDS và trạng thái đơn\\
+Kho & Nguyên liệu, định lượng & Quản lý kho và định lượng & Tồn kho, nhập kho\\
+Khách hàng & Quản lý dữ liệu khách & Sản phẩm chăm sóc khách & Tài khoản, đặt món, điểm và quà\\
+Điều hành & Nhân viên, báo cáo & Nhân sự, báo cáo theo sản phẩm & Nhân viên, xếp ca, doanh thu, ca két\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Qua khảo sát, một hệ thống phục vụ quán cà phê cần kết nối các khâu tiếp nhận đơn, chế biến và thu tiền thay vì chỉ lưu danh sách món. Đồng thời, dữ liệu kho, nhân sự và doanh thu cần có nguồn phát sinh rõ ràng. Artisan Cafe lựa chọn phạm vi một hệ thống phục vụ bài toán của dự án. Công thức, xuất hủy, chấm công, bảng lương, phân quyền, lãi lỗ, hiệu quả món, thu chi, hóa đơn điện tử và nhật ký không hiển thị trên menu quản trị; trang, API và dữ liệu vẫn được giữ để người có quyền truy cập trực tiếp. Hóa đơn điện tử chỉ mô phỏng, không được xem là tích hợp phát hành thực tế.
+
+\section{Tìm hiểu quy trình nghiệp vụ của hệ thống cần xây dựng trong dự án}
+
+\subsection{Các đối tượng tham gia hệ thống}
+Các đối tượng tương tác với hệ thống gồm người sử dụng trực tiếp và các dịch vụ bên ngoài. Vai trò nhân viên được phân biệt bằng quyền thao tác; tên vai trò chỉ phản ánh phân công thông thường, không thay thế việc kiểm tra quyền tại máy chủ.
+
+\paragraph*{a, Khách hàng}
+Khách xem thực đơn, chọn món, tạo đơn và theo dõi tiến trình trên giao diện khách. Khách có thể đăng ký, đăng nhập để quản lý hồ sơ, lịch sử, điểm và quà; khách chưa đăng nhập vẫn có thể đặt đơn theo luồng được hỗ trợ và cần giữ kín liên kết theo dõi. Khi cần trả trực tuyến, khách tương tác với cổng thanh toán được cấu hình.
+
+\paragraph*{b, Thu ngân và nhân viên phục vụ}
+Nhân viên sử dụng tài khoản riêng để tiếp nhận yêu cầu, tạo đơn, chọn món và theo dõi trạng thái. Quyền \ma{ORDER_CREATE} cho phép truy cập các màn bán hàng và đơn; quyền \ma{ORDER_PAYMENT} phục vụ thu tiền, còn \ma{CASH_SHIFT} liên quan mở và chốt ca két. Vai trò phục vụ không mặc nhiên có quyền thu tiền hoặc chốt ca.
+
+\paragraph*{c, Nhân viên pha chế}
+Người pha chế nhận phiếu trên màn hình KDS, xem món và ghi chú, bắt đầu pha rồi báo sẵn sàng. Thao tác cập nhật cần quyền \ma{KITCHEN_UPDATE}; bộ lọc quầy giúp quan sát công việc nhưng không tự cấp thêm quyền. Kết quả chế biến được phản ánh vào tiến trình đơn để bộ phận khác theo dõi.
+
+\paragraph*{d, Quản lý và chủ quán}
+Người quản lý theo dõi hoạt động, thực đơn, kho, lịch làm và ca két theo quyền được cấp. Chủ quán quản lý nhân viên, cấu hình, báo cáo và lương theo phạm vi được phân quyền. Các quyền tiêu biểu gồm \ma{PRODUCT_MANAGE}, \ma{STOCK_MANAGE}, \ma{SHIFT_MANAGE}, \ma{CASH_APPROVE}, \ma{REPORT_VIEW} và \ma{USER_MANAGE}. Quyền mở một màn hình không đồng nghĩa với quyền thực hiện mọi nút trên màn đó; xem, duyệt và chốt có thể là các quyền khác nhau.
+
+\paragraph*{đ, Hệ thống Artisan Cafe}
+Hệ thống tiếp nhận và kiểm tra yêu cầu, tính tiền, lưu đơn và chứng từ, cập nhật trạng thái, tính tồn và điểm theo quy tắc, đồng thời cung cấp dữ liệu cho các giao diện. Những yêu cầu không hợp lệ hoặc không đủ quyền bị từ chối. Máy chủ là nơi kiểm tra quyền, không chỉ dựa vào việc ẩn nút trên giao diện.
+
+\paragraph*{e, Cổng thanh toán MoMo và VNPAY}
+Cổng bên ngoài tiếp nhận giao dịch trực tuyến và trả thông tin để hệ thống kiểm tra, đối chiếu. Việc chuyển khách về trang của quán không tự chứng minh giao dịch thành công; đơn chỉ được ghi nhận đã trả sau khi có xác nhận hợp lệ. Các phương thức hiển thị phụ thuộc cấu hình cổng trong môi trường triển khai.
+
+Phân quyền mẫu được khởi tạo trong cơ sở dữ liệu và có thể thay đổi khi vận hành. Theo quyết định hiện hành của dự án, thao tác nhạy cảm do nhân viên đang đăng nhập có quyền trực tiếp thực hiện; không mô tả bước nhập PIN của người khác như quy trình hiện hành. Các mô tả cũ về PIN trong tài liệu lịch sử không phải căn cứ mặc định cho luồng này.
+
+\subsection{Các quy trình nghiệp vụ}
+
+\subsubsection{Module M1: \modA}
+Quy trình khách hàng bao gồm xác thực tài khoản, lựa chọn sản phẩm, gửi đơn, thanh toán và theo dõi sau bán. Đăng nhập không phải điều kiện bắt buộc để xem thực đơn; việc dùng điểm gắn với tài khoản khách.
+
+\textbf{Đăng ký, đăng nhập và khôi phục mật khẩu}
+
+\buoc{1} Khách mở màn đăng ký, nhập số điện thoại, tên, email và mật khẩu. Số điện thoại dùng để nhận diện khi đăng nhập; email được dùng để nhận mã xác thực. Hệ thống kiểm tra dữ liệu trước khi tiếp tục.
+
+\buoc{2} Khách mở email và nhập mã xác thực. Khi mã hợp lệ, tài khoản được kích hoạt; nếu mã sai, hết hạn hoặc đã hết số lần thử, hệ thống từ chối và khách cần yêu cầu mã mới. Mã gồm sáu chữ số, có hạn 10 phút; sau năm lần nhập sai cần xin mã khác.
+
+\buoc{3} Hệ thống giới hạn gửi mã để giảm lạm dụng: tối đa năm mã trong 10 phút theo số điện thoại hoặc email; giới hạn theo địa chỉ mạng mặc định là 20 mã mỗi giờ và có thể cấu hình. Khi vượt giới hạn, khách chờ trước khi thử lại. Số điện thoại đã kích hoạt không được đăng ký lại như tài khoản mới.
+
+\buoc{4} Khách đăng nhập bằng số điện thoại và mật khẩu. Nếu quên mật khẩu, khách yêu cầu mã gửi qua email đã xác thực, sau đó nhập mã và đặt mật khẩu mới. Phản hồi yêu cầu đặt lại không xác nhận số điện thoại có tồn tại hay không; mã không hợp lệ không cho phép đổi mật khẩu.
+
+Việc gửi email cần cấu hình SMTP bằng các biến \ma{MAIL_*} trong \ma{.env.example}; cấu hình chạy không bao gồm Mailpit.
+
+Giao diện đăng ký và nhập mã xác thực được trình bày ở Hình~\ref{hinh:kh-05-dang-ky} và Hình~\ref{hinh:kh-06-nhap-ma} (Chương~3).
+
+\textbf{Chọn món và gửi đơn}
+
+\buoc{1} Khách mở thực đơn, xem thông tin món, chọn cỡ và các tùy chọn cần thiết, sau đó đưa món vào giỏ. Giá và phụ thu được thể hiện để khách kiểm tra trước khi xác nhận. Món tạm hết, ngoài giờ bán hoặc tùy chọn không khả dụng không được đặt theo điều kiện tương ứng.
+
+\buoc{2} Khách chọn hình thức tại chỗ hoặc mang đi và kiểm tra số lượng, thông tin nhận món. Biểu mẫu thanh toán không có ô giờ lấy món hoặc tên ghi trên ly; khách nhận món tại quầy theo số gọi.
+
+\buoc{3} Khách kiểm tra tổng tiền và ưu đãi hợp lệ trước khi gửi đơn. Mã hết hạn, hết lượt hoặc không thỏa điều kiện bị từ chối; giỏ rỗng không được thanh toán. Đơn web được giới hạn tối đa 20 dòng và 20 phần mỗi dòng. Việc xem trước giá không đồng nghĩa đã giữ lượt khuyến mãi.
+
+\buoc{4} Nếu yêu cầu hợp lệ, hệ thống tạo đơn và cung cấp thông tin theo dõi; nếu món không đủ điều kiện bán hoặc dữ liệu không hợp lệ, khách phải điều chỉnh và gửi lại. Hệ thống kiểm tra khả dụng nguyên liệu đối với đơn web theo cấu hình tự báo hết món.
+
+Theo quyết định vận hành mới, quán không xếp bàn: đơn tại chỗ và mang đi theo mô hình nhận số tại quầy. Mã nguồn và đặc tả cũ còn thành phần QR gắn bàn để tương thích lịch sử, nhưng giao diện hiện hành không lấy đó làm luồng gọi món tại bàn. Vì vậy không xem việc quét QR gắn bàn là yêu cầu vận hành hiện tại.
+
+\textbf{Thanh toán, theo dõi và tích điểm}
+
+\buoc{1} Khách chọn phương thức được hiển thị: thanh toán qua MoMo hoặc VNPAY khi cổng được cấu hình, hoặc trả tại quầy theo điều kiện của loại đơn. Đơn tại chỗ có thể chọn trả sau; luồng mang đi yêu cầu trả trước theo cấu hình nghiệp vụ.
+
+\buoc{2} Khi thanh toán trực tuyến, khách thực hiện trên cổng và trở về trang của quán. Hệ thống kiểm tra xác nhận từ cổng trước khi cập nhật; nếu giao dịch thất bại hoặc còn chờ, khách kiểm tra lại trạng thái và không thanh toán lặp tùy tiện. Một đơn không tạo giao dịch cổng mới trong khi giao dịch khác còn chờ.
+
+\buoc{3} Khách mở trang theo dõi để xem tiến trình từ tiếp nhận, chế biến đến sẵn sàng và hoàn thành. Trạng thái hủy hoặc thanh toán thất bại cần được xử lý theo thông báo; không thể thanh toán đơn đã hủy. Khách vãng lai cần giữ kín đường dẫn theo dõi.
+
+\buoc{4} Khi đơn gắn với khách vừa hoàn thành vừa được thanh toán, hệ thống cộng điểm một lần. Khách đăng nhập xem điểm, hạng và lựa chọn đổi quà nếu đủ điều kiện. Điểm không đủ, phiếu hết hạn hoặc không thuộc khách sử dụng sẽ bị từ chối; điểm dự kiến trước khi hoàn thành chưa phải điểm đã cộng.
+
+Giao diện theo dõi đơn được trình bày ở Hình~\ref{hinh:kh-17-theo-doi-don} (Chương~3).
+
+\subsubsection{Module M2: \modB}
+
+\textbf{Quy trình bán hàng tại quầy POS}
+
+\buoc{1} Nhân viên đăng nhập bằng tài khoản được cấp. Nếu cần đổi mật khẩu tạm, nhân viên thực hiện trước khi tiếp tục. Người có quyền mở ca két nhập tiền đầu ca; nếu không có ca đang mở thì không được thu tiền mặt, dù vẫn có thể tạo đơn hoặc thu bằng phương thức không dùng tiền mặt theo điều kiện áp dụng.
+
+\buoc{2} Nhân viên chọn bán tại chỗ hoặc mang đi, chọn món, cỡ, tùy chọn, số lượng và ghi chú. Hệ thống kiểm tra trạng thái bán, tính giá bằng số nguyên VND và hiển thị tổng. Món tạm hết hoặc ngoài giờ không được chọn; trường hợp thiếu nguyên liệu tại POS được cảnh báo nhưng vẫn có thể bán.
+
+\buoc{3} Nhân viên kiểm tra và gửi đơn. Khi được xác nhận, đơn đi vào luồng pha chế; đơn mang đi có thể phải trả trước theo cài đặt. Trạng thái và các thao tác tiếp theo được kiểm soát theo quy tắc đơn, tránh xác nhận hoặc sửa đơn đã kết thúc.
+
+\buoc{4} Nếu khách gọi thêm, nhân viên mở chi tiết đơn và chọn món bổ sung. Đơn chưa trả và còn ở trạng thái cho phép có thể nhận thêm món; đơn đang chờ thanh toán, đã hoàn tiền hoặc đã kết thúc không nhận thêm theo luồng này. Khi không thể thêm, nhân viên kiểm tra và tạo đơn mới theo quy trình tại quầy.
+
+\buoc{5} Nếu cần tách hóa đơn, nhân viên chọn các món để tạo đơn con, hoặc chia tiền thành nhiều lần thanh toán trên cùng đơn. Khi gộp, các đơn phải thỏa điều kiện, trong đó không gộp đơn đã thu một phần. Sau thao tác cần đối chiếu tổng tiền và món giữa các đơn trước khi thu.
+
+\buoc{6} Thu ngân kiểm tra số tiền phải thu và lựa chọn phương thức. Popup thanh toán cho phép nhập mã khuyến mãi và đổi điểm tùy chọn, không có danh sách chọn khuyến mãi tự động, ô phiếu quà hoặc nút giảm giá tay. Với tiền mặt, ca két phải đang mở và số khách đưa phải đủ. Với cổng trực tuyến, nhân viên tạo giao dịch và chờ xác nhận hợp lệ; khi mất kết nối cần tra cứu giao dịch trước khi thử lại. Nếu đơn đã hủy hoặc dữ liệu thanh toán không hợp lệ, hệ thống từ chối thu; nút hủy đơn được ẩn với đơn đã thanh toán.
+
+\buoc{7} Nhân viên giao món và hoàn thành đơn theo trạng thái cho phép; đơn chỉ hoàn thành khi đã thanh toán đủ. Cuối ca, thu ngân đếm tiền thực tế, nhập số tiền để lại và ghi chú chênh lệch nếu cần, sau đó xác nhận chốt và bàn giao. Hệ thống đối chiếu với số phải có; ngưỡng yêu cầu lý do có thể cấu hình. Ca đã chốt không được sửa trực tiếp.
+
+Giao diện bán hàng tại quầy được trình bày ở Hình~\ref{hinh:pos-03-ban-hang} (Chương~3).
+
+\textbf{Quy trình pha chế}
+
+\buoc{1} Nhân viên có quyền pha chế mở màn KDS, xem các đơn chờ và chọn bộ lọc quầy pha chế hoặc quầy bánh. Phiếu cho biết món, tùy chọn và ghi chú cần thực hiện. Khi mạng gián đoạn, nhân viên kiểm tra lại danh sách hiện hành sau khi kết nối trở lại.
+
+\buoc{2} Nhân viên chọn bắt đầu pha đối với đơn đủ điều kiện. Hệ thống chuyển trạng thái theo quy tắc và ghi nhận việc trừ nguyên liệu theo công thức, cỡ, tùy chọn và kênh bán. Chuyển trạng thái không hợp lệ hoặc tài khoản thiếu quyền bị từ chối; không tự sửa tồn kho để che sai sót.
+
+\buoc{3} Nhân viên pha chế theo phiếu. Món được thêm sau khi đơn đã bắt đầu có thể được bắt đầu riêng; bộ lọc quầy chỉ phục vụ quan sát. Nếu thông tin chưa rõ, nhân viên đối chiếu với bộ phận nhận đơn thay vì tự suy diễn tùy chọn của khách.
+
+\buoc{4} Sau khi hoàn tất, nhân viên báo xong theo thao tác trên màn hình. Hệ thống cập nhật trạng thái sẵn sàng để bộ phận giao món và khách theo dõi. Trường hợp thao tác thất bại, nhân viên xem lại trạng thái hiện tại trước khi thực hiện tiếp, tránh xử lý lặp.
+
+Màn hình hàng chờ pha chế được trình bày ở Hình~\ref{hinh:pos-11-pha-che} (Chương~3).
+
+\subsubsection{Module M3: \modC}
+
+Module này tập trung vào việc quản lý thực đơn, khuyến mãi và nguyên liệu phục vụ hoạt động bán hàng.
+
+\textbf{Quản lý thực đơn và công thức}
+
+Món, danh mục và khuyến mãi có trong menu quản trị. Công thức không hiển thị trên menu; trang, API và dữ liệu vẫn được giữ để người có quyền truy cập trực tiếp.
+
+\buoc{1} Người có quyền quản lý thực đơn tạo hoặc sửa danh mục, món, cỡ, giá, nhóm tùy chọn và khung giờ bán. Để đưa món vào trạng thái đang bán, món cần có ít nhất một cỡ đang bán. Nếu dữ liệu thiếu hoặc không hợp lệ, hệ thống từ chối lưu theo điều kiện tương ứng.
+
+\buoc{2} Người quản lý khai báo công thức nguyên liệu cho từng cỡ và kênh, kiểm tra định lượng và tùy chọn liên quan. Định lượng không âm và không lặp nguyên liệu trong cùng kênh công thức. Thông tin này là cơ sở tính lượng tiêu hao khi bắt đầu pha, không thay thế kiểm kê thực tế.
+
+\buoc{3} Sau khi lưu, người quản lý kiểm tra hiển thị và trạng thái bán. Món đã phát sinh đơn không bị xóa vật lý để giữ lịch sử; khi ngừng kinh doanh cần chuyển trạng thái phù hợp. Khuyến mãi cần kiểm tra thời gian, điều kiện và lượt sử dụng trước khi áp dụng.
+
+\textbf{Quản lý nhập kho và điều chỉnh tồn}
+
+Menu kho có tồn kho, nhập kho và nhà cung cấp. Kiểm kho và xuất hủy không hiển thị trên menu; trang, API và dữ liệu vẫn được giữ để người có quyền truy cập trực tiếp.
+
+\buoc{1} Người có quyền khai báo nguyên liệu, đơn vị kho, đơn vị nhập và hệ số quy đổi; lựa chọn nhà cung cấp khi lập phiếu nhập. Không nhập trực tiếp số tồn đầu vào hồ sơ nguyên liệu mà ghi nhận thông qua chứng từ.
+
+\buoc{2} Khi nhập hàng, nhân viên lập phiếu với số lượng, đơn vị và giá; kiểm tra quy đổi, lưu và ghi sổ theo quyền. Nếu dữ liệu không hợp lệ hoặc thiếu quyền, phiếu không được ghi sổ. Khi thành công, hệ thống cập nhật tồn từ chứng từ thay vì để người dùng sửa trực tiếp số tồn.
+
+\buoc{3} Với hàng hỏng, trả hàng hoặc sai lệch cần điều chỉnh, nhân viên lập chứng từ phù hợp, nhập lượng và lý do rồi trình người có quyền xử lý. Phiếu đã ghi sổ không sửa trực tiếp; sai sót được xử lý bằng chứng từ điều chỉnh có thể truy vết. Người quản lý đối chiếu tồn và công nợ sau khi ghi sổ.
+
+\subsubsection{Module M4: \modD}
+
+Module này bao gồm công tác quản trị, nhân sự, báo cáo và đối chiếu hoạt động của quán.
+
+\textbf{Quản lý nhân sự, lịch làm và tiền lương}
+
+Menu nhân sự có nhân viên và xếp ca. Chấm công, bảng lương và phân quyền không hiển thị trên menu; trang, API và dữ liệu vẫn được giữ để người có quyền truy cập trực tiếp.
+
+\buoc{1} Chủ quán hoặc người có quyền tạo hồ sơ nhân viên và phân vai trò theo công việc. Nhân viên nhận thông tin đăng nhập an toàn và đổi mật khẩu tạm. Quyền quản trị cuối cùng không được loại bỏ; người không có quyền không thể thay đổi phân quyền.
+
+\buoc{2} Người quản lý lập lịch, kiểm tra và công bố ca. Ca chồng giờ hoặc rơi vào ngày nghỉ đã duyệt bị từ chối. Yêu cầu đổi ca cần đồng nghiệp đồng ý và người quản lý duyệt; yêu cầu nghỉ được xem xét theo quyền, có thể được duyệt hoặc từ chối.
+
+\buoc{3} Nhân viên chấm vào và chấm ra; người quản lý kiểm tra công, xử lý thiếu hoặc sai và ghi lý do khi sửa. Công đã duyệt không sửa trực tiếp. Đi trễ được tính theo quy tắc thời gian và cấu hình, không áp dụng phạt tiền chỉ vì đi trễ.
+
+\buoc{4} Người có quyền tạo kỳ lương nháp, tính và đối chiếu công, phụ cấp, khấu trừ và thực nhận. Nếu còn công chưa duyệt thì không chốt kỳ; khi hợp lệ, người có quyền chốt và thực hiện các bước trả lương. Kỳ đã chốt không sửa trực tiếp; nhân viên chỉ xem phiếu lương của mình theo quyền.
+
+\textbf{Báo cáo, đối chiếu và duyệt ca két}
+
+Menu tài chính có doanh thu và ca két; lãi lỗ, hiệu quả món, thu chi và hóa đơn điện tử không hiển thị trên menu. Nhật ký cũng không hiển thị trên menu hệ thống. Các trang, API và dữ liệu này vẫn được giữ để người có quyền truy cập trực tiếp.
+
+\buoc{1} Người có quyền chọn kỳ và bộ lọc để xem doanh thu, hiệu quả món, thu chi hoặc lãi lỗ trong phạm vi được phép. Dữ liệu báo cáo cần được đối chiếu với đơn, thanh toán và chứng từ gốc; báo cáo không thay thế việc kiểm tra giao dịch bất thường.
+
+\buoc{2} Người có quyền mở danh sách ca két đã chốt, xem số thực đếm, số đối chiếu và lý do chênh lệch, sau đó duyệt khi đủ điều kiện. Nếu thông tin chưa rõ, cần kiểm tra lại với thu ngân trước khi duyệt; quyền mở, chốt và duyệt ca là các quyền phân biệt.
+
+\buoc{3} Người quản lý kiểm tra nhật ký và các cài đặt ảnh hưởng nghiệp vụ. Giá trị sai kiểu hoặc ngoài phạm vi cho phép bị từ chối. Các nghiệp vụ liên quan tiền, kho và lương cần được lưu vết; khoản hoặc chứng từ đã chốt không được sửa trực tiếp mà phải xử lý qua nghiệp vụ điều chỉnh thích hợp.
+
+Nhìn chung, các quy trình trên liên kết với nhau qua một đơn hàng: thực đơn quyết định lựa chọn và giá, POS hoặc khách tạo đơn, KDS thực hiện chế biến, thanh toán ghi nhận tiền và dữ liệu phát sinh phục vụ báo cáo. Sự phân quyền và khả năng đối chiếu là điều kiện cần để kết quả quản lý phản ánh đúng hoạt động của quán.

@@ -1,0 +1,197 @@
+\section{Xây dựng mô hình kiến trúc chung của dự án}
+
+\subsection{Các chức năng cơ bản của hệ thống}
+
+Artisan Cafe được tổ chức thành bốn module theo phạm vi phụ trách, cùng làm việc trên dữ liệu thống nhất. Danh mục dưới đây được đối chiếu với bộ định tuyến, điều hướng của giao diện và các controller của máy chủ; một số thao tác chỉ xuất hiện khi tài khoản có quyền tương ứng.
+
+\paragraph*{a, Module M1: \modA}
+\begin{itemize}
+  \item Xem trang chủ, danh mục thực đơn, chi tiết món, cỡ và tùy chọn; chọn món vào giỏ hàng và kiểm tra nội dung trước khi đặt.
+  \item Tạo đơn tại quán hoặc mang đi theo số gọi, thanh toán qua MoMo hoặc VNPAY, theo dõi tiến trình xử lý qua liên kết của đơn và xem hàng đợi. Với thanh toán trực tuyến, kết quả cần được máy chủ xác nhận, không chỉ dựa vào việc trình duyệt quay trở lại.
+  \item Đăng ký, đăng nhập, quên mật khẩu bằng mã email, kích hoạt tài khoản qua liên kết và quản lý hồ sơ; xem lịch sử đơn, danh sách yêu thích và thông báo.
+  \item Xem thông tin thành viên, điểm và quà; sử dụng ưu đãi theo điều kiện áp dụng. Điểm được cộng khi đơn gắn khách vừa hoàn thành vừa được thanh toán.
+\end{itemize}
+
+Khách có thể bắt đầu từ thực đơn mà không cần đi qua màn quản trị. Trạng thái đơn và thông tin cá nhân chỉ được cung cấp theo cơ chế truy cập tương ứng; liên kết theo dõi của khách vãng lai cần được giữ kín.
+
+\paragraph*{b, Module M2: \modB}
+\begin{itemize}
+  \item Đăng nhập nhân viên; mở và chốt ca két, nhập số tiền kiểm đếm và xem kết quả đối chiếu theo quyền được cấp.
+  \item Lập đơn tại quầy, chọn món và tùy chọn, đăng ký khách tại quầy, theo dõi danh sách hoặc chi tiết đơn; gọi thêm, tách, gộp hoặc hủy đơn chưa thanh toán khi điều kiện nghiệp vụ cho phép.
+  \item Thu tiền mặt hoặc qua cổng, xem hóa đơn và xử lý ưu đãi theo quyền; tại màn thanh toán có thể nhập mã khuyến mãi hoặc đổi điểm tùy chọn, không có nút giảm giá tay, danh sách chọn khuyến mãi tự động hay ô phiếu quà. Nhân viên cũng có thể xem ca làm, chấm công và thông tin cá nhân tại khu vực của mình.
+  \item Bộ phận pha chế theo dõi đơn trên màn KDS, bắt đầu xử lý và báo sẵn sàng. Màn gọi số công khai giúp đối chiếu tiến độ nhận món; WebSocket hỗ trợ cập nhật thời gian thực.
+\end{itemize}
+
+Giao diện hiện tại không có menu hoặc màn chọn, xếp bàn. Đơn tại chỗ và mang đi được phục vụ theo số gọi; các thành phần dữ liệu hoặc API bàn cũ được giữ để tương thích, không đồng nghĩa với việc chức năng bàn còn nằm trong giao diện bán hàng hiện hành. Thao tác nhạy cảm không còn bước nhập PIN duyệt; quyền của nhân viên đang đăng nhập vẫn được kiểm tra. Nút hủy không hiển thị với đơn đã thanh toán.
+
+\paragraph*{c, Module M3: \modC}
+\begin{itemize}
+  \item Thực đơn: quản lý món và biến thể, danh mục và topping (nhóm tùy chọn), chương trình khuyến mãi và ảnh món qua Cloudinary khi được cấu hình.
+  \item Kho: theo dõi tồn kho, nhập kho và nhà cung cấp; đối chiếu chứng từ trước khi ghi sổ.
+\end{itemize}
+
+Các mục công thức và xuất hủy không hiển thị trên menu quản trị; trang và API vẫn được giữ cho người có quyền truy cập trực tiếp.
+
+\paragraph*{d, Module M4: \modD}
+\begin{itemize}
+  \item Điều hành: theo dõi tổng quan, đơn hàng, khách hàng và điều chỉnh điểm; chuyển đến màn bán hàng.
+  \item Nhân sự: quản lý nhân viên, xếp ca và duyệt yêu cầu nghỉ hoặc đổi ca.
+  \item Tài chính và hệ thống: xem doanh thu, duyệt ca két, quản lý cài đặt và kiểm soát quyền truy cập.
+\end{itemize}
+
+Các mục chấm công, bảng lương, phân quyền, lãi lỗ, hiệu quả món, thu chi, hóa đơn điện tử và nhật ký không hiển thị trên menu quản trị; trang và API vẫn được giữ, người có quyền có thể truy cập trực tiếp bằng đường dẫn. Các màn quản trị không mặc nhiên dành cho mọi nhân viên quản lý. Ví dụ, route báo cáo yêu cầu quyền \ma{REPORT_VIEW}, còn màn bảng lương yêu cầu \ma{PAYROLL_VIEW}; máy chủ tiếp tục kiểm tra quyền khi xử lý yêu cầu. Hóa đơn điện tử của dự án là mô phỏng, không phải tích hợp phát hành với cơ quan thuế.
+
+\subsection{Mô hình tổng thể của hệ thống}
+
+\paragraph*{a, Kiến trúc logic}
+Hệ thống được chia thành giao diện chạy trong trình duyệt, máy chủ ứng dụng và cơ sở dữ liệu. Giao diện React phục vụ nhiều nhóm người dùng từ cùng một ứng dụng đơn trang. Truy cập thông thường sử dụng REST; thông báo thay đổi theo thời gian thực sử dụng WebSocket với giao thức STOMP. Các tích hợp bên ngoài được gọi từ máy chủ tùy theo cấu hình.
+
+\input{diagrams/kien-truc}
+
+Sơ đồ thể hiện quan hệ giữa các khối, không hàm ý mọi yêu cầu đều đi qua cổng thanh toán hay dịch vụ ảnh. MoMo và VNPAY phục vụ các luồng thanh toán tương ứng; Cloudinary là một lựa chọn lưu ảnh khi được cấu hình; SMTP phục vụ gửi thư. Máy chủ còn có lựa chọn lưu ảnh cục bộ.
+
+\paragraph*{b, Các tầng và luồng xử lý}
+Mỗi module được triển khai xuyên suốt các tầng: trang FE gọi service FE, yêu cầu được chuyển tới controller, service và repository ở máy chủ, rồi truy xuất các bảng dữ liệu liên quan. Tùy nghiệp vụ, các tầng còn phối hợp với dịch vụ tích hợp hoặc cơ chế thời gian thực.
+\begin{itemize}
+  \item \textbf{Tầng trình bày:} các trang React hiển thị dữ liệu, thu thập thao tác và gọi lớp dịch vụ phía giao diện. Các layout phân biệt trải nghiệm khách, POS và quản trị.
+  \item \textbf{Tầng API:} controller ánh xạ đường dẫn HTTP, nhận tham số hoặc DTO, kiểm tra dữ liệu đầu vào và chuyển yêu cầu đến service; kết quả được biểu diễn bằng DTO phản hồi.
+  \item \textbf{Tầng nghiệp vụ:} service tổ chức giao dịch, kiểm tra điều kiện và phối hợp các repository hoặc dịch vụ tích hợp. Interface trong \ma{service/} được triển khai chủ yếu tại \ma{service/impl/}.
+  \item \textbf{Tầng dữ liệu:} repository truy xuất entity và thực hiện truy vấn; PostgreSQL lưu dữ liệu và thực thi các ràng buộc, hàm hoặc trigger được khai báo trong migration. Một số truy vấn báo cáo đọc từ view.
+\end{itemize}
+
+Luồng tiêu biểu khi khách xem thực đơn và đặt món gồm:
+\buoc{1} Trình duyệt mở trang thực đơn; lớp dịch vụ gửi yêu cầu đọc danh mục và món tới REST API.
+\buoc{2} Controller chuyển yêu cầu cho service; service sử dụng repository để truy xuất dữ liệu rồi trả DTO, thay vì đưa entity trực tiếp cho trình duyệt.
+\buoc{3} Khách chọn món, tùy chọn và xác nhận giỏ hàng. Máy chủ kiểm tra lại điều kiện nghiệp vụ, ghi đơn trong giao dịch và trả kết quả hoặc thông báo lỗi.
+\buoc{4} Các màn liên quan nhận thông báo thay đổi qua STOMP và có thể lấy lại chi tiết qua API. Với thanh toán qua cổng, hệ thống đối chiếu xác nhận từ cổng trước khi ghi nhận kết quả.
+
+Đối với API được bảo vệ, máy khách gửi JWT dạng Bearer. Spring Security xác thực token và chuyển thông tin định danh thành đối tượng xác thực; quyền của nhân viên hoặc danh tính khách được sử dụng khi kiểm tra truy cập. Các đường dẫn công khai như thực đơn không yêu cầu đăng nhập. Kênh STOMP tại \ma{/ws} cũng kiểm soát đăng ký: kênh công khai, nhân viên và kênh riêng của khách có điều kiện khác nhau. Việc ẩn nút trên giao diện không thay thế kiểm tra tại máy chủ.
+
+\paragraph*{c, Tổ chức mã nguồn}
+Trong \ma{cafe-be/src/main/java/com/artisan/cafe}, các package \ma{controller}, \ma{service}, \ma{repository} và \ma{model} thể hiện các tầng chính. Bên cạnh đó, \ma{dto} chứa cấu trúc yêu cầu và phản hồi; \ma{mapper} chuyển đổi dữ liệu; \ma{configuration} cấu hình bảo mật, WebSocket và các thành phần Spring; \ma{exception}, \ma{common} và \ma{utils} hỗ trợ xử lý lỗi, kiểu dùng chung và tiện ích.
+
+Trong \ma{cafe-fe/src}, \ma{app} chứa router, điều hướng và bộ bảo vệ route; \ma{pages} tổ chức màn hình khách hàng, POS và quản trị; \ma{features} nhóm thành phần theo chức năng. Các thư mục \ma{services}, \ma{stores}, \ma{hooks}, \ma{layouts}, \ma{components}, \ma{types} và \ma{utils} lần lượt hỗ trợ truy cập dữ liệu, trạng thái phía máy khách, logic tái sử dụng và trình bày. Dữ liệu máy chủ được quản lý qua lớp truy vấn, còn trạng thái tương tác như giỏ hàng được tách riêng.
+
+\paragraph*{d, Mô hình triển khai phục vụ phát triển}
+Tệp \ma{docker-compose.yml} hiện chạy cơ sở dữ liệu và các tác vụ khởi tạo trong container; backend và frontend được để chạy cục bộ. Thứ tự phụ thuộc được thể hiện trong Hình~\ref{fig:c1b-trien-khai}.
+
+\input{diagrams/trien-khai}
+
+Sau khi \ma{db} sẵn sàng, \ma{db-init} chuẩn bị cơ sở dữ liệu, \ma{db-migrate} áp dụng migration và callback, rồi \ma{db-seed} nạp dữ liệu mẫu nếu chưa có nhân viên. Volume giữ dữ liệu PostgreSQL qua các lần chạy. Khai báo container BE và FE trong Compose đang được chú thích, không phải dịch vụ đang bật. Gửi thư cần cấu hình SMTP qua các biến \ma{MAIL_*} được hướng dẫn trong \ma{.env.example}.
+
+\section{Tìm hiểu các công nghệ cần sử dụng để thực hiện dự án}
+
+\subsection{Giới thiệu chung các công nghệ cần sử dụng}
+
+Bảng~\ref{tab:c1b-cong-nghe} tổng hợp các công nghệ chính theo cấu hình dự án. Với thư viện frontend, ký hiệu \ma{^} hoặc \ma{~} thể hiện khoảng phiên bản khai báo trong \ma{package.json}, không nhất thiết là phiên bản chính xác đã cài. Các phụ thuộc Maven không ghi phiên bản trực tiếp được quản lý thông qua Spring Boot parent.
+
+\begin{table}[H]
+\centering
+\caption{Công nghệ chính và phiên bản khai báo}
+\label{tab:c1b-cong-nghe}
+\small
+\begin{tabularx}{\linewidth}{@{}p{2.5cm}X p{3.2cm}@{}}
+\toprule
+\textbf{Tầng} & \textbf{Công nghệ} & \textbf{Phiên bản} \\
+\midrule
+Ngôn ngữ BE & Java & 21 \\
+Máy chủ & Spring Boot & 4.1.3 \\
+Truy cập dữ liệu & Spring Data JPA, Flyway & Theo Boot parent \\
+Ánh xạ và API & MapStruct; springdoc OpenAPI & 1.6.3; 3.1.0 \\
+Ngôn ngữ FE & TypeScript & \ma{~6.0.2} \\
+Giao diện & React, React DOM; React Router & \ma{^19.2.8}; \ma{^8.5.3} \\
+Xây dựng, CSS & Vite; Tailwind CSS & \ma{^8.2.2}; \ma{^4.3.3} \\
+Dữ liệu FE & TanStack Query; Zustand; Axios & \ma{^5.108.4}; \ma{^5.1.0}; \ma{^1.21.1} \\
+Xác thực biểu mẫu & React Hook Form; Zod & \ma{^7.92.0}; \ma{^4.6.7} \\
+Thời gian thực & STOMP client & \ma{^7.5.0} \\
+Cơ sở dữ liệu & PostgreSQL, image Alpine & 16 \\
+Migration container & Flyway image Alpine & 12.4.0 \\
+Kiểm thử FE & Vitest; MSW & \ma{^5.1.2}; \ma{^3.0.8} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Ngoài ra, backend khai báo các starter cho Web MVC, validation, bảo mật, WebSocket, thư điện tử và REST client; Testcontainers hỗ trợ kiểm thử với PostgreSQL. Maven quản lý quá trình biên dịch và phụ thuộc, còn Docker Compose tổ chức các dịch vụ phụ trợ. Các thông số trên phản ánh cấu hình nguồn, không khẳng định môi trường chạy thực tế đã được cập nhật giống nhau.
+
+\subsection{Lý do lựa chọn công nghệ tương ứng cho dự án}
+
+\paragraph*{a, Máy chủ Java và Spring Boot}
+Java cung cấp hệ kiểu tĩnh và hệ sinh thái thư viện phù hợp với ứng dụng nghiệp vụ có nhiều phân hệ. Spring Boot tập hợp các thành phần web, bảo mật, giao dịch và truy cập dữ liệu trong một nền tảng thống nhất. Việc phân tầng controller, service và repository giúp tách giao thức HTTP khỏi quy tắc nghiệp vụ, từ đó thuận lợi cho kiểm thử và bảo trì.
+
+Spring Security phù hợp với yêu cầu phân biệt khách và nhân viên, kiểm tra quyền ở máy chủ. Spring Data JPA giúp biểu diễn dữ liệu quan hệ qua entity và repository, trong khi vẫn có thể dùng truy vấn phù hợp cho báo cáo. Flyway giữ lịch sử thay đổi lược đồ có phiên bản; MapStruct hỗ trợ chuyển đổi giữa entity và DTO mà không phải công bố cấu trúc lưu trữ trực tiếp qua API.
+
+\paragraph*{b, Giao diện React và TypeScript}
+React cho phép chia màn hình thành các component tái sử dụng, thích hợp khi trang khách, POS và quản trị có nhiều biểu mẫu, danh sách và trạng thái tương tác. TypeScript làm rõ kiểu dữ liệu và hợp đồng giữa các lớp, giúp phát hiện một số sai lệch ngay khi biên dịch. React Router tổ chức đường dẫn và các layout; bộ bảo vệ route cải thiện điều hướng nhưng không thay thế phân quyền phía backend.
+
+TanStack Query hỗ trợ quản lý dữ liệu nhận từ máy chủ, trạng thái tải và cập nhật lại dữ liệu sau thao tác. Zustand phù hợp với trạng thái tương tác phía trình duyệt. React Hook Form và Zod hỗ trợ xử lý biểu mẫu và kiểm tra dữ liệu đầu vào; việc kiểm tra vẫn cần lặp lại tại máy chủ vì trình duyệt không phải nguồn tin cậy.
+
+\paragraph*{c, Dữ liệu, đồng bộ và triển khai}
+PostgreSQL phù hợp với quan hệ giữa đơn hàng, thanh toán, nguyên liệu và nhân sự; giao dịch và ràng buộc hỗ trợ bảo toàn tính nhất quán. Các migration giúp tái tạo và nâng cấp lược đồ có kiểm soát. WebSocket STOMP giảm nhu cầu liên tục tải lại toàn bộ màn hình khi trạng thái đơn thay đổi, trong khi REST vẫn là đường lấy dữ liệu chi tiết.
+
+Docker Compose giúp các thành viên chuẩn bị PostgreSQL và chạy các bước khởi tạo theo cùng thứ tự. Testcontainers cho phép kiểm thử backend với cơ sở dữ liệu trong container; Vitest và MSW hỗ trợ kiểm thử giao diện và giả lập giao tiếp mạng. Các công cụ này giảm khác biệt môi trường nhưng không thay thế kiểm thử nghiệp vụ và kiểm tra trực quan.
+
+\subsection{Công nghệ quan trọng nhất hoặc công nghệ mới}
+
+\subsubsection{Spring Boot và cách áp dụng trong dự án}
+
+\paragraph*{a, Khái niệm và tự động cấu hình}
+Spring Boot là nền tảng xây dựng ứng dụng dựa trên Spring, cung cấp cơ chế khởi động, quản lý cấu hình và tập hợp phụ thuộc thường dùng. Ứng dụng khai báo các thành phần cần thiết; cơ chế tự động cấu hình xem xét thư viện trên classpath, thuộc tính và các bean đã có để tạo cấu hình phù hợp. Lập trình viên vẫn có thể khai báo cấu hình riêng khi yêu cầu nghiệp vụ hoặc bảo mật đòi hỏi.
+
+Điểm vào thực tế của dự án là lớp \ma{CafeBeApplication}. Đoạn trích sau giữ nguyên các annotation và phương thức khởi động trong tệp nguồn:
+
+\begin{lstlisting}[language=Java]
+@SpringBootApplication
+@ConfigurationPropertiesScan
+@EnableScheduling
+public class CafeBeApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(CafeBeApplication.class, args);
+    }
+}
+\end{lstlisting}
+
+\ma{@SpringBootApplication} kết hợp cấu hình ứng dụng, quét thành phần và kích hoạt tự động cấu hình. \ma{@ConfigurationPropertiesScan} cho phép tìm các lớp thuộc tính cấu hình; \ma{@EnableScheduling} bật hạ tầng cho tác vụ theo lịch. Các annotation này không tự xác định nghiệp vụ cụ thể: controller, service, repository và cấu hình của dự án mới xác định hành vi thực tế.
+
+\paragraph*{b, Starter và xử lý yêu cầu}
+Starter là nhóm phụ thuộc được đóng gói theo một mục đích sử dụng, giúp dự án khai báo khả năng cần dùng mà không phải chọn thủ công từng thành phần nền. Tệp Maven khai báo các starter Web MVC, validation, Data JPA, Security, OAuth2 Resource Server, Flyway, WebSocket và mail. Phiên bản của phần lớn các phụ thuộc này được đồng bộ qua Spring Boot parent.
+
+Ví dụ dưới đây trích từ \ma{MenuController}: controller nhận yêu cầu lấy danh mục và chuyển công việc cho service.
+
+\begin{lstlisting}[language=Java]
+@GetMapping("/menu/categories")
+public List<CategoryResponse> categories() {
+    return service.categories();
+}
+\end{lstlisting}
+
+Trong lớp nguồn, tiền tố \ma{/api} được khai báo ở mức controller, vì vậy đường dẫn đầy đủ là \ma{/api/menu/categories}. Phản hồi là danh sách DTO; service chịu trách nhiệm lấy và chuẩn bị dữ liệu. Cách chia này giữ controller ngắn gọn và cho phép kiểm thử quy tắc nghiệp vụ tách khỏi giao diện HTTP.
+
+\paragraph*{c, Spring Data JPA và giao dịch}
+JPA mô tả ánh xạ giữa đối tượng Java và dữ liệu quan hệ; Spring Data cung cấp các repository hỗ trợ thao tác và truy vấn. Trong dự án, entity nằm trong \ma{model}, repository nằm trong \ma{repository}; các lớp triển khai service phối hợp truy cập dữ liệu và ranh giới giao dịch. Các cột do cơ sở dữ liệu tính hoặc trigger cập nhật cần được xử lý theo ánh xạ và làm mới phù hợp, tránh ghi đè kết quả do database sinh.
+
+Giao dịch đặc biệt quan trọng với đơn hàng, thu tiền và tồn kho: một nghiệp vụ có thể thay đổi nhiều bản ghi liên quan. Nếu chỉ hoàn thành một phần, dữ liệu sẽ khó đối chiếu. Vì vậy các bước ghi được thực hiện qua tầng service và cơ chế giao dịch thay vì để component trình duyệt tự phối hợp nhiều lần ghi độc lập.
+
+\paragraph*{d, Spring Security và JWT}
+Máy chủ dùng Spring Security cùng OAuth2 Resource Server để tiếp nhận và kiểm tra JWT. Bộ chuyển đổi xác thực của dự án phân biệt định danh nhân viên và khách; các quy tắc ở cấu hình bảo mật và các phương thức được bảo vệ quyết định yêu cầu nào được phép thực hiện. JWT là bằng chứng phiên đã cấp, không phải cơ chế mã hóa nội dung; chữ ký, thời hạn và các điều kiện kiểm tra của ứng dụng đều có vai trò trong xác thực.
+
+Một quy trình truy cập điển hình gồm:
+\buoc{1} Người dùng đăng nhập qua API phù hợp và nhận token nếu thông tin hợp lệ.
+\buoc{2} Giao diện gửi token trong header Bearer khi gọi API cần xác thực.
+\buoc{3} Resource Server giải mã, kiểm tra token và chuyển thành định danh ứng dụng.
+\buoc{4} Máy chủ kiểm tra quyền hoặc quan hệ sở hữu trước khi service thực hiện thao tác; yêu cầu không hợp lệ bị từ chối.
+
+Với WebSocket, thông tin Bearer được tiếp nhận khi kết nối STOMP. Cấu hình kênh chỉ cho phép đăng ký các đích phù hợp và không cho máy khách gửi tùy ý đến broker. Nhờ đó thông báo của nhân viên và của từng khách không được coi là dữ liệu công khai.
+
+\paragraph*{e, Flyway và quản lý thay đổi cơ sở dữ liệu}
+Flyway áp dụng các tệp migration theo phiên bản và ghi nhận lịch sử, giúp các môi trường thống nhất lược đồ. Maven đưa nguồn migration từ thư mục \ma{database/migrations} vào tài nguyên của backend; Compose dùng cùng thư mục này cho dịch vụ \ma{db-migrate}. Các tệp hiện có mang phiên bản từ V1 đến V29; thay đổi tiếp theo cần được thể hiện bằng migration mới thay vì sửa tùy tiện lịch sử đã áp dụng.
+
+Trình tự khởi tạo trong môi trường phát triển là chuẩn bị PostgreSQL, áp dụng migration và callback, sau đó nạp seed khi điều kiện cho phép. Migration mô tả cấu trúc và quy tắc dữ liệu; seed cung cấp dữ liệu mẫu, không thay thế migration. Điều này giúp phân biệt thay đổi lược đồ với nội dung phục vụ thử nghiệm.
+
+\subsubsection{React và TanStack Query}
+
+React xây dựng giao diện từ các component và cập nhật phần hiển thị theo trạng thái. Trong dự án, router liên kết các trang với layout và bộ kiểm tra phiên; các component chức năng được tái sử dụng giữa những màn có nhu cầu tương tự. Vite phục vụ quá trình phát triển và đóng gói ứng dụng, còn TypeScript kiểm tra kiểu trước bước build.
+
+TanStack Query quản lý vòng đời dữ liệu từ máy chủ: một query có khóa, hàm lấy dữ liệu và trạng thái để màn hình xử lý khi đang tải, gặp lỗi hoặc có kết quả. Sau thao tác thay đổi, dữ liệu liên quan có thể được làm mới thay vì duy trì nhiều bản sao độc lập. Chẳng hạn, trang thu tiền sử dụng các query riêng cho đơn, ca két, hóa đơn và cổng thanh toán. Phân biệt dữ liệu máy chủ với trạng thái cục bộ giúp hạn chế giao diện hiển thị thông tin cũ sau khi một nhân viên khác cập nhật đơn.
+
+Kết hợp React, TanStack Query, REST và thông báo STOMP tạo thành chu trình: người dùng thao tác trên giao diện, máy chủ kiểm tra và ghi nhận, sau đó các màn liên quan cập nhật dữ liệu. Thiết kế này đặc biệt hữu ích khi quầy bán hàng và khu pha chế cùng theo dõi một đơn, nhưng tính đúng đắn cuối cùng vẫn do nghiệp vụ và cơ sở dữ liệu phía máy chủ bảo đảm.

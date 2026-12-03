@@ -1,0 +1,174 @@
+\subsection{Module M2: \modB}
+
+Module M2 do Nguyễn Thành Vinh phụ trách. Các màn hình tại quầy hỗ trợ nhân viên tiếp nhận đơn, thu tiền, chuyển thông tin cho bộ phận pha chế và theo dõi ca làm việc. Ảnh minh họa sử dụng dữ liệu mẫu; quyền thao tác phụ thuộc tài khoản đăng nhập.
+
+\subsubsection{Đăng nhập, mở ca và bán hàng}
+
+\paragraph*{a, Đăng nhập nhân viên}
+Màn hình đăng nhập gồm các trường tài khoản, mật khẩu và nút xác nhận. Nhân viên nhập thông tin được cấp để truy cập khu vực làm việc; trường hợp sử dụng mật khẩu tạm cần thực hiện đổi mật khẩu theo yêu cầu của hệ thống.
+\hinh{pos-01-dang-nhap}{Giao diện đăng nhập nhân viên}
+
+\paragraph*{b, Mở ca két}
+Biểu mẫu mở ca cho phép nhập số tiền đầu ca và xác nhận mở két. Trước khi nhận tiền mặt, nhân viên kiểm tra ca đang mở; việc tạo đơn hoặc thu không dùng tiền mặt không nhất thiết phải đợi mở ca két.
+\hinh{pos-02-mo-ca}{Giao diện mở ca két}
+
+\paragraph*{c, Chọn món bán tại quầy}
+Màn bán hàng bố trí danh mục và các thẻ món bên cạnh khu vực đơn đang lập. Nhân viên chọn hình thức tại chỗ hoặc mang đi, chọn món và kiểm tra số lượng, ghi chú trước khi gửi đơn. Đơn mới nhận số gọi thay cho việc bố trí bàn.
+\hinh{pos-03-ban-hang}{Giao diện bán hàng tại quầy}
+
+\paragraph*{d, Chọn cỡ và tùy chọn}
+Hộp chọn món trình bày cỡ, các nhóm tùy chọn và số lượng để nhân viên hoàn thiện yêu cầu của khách. Sau khi kiểm tra lựa chọn, nhân viên thêm món vào đơn; món tạm hết không được chọn, còn trường hợp thiếu nguyên liệu có thể được cảnh báo tại POS.
+\hinh{pos-04-chon-tuy-chon}{Giao diện chọn cỡ và tùy chọn món}
+
+\subsubsection{Theo dõi đơn và thanh toán}
+
+\paragraph*{a, Danh sách đơn}
+Danh sách đơn cho phép nhân viên quan sát các đơn và trạng thái xử lý, sử dụng bộ lọc để tìm đơn cần phục vụ. Từ danh sách, nhân viên mở chi tiết để kiểm tra món hoặc thực hiện thao tác phù hợp với trạng thái hiện tại.
+\hinh{pos-06-don-hang}{Giao diện danh sách đơn tại quầy}
+
+\paragraph*{b, Chi tiết đơn}
+Trang chi tiết thể hiện thông tin đơn, các món và những thao tác có thể thực hiện. Nhân viên đối chiếu nội dung trước khi chọn gọi thêm, sửa hoặc chuyển sang thu tiền; các thao tác bị giới hạn theo trạng thái và quyền của tài khoản. Nút hủy đơn không hiển thị với đơn đã thanh toán.
+\hinh{pos-07-chi-tiet-don}{Giao diện chi tiết đơn hàng}
+
+\paragraph*{c, Gọi thêm món}
+Màn gọi thêm cung cấp vùng tìm kiếm và lưới món để bổ sung vào đơn. Nhân viên chọn món, cỡ, tùy chọn và số lượng rồi kiểm tra lại đơn nhận món; việc thêm được hệ thống kiểm tra theo trạng thái đơn và thanh toán.
+\hinh{pos-08-goi-them-mon}{Giao diện lựa chọn món gọi thêm}
+
+\paragraph*{d, Thu tiền và ưu đãi}
+Màn thu tiền thể hiện khoản cần thanh toán và khu vực khách hàng, ưu đãi. Nhân viên có thể tìm khách, nhập mã khuyến mãi hoặc dùng điểm tùy chọn rồi đối chiếu số tiền trước khi xác nhận. Giao diện không có nút giảm giá tay, danh sách chọn khuyến mãi tự động hay ô phiếu quà. Với tiền mặt, màn hình hỗ trợ nhập tiền khách đưa và xem tiền thối; thu tiền mặt cần ca két đang mở. Thao tác nhạy cảm không yêu cầu nhập PIN duyệt, nhưng vẫn kiểm tra quyền của nhân viên đăng nhập.
+\hinh{pos-09-thu-tien}{Giao diện thu tiền và thông tin ưu đãi}
+
+\paragraph*{đ, Tách và gộp đơn}
+Màn hình cho phép chọn món để tách sang đơn mới hoặc chọn đơn đích để gộp. Nhân viên cần đối chiếu món và giá trị sau thao tác; hệ thống kiểm tra điều kiện của các đơn trước khi thực hiện.
+\hinh{pos-10-tach-don}{Giao diện tách hoặc gộp đơn}
+
+\paragraph*{e, Hóa đơn tại quầy}
+Danh sách hóa đơn hỗ trợ tra cứu và mở chi tiết để đối chiếu món, tổng tiền và các khoản thanh toán. Nhân viên có thể chọn in hóa đơn khổ 80 mm; thao tác hoàn tiền cần được thực hiện bởi tài khoản có quyền tương ứng.
+\hinh{pos-12-hoa-don}{Giao diện danh sách hóa đơn tại quầy}
+
+\subsubsection{Pha chế, chốt ca và gọi số}
+
+\paragraph*{a, Màn hình pha chế}
+Các phiếu được bố trí theo hàng chờ, kèm món, ghi chú và trạng thái xử lý; nhân viên có thể lọc theo quầy pha chế hoặc quầy bánh. Quy trình thao tác gồm:
+\buoc{1} Kiểm tra phiếu và ghi chú, chọn \textbf{Bắt đầu pha}.
+\buoc{2} Thực hiện món theo phiếu; với món bổ sung, xử lý riêng khi cần.
+\buoc{3} Chọn \textbf{Báo xong} và kiểm tra trạng thái. Việc cập nhật yêu cầu quyền pha chế.
+\hinh{pos-11-pha-che}{Giao diện hàng chờ pha chế}
+
+\paragraph*{b, Chốt ca két}
+Biểu mẫu chốt ca cho phép kiểm đếm tiền theo mệnh giá, ghi tiền để lại và giải thích chênh lệch khi cần. Nhân viên nhập kết quả đếm, xác nhận chốt rồi xem kết quả đối chiếu để bàn giao; số tiền phải có không hiển thị trước khi hoàn tất bước kiểm đếm.
+\hinh{pos-13-chot-ca}{Giao diện kiểm đếm và chốt ca két}
+
+\paragraph*{c, Ca làm của nhân viên}
+Khu vực cá nhân tập hợp lịch làm, thao tác chấm vào, chấm ra và thông tin liên quan đến ca. Nhân viên mở màn hình để kiểm tra lịch, ghi nhận thời điểm làm việc hoặc gửi yêu cầu theo các chức năng được cấp.
+\hinh{pos-14-ca-cua-toi}{Giao diện ca làm và chấm công cá nhân}
+
+\paragraph*{d, Màn gọi số}
+Màn gọi số công khai phân biệt các đơn đang pha và đơn sẵn sàng nhận. Nhân viên theo dõi số gọi, đối chiếu với đơn trước khi giao món; thông tin tên khách không được hiển thị trên màn công khai.
+\hinh{pos-15-man-goi-so}{Giao diện màn gọi số nhận món}
+
+\subsection{Module M3: \modC}
+
+Module M3 do Phạm Quang Đạt phụ trách, bao gồm các giao diện quản lý thực đơn, khuyến mãi và kho. Ảnh minh họa sử dụng dữ liệu mẫu; thao tác phụ thuộc quyền của người sử dụng.
+
+\subsubsection{Thực đơn và khuyến mãi}
+
+\paragraph*{a, Danh sách món}
+Trang món trình bày các sản phẩm và trạng thái bán, hỗ trợ tìm kiếm và mở biểu mẫu quản lý. Người quản trị có thể thêm, sửa hoặc nhân bản món; món đã phát sinh đơn không được xóa vật lý.
+\hinh{qt-04-mon}{Giao diện danh sách món}
+
+\paragraph*{b, Biểu mẫu món}
+Biểu mẫu cho phép khai báo thông tin nhận diện, danh mục, cỡ, giá và các tùy chọn liên quan. Sau khi điền thông tin và lưu, người quản trị kiểm tra lại trạng thái; món đang bán cần có ít nhất một cỡ đang bán.
+\hinh{qt-05-sua-mon}{Giao diện biểu mẫu quản lý món}
+
+\paragraph*{c, Danh mục thực đơn}
+Màn danh mục tổ chức các nhóm món để thuận tiện quản lý và lựa chọn khi bán. Người có quyền có thể thêm hoặc sửa thông tin danh mục, sau đó kiểm tra lại các món được phân loại tương ứng.
+\hinh{qt-06-danh-muc}{Giao diện quản lý danh mục}
+
+\paragraph*{d, Nhóm tùy chọn}
+Giao diện tùy chọn hiển thị các nhóm và giá trị như lựa chọn thêm cho món. Người quản trị khai báo hoặc điều chỉnh giá trị theo biểu mẫu, rồi kiểm tra liên kết với món trước khi đưa vào sử dụng.
+\hinh{qt-07-tuy-chon}{Giao diện quản lý tùy chọn và topping}
+
+\paragraph*{đ, Khuyến mãi}
+Danh sách chương trình giúp theo dõi loại ưu đãi, hiệu lực và trạng thái. Khi tạo chương trình, người quản trị nhập điều kiện và thời gian, lưu rồi kiểm tra trước khi áp dụng; các chương trình đã được sử dụng chịu giới hạn khi thay đổi nội dung.
+\hinh{qt-09-khuyen-mai}{Giao diện quản lý khuyến mãi}
+
+\subsubsection{Kho và nhà cung cấp}
+
+\paragraph*{a, Tồn kho và nguyên liệu}
+Màn tồn kho liệt kê nguyên liệu, đơn vị và thông tin tồn để người quản trị theo dõi. Việc khai báo đơn vị nhập cần kèm hệ số quy đổi; thay đổi tồn được thực hiện thông qua chứng từ thay vì sửa trực tiếp số tồn.
+\hinh{qt-10-ton-kho}{Giao diện tồn kho và nguyên liệu}
+
+\paragraph*{b, Nhập kho}
+Danh sách phiếu nhập hỗ trợ theo dõi chứng từ và mở biểu mẫu nhập hàng. Người sử dụng chọn nhà cung cấp, nguyên liệu, đơn vị, số lượng và giá; sau khi kiểm tra quy đổi và thành tiền, người có quyền thực hiện ghi sổ.
+\hinh{qt-11-nhap-kho}{Giao diện phiếu nhập kho}
+
+\paragraph*{c, Nhà cung cấp}
+Trang nhà cung cấp trình bày thông tin đối tác, lịch sử và công nợ. Khi thanh toán công nợ, người có quyền nhập khoản trả, kiểm tra nguồn tiền và đối chiếu số còn nợ sau khi xác nhận.
+\hinh{qt-14-nha-cung-cap}{Giao diện nhà cung cấp và công nợ}
+
+\subsection{Module M4: \modD}
+
+Module M4 do Phùng Minh Dương phụ trách, bao gồm các giao diện điều hành, nhân sự, báo cáo và cấu hình. Nội dung hiển thị và thao tác được phép phụ thuộc quyền của người sử dụng.
+
+\subsubsection{Tổng quan, đơn hàng và khách hàng}
+
+\paragraph*{a, Tổng quan điều hành}
+Trang tổng quan trình bày các chỉ số và công việc cần theo dõi trong kỳ xem được phép. Người quản trị quan sát tình hình chung, sau đó mở phân hệ liên quan để đối chiếu chi tiết thay vì xem số tổng hợp như chứng từ gốc.
+\hinh{qt-01-tong-quan}{Giao diện tổng quan điều hành}
+
+\paragraph*{b, Quản lý đơn hàng}
+Danh sách đơn quản trị cung cấp thông tin nhận diện, trạng thái và các bộ lọc tra cứu. Người sử dụng chọn đơn cần xem để đối chiếu quá trình xử lý và thanh toán, qua đó hỗ trợ kiểm tra hoạt động bán hàng.
+\hinh{qt-02-don-hang}{Giao diện quản lý đơn hàng}
+
+\paragraph*{c, Khách hàng và chương trình thành viên}
+Màn hình tập hợp thông tin khách hàng cùng các khu vực liên quan đến quà và hạng thành viên. Người có quyền có thể tìm hồ sơ, xem lịch sử và thực hiện điều chỉnh điểm khi cần; việc điều chỉnh phải kèm lý do.
+\hinh{qt-03-khach-hang}{Giao diện quản lý khách hàng và thành viên}
+
+\subsubsection{Nhân sự}
+
+\paragraph*{a, Nhân viên}
+Danh sách nhân viên hỗ trợ tra cứu và mở hồ sơ để cập nhật thông tin. Khi tạo nhân viên, người quản trị nhập hồ sơ, chọn vai trò và chuyển thông tin đăng nhập tạm một cách an toàn; nhân viên phải đổi mật khẩu tạm.
+\hinh{qt-15-nhan-vien}{Giao diện quản lý nhân viên}
+
+\paragraph*{b, Xếp ca}
+Lịch xếp ca trình bày các ca theo tuần và khu vực xử lý yêu cầu liên quan. Người quản lý sắp lịch, kiểm tra trùng giờ hoặc ngày nghỉ đã duyệt rồi công bố; yêu cầu đổi ca cần được xử lý theo quy trình phê duyệt.
+\hinh{qt-16-xep-ca}{Giao diện xếp ca làm việc}
+
+\subsubsection{Tài chính, báo cáo và hệ thống}
+
+\paragraph*{a, Doanh thu}
+Báo cáo doanh thu trình bày số liệu theo kỳ và các bộ lọc được chọn. Người có quyền chọn khoảng thời gian, xem số tổng hợp và bảng chi tiết để đối chiếu; chức năng xuất báo cáo hỗ trợ lưu kết quả khi cần.
+\hinh{qt-20-doanh-thu}{Giao diện báo cáo doanh thu}
+
+\paragraph*{b, Ca két}
+Danh sách ca két hỗ trợ xem kết quả chốt, đối chiếu tiền và chênh lệch giữa các ca. Người có quyền kiểm tra lý do chênh lệch và thực hiện duyệt ca khi đáp ứng điều kiện.
+\hinh{qt-24-ca-ket}{Giao diện theo dõi ca két}
+
+\paragraph*{c, Cài đặt}
+Trang cài đặt tập hợp các giá trị cấu hình phục vụ vận hành. Người có quyền kiểm tra tác động, thay đổi giá trị và lưu; dữ liệu sai kiểu hoặc nằm ngoài khoảng hợp lệ bị từ chối.
+\hinh{qt-27-cai-dat}{Giao diện cài đặt hệ thống}
+
+\subsubsection{Các chức năng không hiển thị trên menu}
+Các chức năng sau không hiển thị trên menu quản trị, nhưng vẫn giữ trang và API; nhân viên có quyền tương ứng có thể truy cập trực tiếp theo đường dẫn. Quyền trong bảng là quyền yêu cầu để mở trang; từng thao tác và API tiếp tục được kiểm tra quyền riêng. Hóa đơn điện tử chỉ ở mức mô phỏng, chưa tích hợp phát hành với cơ quan thuế.
+\begin{table}[H]
+\centering\small
+\caption{Các trang quản trị không hiển thị trên menu}
+\begin{tabularx}{\linewidth}{p{3.2cm} X p{3.1cm}}
+\toprule
+\textbf{Chức năng} & \textbf{Đường dẫn} & \textbf{Quyền mở trang}\\
+\midrule
+Công thức & \ma{/admin/recipes} & \ma{PRODUCT_MANAGE}\\
+Kiểm kho & \ma{/admin/stocktakes} & \ma{STOCK_MANAGE}\\
+Xuất hủy & \ma{/admin/waste} & \ma{STOCK_MANAGE}\\
+Chấm công & \ma{/admin/attendance} & \ma{SHIFT_MANAGE}\\
+Bảng lương & \ma{/admin/payroll} & \ma{PAYROLL_VIEW}\\
+Phân quyền & \ma{/admin/roles} & \ma{USER_MANAGE}\\
+Lãi lỗ & \ma{/admin/reports/profit} & \ma{REPORT_VIEW}\\
+Hiệu quả món & \ma{/admin/reports/products} & \ma{REPORT_VIEW}\\
+Thu chi & \ma{/admin/cashbook} & \ma{REPORT_VIEW}\\
+Hóa đơn điện tử & \ma{/admin/einvoices} & \ma{REPORT_VIEW}\\
+Nhật ký & \ma{/admin/audit-logs} & \ma{REPORT_VIEW}\\
+\bottomrule
+\end{tabularx}
+\end{table}

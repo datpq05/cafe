@@ -68,7 +68,7 @@ it.each([
 ])('không hiển thị các mục đã bỏ cho %s', (_role, permissions) => {
   renderAdmin('/admin/reports', permissions);
 
-  for (const name of ['Công thức', 'Xuất hủy', 'Hiệu quả món', 'Lãi lỗ', 'Thu chi', 'Hóa đơn điện tử', 'Nhật ký', 'Chấm công', 'Bảng lương']) {
+  for (const name of ['Công thức', 'Xuất hủy', 'Kiểm kho', 'Hiệu quả món', 'Lãi lỗ', 'Thu chi', 'Hóa đơn điện tử', 'Nhật ký', 'Chấm công', 'Bảng lương']) {
     expect(screen.queryByRole('link', { name: new RegExp(`^${name}$`) })).toBeNull();
   }
 });

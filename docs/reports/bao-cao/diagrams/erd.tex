@@ -1,0 +1,144 @@
+% ERD theo 4 module, ký hiệu chân quạ (crow's foot). Cột lấy từ database/migrations (đã gộp các ALTER).
+% Ký hiệu: || = đúng một; o| = không hoặc một; chân quạ = nhiều. PK: khóa chính, FK: khóa ngoại, PF: vừa PK vừa FK.
+% Bảng dùng chung giữa các module được vẽ lại ở module cần nó (chỉ các cột liên quan).
+\newcommand{\erh}[4]{\draw[erel,#4] (#1.east |- 0,#3) -- (#2.west |- 0,#3);}
+\newcommand{\erv}[4]{\draw[erel,#4] (#1.south -| #3,0) -- (#2.north -| #3,0);}
+\tikzset{erdpic/.style={uml, every node/.append style={anchor=north}}}
+
+% ======================= M1 =======================
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[erdpic]
+\erentity{noti}{(0,0)}{notifications}{\pk{id}{bigint}\\ \fk{customer_id}{bigint}\\ \col{kind}{text}\\ \col{title}{text}\\ \col{read_at}{timestamptz}}
+\erentity{cust}{(6.5,0)}{customers}{\pk{id}{bigint}\\ \col{phone}{text}\\ \col{full_name}{text}\\ \col{email}{text}\\ \col{password_hash}{text}\\ \col{points_balance}{bigint}\\ \col{email_verified_at}{timestamptz}\\ \col{activated_at}{timestamptz}\\ \fk{registered_by}{bigint}}
+\erentity{pts}{(13,0)}{points_ledger}{\pk{id}{bigint}\\ \fk{customer_id}{bigint}\\ \fk{order_id}{bigint}\\ \col{kind}{text}\\ \col{points}{bigint}\\ \col{reason}{text}}
+\erentity{rw}{(19.5,0)}{rewards}{\pk{id}{bigint}\\ \col{name}{text}\\ \col{kind}{text}\\ \col{points_cost}{bigint}\\ \col{valid_days}{int}}
+\erentity{fav}{(0,-6.2)}{customer_favorites}{\pf{customer_id}{bigint}\\ \pf{product_id}{bigint}\\ \col{created_at}{timestamptz}}
+\erentity{ord}{(6.5,-6.2)}{orders}{\pk{id}{bigint}\\ \col{code}{text}\\ \fk{customer_id}{bigint}\\ \col{channel}{text}\\ \col{queue_number}{int}\\ \col{status}{text}\\ \col{payment_status}{text}\\ \col{total}{bigint}\\ \col{guest_token}{uuid}}
+\erentity{rr}{(13,-6.2)}{reward_redemptions}{\pk{id}{bigint}\\ \fk{reward_id}{bigint}\\ \fk{customer_id}{bigint}\\ \col{code}{uuid}\\ \fk{used_order_id}{bigint}\\ \col{expires_at}{timestamptz}}
+\erentity{otp}{(19.5,-12.4)}{otp_codes}{\pk{id}{bigint}\\ \col{phone}{text}\\ \col{email}{text}\\ \col{code_hash}{text}\\ \col{purpose}{text}\\ \col{attempts}{int}\\ \col{expires_at}{timestamptz}}
+\erentity{prod}{(0,-11.6)}{products}{\pk{id}{bigint}\\ \col{name}{text}\\ \col{status}{text}}
+\erentity{pay}{(6.5,-12.4)}{payments}{\pk{id}{bigint}\\ \fk{order_id}{bigint}\\ \col{method}{text}\\ \col{provider}{text}\\ \col{amount}{bigint}\\ \col{status}{text}}
+\erentity{pge}{(13,-12.4)}{payment_gateway_events}{\pk{id}{bigint}\\ \col{provider}{text}\\ \col{txn_ref}{text}\\ \fk{payment_id}{bigint}\\ \col{signature_valid}{boolean}\\ \col{outcome}{text}}
+\draw[erel,ermany-erone] (noti.east |- 0,-1.3) -- (cust.west |- 0,-1.3);
+\erh{cust}{pts}{-1.3}{erone-ermany}
+\draw[erel,erone-ermany] ($(cust.west |- 0,-3.4)$) -- (0.6,-3.4) -- (fav.north -| 0.6,0);
+\erv{cust}{ord}{6.5}{erzeroone-ermany}
+\draw[erel,erone-ermany] (cust.east |- 0,-3.4) -- (12.2,-3.4) -- (rr.north -| 12.2,0);
+\draw[erel,erone-ermany] (rw.south) |- (rr.east |- 0,-7.5);
+\draw[erel,ermany-erzeroone] (rr.west |- 0,-8.4) -- (ord.east |- 0,-8.4);
+\draw[erel,erone-ermany] (prod.north) -- (fav.south -| prod.north);
+\erv{ord}{pay}{6.5}{erone-ermany}
+\draw[erel,erzeroone-ermany] (pay.east |- 0,-13.7) -- (pge.west |- 0,-13.7);
+\node[font=\scriptsize\itshape, align=center, text width=3.6cm] at (19.5,-16.3) {liên kết logic với khách\\qua \ma{phone}/\ma{email}};
+\end{tikzpicture}}
+\caption{ERD module M1 -- \modA}\label{fig:erd-m1}
+\end{figure}
+
+% ======================= M2 =======================
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[erdpic]
+\erentity{var}{(0,0)}{product_variants}{\pk{id}{bigint}\\ \fk{product_id}{bigint}\\ \col{name}{text}\\ \col{price}{bigint}}
+\erentity{item}{(6.5,0)}{order_items}{\pk{id}{bigint}\\ \fk{order_id}{bigint}\\ \fk{variant_id}{bigint}\\ \col{product_name}{text}\\ \col{quantity}{int}\\ \col{line_total}{bigint}\\ \col{station}{text}\\ \col{kitchen_status}{text}}
+\erentity{oio}{(13,0)}{order_item_options}{\pk{id}{bigint}\\ \fk{order_item_id}{bigint}\\ \fk{option_value_id}{bigint}\\ \col{name}{text}\\ \col{price}{bigint}}
+\erentity{ov}{(19.5,0)}{option_values}{\pk{id}{bigint}\\ \fk{group_id}{bigint}\\ \col{name}{text}\\ \col{price}{bigint}}
+\erentity{cnt}{(0,-6.0)}{daily_counters}{\pf{business_date}{date}\\ \pf{name}{text}\\ \col{value}{int}}
+\erentity{ord}{(6.5,-6.0)}{orders}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{business_date}{date}\\ \col{channel}{text}\\ \col{queue_number}{int}\\ \col{status}{text}\\ \col{payment_status}{text}\\ \col{total}{bigint}\\ \fk{created_by}{bigint}}
+\erentity{pay}{(13,-6.0)}{payments}{\pk{id}{bigint}\\ \fk{order_id}{bigint}\\ \fk{cash_shift_id}{bigint}\\ \col{method}{text}\\ \col{amount}{bigint}\\ \col{tendered}{bigint}\\ \col{change_due}{bigint}\\ \fk{received_by}{bigint}}
+\erentity{ref}{(19.5,-6.0)}{payment_refunds}{\pk{id}{bigint}\\ \fk{payment_id}{bigint}\\ \fk{order_item_id}{bigint}\\ \col{amount}{bigint}\\ \col{reason}{text}\\ \fk{cash_shift_id}{bigint}}
+\erentity{emp}{(6.5,-11.6)}{employees}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{full_name}{text}\\ \col{username}{text}}
+\erentity{cs}{(13,-11.6)}{cash_shifts}{\pk{id}{bigint}\\ \col{register}{text}\\ \col{status}{text}\\ \fk{opened_by}{bigint}\\ \col{opening_cash}{bigint}\\ \col{expected_cash}{bigint}\\ \col{counted_cash}{bigint}\\ \col{difference}{bigint}}
+\erh{var}{item}{-1.3}{erone-ermany}
+\erh{item}{oio}{-1.3}{erone-ermany}
+\draw[erel,erone-ermany] (ov.west |- 0,-1.3) -- (oio.east |- 0,-1.3);
+\draw[erel,erone-ermany] (ord.north) -- (item.south -| ord.north);
+\erh{ord}{pay}{-7.3}{erone-ermany}
+\erh{pay}{ref}{-7.3}{erone-ermany}
+\draw[erel,erone-ermany] (emp.north) -- (ord.south -| emp.north);
+\draw[erel,erzeroone-ermany] (cs.north) -- (pay.south -| cs.north);
+\erh{emp}{cs}{-12.9}{erone-ermany}
+\node[font=\scriptsize\itshape, align=center, text width=3.4cm] at (0,-8.4) {cấp số gọi theo ngày\\(\ma{orders.queue_number})};
+\end{tikzpicture}}
+\caption{ERD module M2 -- \modB}\label{fig:erd-m2}
+\end{figure}
+
+% ======================= M3a =======================
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[erdpic]
+\erentity{cat}{(0,0)}{categories}{\pk{id}{bigint}\\ \col{name}{text}\\ \col{image_url}{text}\\ \col{display_order}{int}\\ \col{is_active}{boolean}}
+\erentity{prod}{(6.5,0)}{products}{\pk{id}{bigint}\\ \fk{category_id}{bigint}\\ \col{sku}{text}\\ \col{name}{text}\\ \col{station}{text}\\ \col{status}{text}\\ \col{image_url}{text}}
+\erentity{var}{(13,0)}{product_variants}{\pk{id}{bigint}\\ \fk{product_id}{bigint}\\ \col{name}{text}\\ \col{price}{bigint}\\ \col{is_active}{boolean}}
+\erentity{pc}{(0,-6.0)}{promotion_categories}{\pf{promotion_id}{bigint}\\ \pf{category_id}{bigint}}
+\erentity{pp}{(6.5,-6.0)}{promotion_products}{\pf{promotion_id}{bigint}\\ \pf{product_id}{bigint}}
+\erentity{pog}{(13,-6.0)}{product_option_groups}{\pf{product_id}{bigint}\\ \pf{group_id}{bigint}}
+\erentity{og}{(19.5,-6.0)}{option_groups}{\pk{id}{bigint}\\ \col{name}{text}\\ \col{kind}{text}\\ \col{min_select}{int}\\ \col{max_select}{int}}
+\erentity{promo}{(3.25,-10.6)}{promotions}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{name}{text}\\ \col{kind}{text}\\ \col{value}{bigint}\\ \col{min_order}{bigint}\\ \fk{min_tier_id}{bigint}\\ \col{starts_at}{timestamptz}\\ \col{ends_at}{timestamptz}\\ \col{usage_limit}{int}}
+\erentity{tier}{(13,-10.6)}{membership_tiers}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{name}{text}\\ \col{min_spent}{bigint}}
+\erentity{ov}{(19.5,-10.6)}{option_values}{\pk{id}{bigint}\\ \fk{group_id}{bigint}\\ \col{name}{text}\\ \col{price}{bigint}\\ \col{is_available}{boolean}}
+\erh{cat}{prod}{-1.3}{erone-ermany}
+\erh{prod}{var}{-1.3}{erone-ermany}
+\erv{cat}{pc}{0}{erone-ermany}
+\erv{prod}{pp}{6.5}{erone-ermany}
+\draw[erel,erone-ermany] (7.7,0 |- prod.south) -- (7.7,-4.9) -- (12.2,-4.9) -- (12.2,0 |- pog.north);
+\draw[erel,ermany-erone] (pog.east |- 0,-7.0) -- (og.west |- 0,-7.0);
+\erv{og}{ov}{19.5}{erone-ermany}
+\draw[erel,erone-ermany] (1.6,0 |- promo.north) -- (1.6,-9.4) -- (0,-9.4) -- (0,0 |- pc.south);
+\draw[erel,erone-ermany] (4.9,0 |- promo.north) -- (4.9,-9.4) -- (6.5,-9.4) -- (6.5,0 |- pp.south);
+\draw[erel,ermany-erzeroone] (promo.east |- 0,-12.2) -- (tier.west |- 0,-12.2);
+\end{tikzpicture}}
+\caption{ERD module M3 (phần thực đơn và khuyến mãi) -- \modC}\label{fig:erd-m3a}
+\end{figure}
+
+% ======================= M3b =======================
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[erdpic]
+\erentity{var}{(0,0)}{product_variants}{\pk{id}{bigint}\\ \fk{product_id}{bigint}\\ \col{name}{text}\\ \col{price}{bigint}}
+\erentity{rec}{(6.5,0)}{recipe_items}{\pk{id}{bigint}\\ \fk{variant_id}{bigint}\\ \fk{ingredient_id}{bigint}\\ \col{quantity}{numeric(12,3)}\\ \col{applies_to}{text}}
+\erentity{ing}{(13,0)}{ingredients}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{name}{text}\\ \col{unit}{text}\\ \col{on_hand}{numeric(14,3)}\\ \col{stock_value}{bigint}\\ \col{min_stock}{numeric(14,3)}}
+\erentity{mov}{(20.6,0)}{stock_movements}{\pk{id}{bigint}\\ \fk{ingredient_id}{bigint}\\ \fk{document_line_id}{bigint}\\ \fk{order_item_id}{bigint}\\ \col{kind}{text}\\ \col{quantity}{numeric(14,3)}\\ \col{value}{bigint}}
+\erentity{sup}{(0,-6.4)}{suppliers}{\pk{id}{bigint}\\ \col{name}{text}\\ \col{phone}{text}\\ \col{tax_code}{text}\\ \col{payment_term_days}{int}\\ \col{is_active}{boolean}}
+\erentity{doc}{(6.5,-6.4)}{stock_documents}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{kind}{text}\\ \col{status}{text}\\ \fk{supplier_id}{bigint}\\ \col{total_amount}{bigint}\\ \fk{created_by}{bigint}\\ \col{posted_at}{timestamptz}}
+\erentity{line}{(13,-6.4)}{stock_document_lines}{\pk{id}{bigint}\\ \fk{document_id}{bigint}\\ \fk{ingredient_id}{bigint}\\ \col{quantity}{numeric(14,3)}\\ \col{unit_price}{bigint}\\ \col{line_amount}{bigint}\\ \col{actual_quantity}{numeric(14,3)}}
+\erentity{item}{(20.6,-6.4)}{order_items}{\pk{id}{bigint}\\ \fk{order_id}{bigint}\\ \fk{variant_id}{bigint}\\ \col{quantity}{int}\\ \col{deducted_at}{timestamptz}}
+\erh{var}{rec}{-1.3}{erone-ermany}
+\draw[erel,ermany-erone] (rec.east |- 0,-1.3) -- (ing.west |- 0,-1.3);
+\erh{ing}{mov}{-1.3}{erone-ermany}
+\erh{sup}{doc}{-7.7}{erzeroone-ermany}
+\erh{doc}{line}{-7.7}{erone-ermany}
+\draw[erel,erone-ermany] (ing.south) -- (line.north);
+\draw[erel,erzeroone-ermany] (line.east |- 0,-8.6) -- ++(0.8,0) |- (mov.west |- 0,-2.7);
+\draw[erel,erzeroone-ermany] (item.north) -- (item.north |- mov.south);
+\end{tikzpicture}}
+\caption{ERD module M3 (phần kho và công thức) -- \modC}\label{fig:erd-m3b}
+\end{figure}
+
+% ======================= M4 =======================
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[erdpic]
+\erentity{perm}{(0,0)}{permissions}{\pk{code}{text}\\ \col{name}{text}}
+\erentity{rp}{(6.5,0)}{role_permissions}{\pf{role_id}{bigint}\\ \pf{permission_code}{text}}
+\erentity{role}{(13,0)}{roles}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{name}{text}}
+\erentity{er}{(19.5,0)}{employee_roles}{\pf{employee_id}{bigint}\\ \pf{role_id}{bigint}}
+\erentity{tpl}{(0,-4.4)}{shift_templates}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{start_time}{time}\\ \col{end_time}{time}}
+\erentity{sa}{(6.5,-4.4)}{shift_assignments}{\pk{id}{bigint}\\ \fk{employee_id}{bigint}\\ \fk{template_id}{bigint}\\ \col{work_date}{date}\\ \col{status}{text}}
+\erentity{emp}{(13,-4.4)}{employees}{\pk{id}{bigint}\\ \col{code}{text}\\ \col{full_name}{text}\\ \col{username}{text}\\ \col{password_hash}{text}\\ \col{position}{text}\\ \col{status}{text}}
+\erentity{cs}{(19.5,-4.4)}{cash_shifts}{\pk{id}{bigint}\\ \fk{opened_by}{bigint}\\ \fk{closed_by}{bigint}\\ \fk{approved_by}{bigint}\\ \col{difference}{bigint}\\ \col{approved_at}{timestamptz}}
+\erentity{set}{(0,-10.0)}{settings}{\pk{key}{text}\\ \col{value}{jsonb}\\ \col{description}{text}}
+\erentity{sw}{(6.5,-10.0)}{shift_swap_requests}{\pk{id}{bigint}\\ \fk{assignment_id}{bigint}\\ \fk{requested_by}{bigint}\\ \fk{swap_with}{bigint}\\ \col{status}{text}\\ \fk{decided_by}{bigint}}
+\erentity{lv}{(13,-10.0)}{leave_requests}{\pk{id}{bigint}\\ \fk{employee_id}{bigint}\\ \col{from_date}{date}\\ \col{to_date}{date}\\ \col{status}{text}\\ \fk{decided_by}{bigint}}
+\erh{perm}{rp}{-1.3}{erone-ermany}
+\draw[erel,ermany-erone] (rp.east |- 0,-1.3) -- (role.west |- 0,-1.3);
+\erh{role}{er}{-1.3}{erone-ermany}
+\draw[erel,ermany-erone] (er.south) -- ++(0,-0.9) -| (14.2,0 |- emp.north);
+\erh{tpl}{sa}{-5.7}{erzeroone-ermany}
+\draw[erel,ermany-erone] (sa.east |- 0,-5.7) -- (emp.west |- 0,-5.7);
+\draw[erel,erone-ermany] (emp.east |- 0,-5.7) -- (cs.west |- 0,-5.7);
+\erv{sa}{sw}{6.5}{erone-ermany}
+\erv{emp}{lv}{13}{erone-ermany}
+\end{tikzpicture}}
+\caption{ERD module M4 -- \modD}\label{fig:erd-m4}
+\end{figure}

@@ -1,0 +1,125 @@
+\chapter{Phân tích và thiết kế hệ thống}
+
+\section{Thiết kế tổng thể hệ thống sẽ xây dựng trong dự án}
+\subsection{Giới thiệu chung}
+Artisan Cafe hỗ trợ bán hàng tại quầy, khách tự đặt món, pha chế và quản trị quán trên cùng nguồn dữ liệu. Giao diện khách hàng hướng tới điện thoại; giao diện nhân viên và quản trị phục vụ thao tác tại quầy và điều hành. Máy chủ Spring Boot tiếp nhận yêu cầu, kiểm tra quyền và quy tắc nghiệp vụ, sau đó làm việc với PostgreSQL. Các sự kiện thời gian thực giúp giao diện cập nhật tiến độ đơn; kết quả chi tiết vẫn được lấy từ máy chủ.
+
+\paragraph*{a, Phạm vi nghiệp vụ} Hệ thống bao gồm thực đơn, đặt và xử lý đơn, thanh toán, kho, nhân sự và báo cáo. Đơn của các kênh cùng đi qua quy trình xử lý thống nhất. Thu tiền mặt gắn với ca két đang mở; thanh toán qua cổng chỉ được ghi nhận theo kết quả được hệ thống kiểm tra. Các thao tác nhạy cảm không có bước nhập PIN duyệt, nhưng vẫn chịu kiểm soát quyền của nhân viên đang đăng nhập.
+
+\paragraph*{b, Phân biệt quy trình hiện tại và dữ liệu lịch sử} Theo quyết định mới trong lộ trình và migration V27, quán không còn menu hoặc giao diện chọn, xếp bàn; đơn tại chỗ và mang đi dùng số gọi để nhận món. Dữ liệu và API bàn cũ vẫn được giữ để tương thích. Do đó không coi việc quét QR gắn với một bàn cụ thể là tính năng của quy trình hiện tại. QR thanh toán MoMo là một cơ chế khác, được sử dụng khi thanh toán qua cổng.
+
+\subsection{Biểu đồ Use case toàn hệ thống}
+Các biểu đồ sau được chia theo bốn module M1 đến M4 để dễ quan sát phạm vi nghiệp vụ của từng module. Tác nhân quản lý đại diện người có quyền quản trị tương ứng, không mặc định mọi tài khoản quản lý đều có quyền xem lương hoặc báo cáo chi tiết. Một số chức năng quản trị không hiển thị trên menu, nhưng vẫn giữ trang và API để người có quyền truy cập trực tiếp bằng đường dẫn. Đường nối thể hiện sự tham gia, không biểu diễn thứ tự thực hiện.
+
+\input{diagrams/use-case}
+
+\subsubsection{Đặc tả một số use case tiêu biểu}
+\paragraph*{a, Module M1: \modA --- Đặt món tại chỗ và thanh toán MoMo}
+Trường hợp này thay cho yêu cầu QR bàn trong mô hình cũ; khách đặt tại chỗ không cần gắn bàn. QR nếu có trong bước trả tiền là QR của giao dịch, không phải định danh bàn.
+\begin{longtable}{p{3cm}p{11cm}}
+\caption{Đặc tả đặt món tại chỗ và thanh toán MoMo}\label{tab:c2a-uc-momo}\\\toprule
+\textbf{Thuộc tính} & \textbf{Nội dung}\\\midrule\endfirsthead
+\toprule\textbf{Thuộc tính} & \textbf{Nội dung}\\\midrule\endhead
+Tên & Đặt món tại chỗ và thanh toán MoMo.\\
+Tác nhân & Khách hàng; cổng MoMo.\\
+Tiền điều kiện & Thực đơn có món hợp lệ; cổng MoMo được cấu hình và khả dụng khi khách chọn thanh toán.\\
+Luồng chính & \buoc{1} Khách chọn món, cỡ và tùy chọn, thêm vào giỏ. \buoc{2} Chọn tại chỗ, kiểm tra và xác nhận đơn; giao diện không yêu cầu giờ lấy món hoặc tên ghi trên ly. \buoc{3} Hệ thống tạo đơn và cấp số gọi. \buoc{4} Khách chọn MoMo, hệ thống tạo giao dịch và mở liên kết thanh toán. \buoc{5} Khách thanh toán trên cổng; hệ thống kiểm tra thông báo hoặc tra cứu kết quả. \buoc{6} Khách xem trạng thái đơn và thanh toán.\\
+Luồng thay thế & Món hoặc tùy chọn không hợp lệ: hệ thống từ chối và yêu cầu sửa giỏ. Cổng không khả dụng, giao dịch thất bại hoặc còn chờ: không coi đơn đã thanh toán; khách kiểm tra trạng thái trước khi thử lại. Đơn tại chỗ cũng có thể chọn trả tại quầy sau.\\
+Hậu điều kiện & Đơn được lưu; nếu được xác nhận thanh toán đủ, trạng thái thanh toán cập nhật và đơn đang chờ được xác nhận. Nếu chưa thành công, không khẳng định đã thu tiền.\\\bottomrule
+\end{longtable}
+
+\paragraph*{b, Module M2: \modB --- Thu tiền tại quầy}
+\begin{longtable}{p{3cm}p{11cm}}
+\caption{Đặc tả thu tiền tại quầy}\label{tab:c2a-uc-pos}\\\toprule
+\textbf{Thuộc tính} & \textbf{Nội dung}\\\midrule\endfirsthead
+\toprule\textbf{Thuộc tính} & \textbf{Nội dung}\\\midrule\endhead
+Tên & Thu tiền tại quầy.\\
+Tác nhân & Thu ngân; MoMo hoặc VNPAY nếu chọn cổng.\\
+Tiền điều kiện & Nhân viên đã đăng nhập, có quyền thu tiền; đơn hợp lệ và còn số tiền cần thu. Thu tiền mặt cần ca két mở.\\
+Luồng chính & \buoc{1} Thu ngân mở đơn và kiểm tra số tiền còn phải thu. \buoc{2} Chọn tiền mặt và nhập số tiền khách đưa. \buoc{3} Kiểm tra tiền thối, xác nhận thu. \buoc{4} Hệ thống ghi giao dịch, cập nhật trạng thái và cho phép xem hóa đơn.\\
+Luồng thay thế & Nếu chưa mở ca hoặc khách đưa thiếu, không hoàn tất thu tiền mặt. Thu ngân có thể nhập mã khuyến mãi hoặc đổi điểm tùy chọn; popup không có danh sách chọn khuyến mãi tự động, ô phiếu quà hay nút giảm giá tay. Nếu chọn cổng, hệ thống tạo giao dịch chờ và chỉ ghi nhận theo kết quả được kiểm tra; giao dịch khác còn chờ phải được xử lý trước khi tạo mới.\\
+Hậu điều kiện & Khoản thu hợp lệ được lưu cùng đơn; trạng thái đơn và thanh toán phản ánh số tiền đã thu.\\\bottomrule
+\end{longtable}
+
+\paragraph*{c, Module M3: \modC --- Nhập kho}
+\begin{longtable}{p{3cm}p{11cm}}
+\caption{Đặc tả nhập kho}\label{tab:c2a-uc-nhap}\\\toprule
+\textbf{Thuộc tính} & \textbf{Nội dung}\\\midrule\endfirsthead
+\toprule\textbf{Thuộc tính} & \textbf{Nội dung}\\\midrule\endhead
+Tên & Lập và ghi sổ phiếu nhập kho.\\
+Tác nhân & Nhân viên có quyền quản lý kho, thường là quản lý.\\
+Tiền điều kiện & Đã đăng nhập, có quyền \ma{STOCK_MANAGE}; nguyên liệu và đơn vị nhập phù hợp đã được khai báo.\\
+Luồng chính & \buoc{1} Người dùng tạo phiếu nhập, chọn nhà cung cấp và các nguyên liệu. \buoc{2} Nhập đơn vị, số lượng và giá, sau đó lưu phiếu. \buoc{3} Kiểm tra quy đổi, thành tiền và chọn ghi sổ. \buoc{4} Hệ thống ghi nhận chứng từ và biến động kho, cập nhật tồn và giá trị tồn.\\
+Luồng thay thế & Dữ liệu sai hoặc thiếu quyền bị từ chối. Phiếu đã ghi sổ không được sửa trực tiếp; sai sót xử lý bằng chứng từ điều chỉnh phù hợp.\\
+Hậu điều kiện & Phiếu nhập đã ghi sổ và biến động kho được lưu để đối chiếu.\\\bottomrule
+\end{longtable}
+
+\paragraph*{d, Module M4: \modD --- Duyệt ca két}
+\begin{longtable}{p{3cm}p{11cm}}
+\caption{Đặc tả duyệt ca két}\label{tab:c2a-uc-duyet-ca}\\\toprule
+\textbf{Thuộc tính} & \textbf{Nội dung}\\\midrule\endfirsthead
+\toprule\textbf{Thuộc tính} & \textbf{Nội dung}\\\midrule\endhead
+Tên & Duyệt ca két.\\
+Tác nhân & Nhân viên có quyền duyệt ca két.\\
+Tiền điều kiện & Nhân viên đã đăng nhập, có quyền \ma{CASH_APPROVE}; ca két đã được chốt.\\
+Luồng chính & \buoc{1} Người duyệt mở danh sách ca két, xem tiền phải có, tiền đếm được, chênh lệch và trạng thái. \buoc{2} Chọn duyệt ca đã chốt và xác nhận trong hộp thoại. \buoc{3} Máy chủ kiểm tra quyền và trạng thái, ghi người duyệt, chuyển ca sang trạng thái đã duyệt. \buoc{4} Danh sách được tải lại để hiển thị kết quả.\\
+Luồng thay thế & Thiếu quyền, không tìm thấy ca hoặc ca không ở trạng thái đã chốt: yêu cầu bị từ chối. Người dùng có thể hủy ở hộp thoại xác nhận trước khi gửi yêu cầu.\\
+Hậu điều kiện & Ca hợp lệ ở trạng thái đã duyệt và lưu người duyệt; thông báo thay đổi được phát sau khi giao dịch hoàn tất.\\\bottomrule
+\end{longtable}
+
+\section{Thiết kế cơ sở dữ liệu cho hệ thống}
+\subsection{Các tác nhân chính tham gia hệ thống}
+Dữ liệu về con người và quyền truy cập được liên kết với chứng từ nghiệp vụ để xác định đối tượng và người thực hiện. Một nhân viên có thể đảm nhiệm nhiều vai trò; quyền thực tế phụ thuộc cấu hình, không chỉ phụ thuộc tên chức danh.
+\begin{table}[H]\centering\small\caption{Ánh xạ tác nhân với các nhóm dữ liệu liên quan}\label{tab:c2a-tacnhan}
+\begin{tabularx}{\linewidth}{p{3cm}X}\toprule
+\textbf{Tác nhân} & \textbf{Bảng dữ liệu liên quan}\\\midrule
+Khách hàng & \ma{customers}, \ma{orders}, \ma{points_ledger}, \ma{customer_favorites}.\\
+Thu ngân, pha chế & \ma{employees}, \ma{employee_roles}, \ma{roles}, \ma{permissions}; đơn hàng, thanh toán và ca két tùy thao tác.\\
+Quản lý & Hồ sơ và quyền nhân viên; chứng từ kho, lịch làm, lương và thu chi theo quyền được cấp.\\
+MoMo, VNPAY & Không phải tài khoản nhân viên; giao dịch và sự kiện cổng liên quan tới \ma{payments}, \ma{payment_gateway_events}.\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Giới thiệu chung về Hệ quản trị CSDL sử dụng xây dựng hệ thống}
+\paragraph*{a, PostgreSQL 16} Dự án sử dụng PostgreSQL 16 làm hệ quản trị cơ sở dữ liệu quan hệ. Các bảng liên kết bằng khóa chính, khóa ngoại; ràng buộc \ma{CHECK}, duy nhất và không rỗng giúp kiểm tra dữ liệu ngay tại nơi lưu trữ. Giao dịch bảo đảm các thay đổi liên quan được ghi nhận nhất quán, đặc biệt đối với đơn, thanh toán và chứng từ kho.
+
+Trigger và hàm cơ sở dữ liệu bảo vệ các quy tắc dùng chung và cập nhật một số giá trị tổng hợp. Ví dụ, trạng thái thanh toán được duy trì từ giao dịch thanh toán; V29 bổ sung xác nhận đơn đang chờ khi đã thanh toán đủ. Các view tổng hợp từ chứng từ gốc phục vụ báo cáo. Ứng dụng không tự ghi đè các cột do cơ sở dữ liệu tính.
+
+Một số hàm dùng \ma{SECURITY DEFINER} cho thao tác được giới hạn, chẳng hạn xác nhận phiếu lương của chính nhân viên hoặc ghi nhật ký tự phục vụ. Đây không phải là cấp quyền không giới hạn: hàm kiểm tra ngữ cảnh và quyền thực thi được cấp có chọn lọc cho tài khoản ứng dụng.
+
+\paragraph*{b, Kiểu dữ liệu và thời gian} Tiền VND được biểu diễn bằng số nguyên, thường là \ma{bigint}; \ma{numeric} được dùng trong phép tính cần độ chính xác thập phân hoặc trung gian tránh tràn, thay vì số thực nhị phân. Số lượng nguyên liệu có thể cần phần thập phân và đơn vị quy đổi. Các thời điểm như đăng nhập hoặc xác nhận sử dụng \ma{timestamptz}, giúp lưu thời điểm có xét múi giờ; giờ nghiệp vụ của quán theo múi giờ Thành phố Hồ Chí Minh.
+
+\paragraph*{c, Quản lý thay đổi bằng Flyway} Các tệp migration được đánh phiên bản tăng dần, giúp thiết lập và nâng cấp lược đồ theo lịch sử thay đổi. Bảng dưới tóm tắt 29 phiên bản thực có trong thư mục \ma{database/migrations}; mỗi dòng phản ánh nội dung chính, không thay thế mã SQL gốc.
+\begin{longtable}{p{2.3cm}p{11.7cm}}
+\caption{Các nhóm migration của cơ sở dữ liệu}\label{tab:c2a-migration}\\\toprule
+\textbf{Phiên bản} & \textbf{Nội dung chính}\\\midrule\endfirsthead
+\toprule\textbf{Phiên bản} & \textbf{Nội dung chính}\\\midrule\endhead
+V1 & Nền tảng, cài đặt, nhân viên, vai trò và quyền.\\
+V2 & Danh mục, món, biến thể và tùy chọn thực đơn.\\
+V3 & Khách hàng, hạng thành viên và khuyến mãi.\\
+V4 & Đơn, bàn lịch sử, thanh toán, ca két, điểm và hóa đơn.\\
+V5 & Nguyên liệu, chứng từ và biến động kho.\\
+V6 & Ca làm, chấm công, lương và tài chính.\\
+V7 & Hàm và trigger quy tắc bán hàng, thanh toán và điểm.\\
+V8 & Các view phục vụ tổng hợp và báo cáo.\\
+V9 & Nhật ký, tài khoản ứng dụng và bảo vệ dữ liệu lương.\\
+V10 & Giao dịch VNPAY và sự kiện cổng.\\
+V11 & Nền tảng đơn hàng, danh tính khách và khóa yêu cầu.\\
+V12 & Bổ sung nhân sự và kiểm soát chấm công.\\
+V13 & Bảo vệ xác thực khách hàng và thông tin yêu cầu OTP.\\
+V14 & Xác nhận phiếu lương của nhân viên.\\
+V15 & Hàm tổng hợp số dư các quỹ.\\
+V16 & Bổ sung thanh toán MoMo và giới hạn giao dịch cổng chờ.\\
+V17 & Khung giờ bán hằng ngày của món.\\
+V18 & Gửi phiếu lương và yêu cầu tạm ứng.\\
+V19 & Cài đặt máy in và dữ liệu hao hụt kiểm kho.\\
+V20 & Tính báo giá giỏ hàng và khuyến mãi.\\
+V21 & Bổ sung dữ liệu phục vụ giao diện khách hàng.\\
+V22 & Gia cố quy tắc đánh giá, đơn hàng và kho.\\
+V23 & Phòng tràn số trong tính tiền giỏ hàng.\\
+V24 & Đăng ký khách hàng và xác thực email.\\
+V25 & Thời điểm đổi mật khẩu khách hàng.\\
+V26 & Nhật ký thao tác tự phục vụ của khách.\\
+V27 & Đơn tại chỗ không bắt buộc gắn bàn và được cấp số gọi.\\
+V28 & Bổ sung mục đích mã cho liên kết kích hoạt khách hàng.\\
+V29 & Tự xác nhận đơn đang chờ khi thanh toán đủ.\\\bottomrule
+\end{longtable}

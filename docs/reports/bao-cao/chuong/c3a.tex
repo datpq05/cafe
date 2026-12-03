@@ -1,0 +1,153 @@
+\chapter{Cài đặt hệ thống}
+
+\section{Giới thiệu chung về cài đặt hệ thống}
+\subsection{Môi trường cài đặt hệ thống}
+Hệ thống được phát triển theo mô hình ứng dụng web, gồm giao diện khách hàng và nhân viên, máy chủ nghiệp vụ và cơ sở dữ liệu. Kho mã không quy định cấu hình phần cứng hoặc hệ điều hành phát triển cụ thể; máy thực hiện cần đủ tài nguyên để chạy môi trường Java, Node.js và các container cần thiết.
+
+\paragraph*{a, Công cụ và nền tảng}
+\begin{itemize}
+ \item Máy chủ ứng dụng sử dụng Java 21, Spring Boot và Maven Wrapper; tệp cấu hình Maven xác định phiên bản Java của dự án.
+ \item Giao diện sử dụng Node.js để chạy Vite, React và TypeScript; các phiên bản phụ thuộc được quản lý trong \ma{package.json} và tệp khóa của giao diện.
+ \item PostgreSQL 16 chạy qua Docker Compose. Compose khởi tạo cơ sở dữ liệu, áp dụng migration bằng Flyway và nạp dữ liệu mẫu khi cần.
+ \item Git quản lý lịch sử và nhánh phát triển. Docker phục vụ môi trường cơ sở dữ liệu và các kiểm thử tích hợp dùng Testcontainers. Tài liệu và mã nguồn được lưu theo cấu trúc thống nhất trong kho dự án.
+\end{itemize}
+Kho mã không xác lập một IDE hay cấu hình phần cứng bắt buộc. Gửi email cần cấu hình máy chủ SMTP qua các biến \ma{MAIL_*} trong \ma{.env.example}; Compose không còn chạy Mailpit. Cổng thanh toán cũng cần cấu hình môi trường tương ứng; không đưa thông tin xác thực thật vào báo cáo hoặc kho mã.
+
+\subsection{Phương pháp cài đặt hệ thống}
+\paragraph*{a, Quy trình phát triển theo đặc tả}
+Nhóm sử dụng Spec Kit để chia công việc theo tính năng. Mỗi tính năng được mô tả trong \ma{spec.md}, thiết kế trong \ma{plan.md} và phân rã thành các tác vụ trong \ma{tasks.md}, đặt dưới thư mục \ma{specs/}. Việc thực hiện và rà soát đối chiếu với các tình huống chấp nhận. Các nguyên tắc trong constitution yêu cầu kiểm soát quyền tại máy chủ, bảo đảm tính đúng đắn của tiền và kho, kiểm thử các nghiệp vụ có rủi ro và thể hiện đầy đủ trạng thái giao diện. Mỗi tính năng được triển khai trên nhánh riêng và xem xét trước khi gộp.
+
+\paragraph*{b, Khởi động môi trường phát triển}
+\buoc{1} Tại thư mục gốc, sao chép tệp cấu hình mẫu; điều chỉnh các biến cần thiết cho môi trường cục bộ. Compose có giá trị mặc định cho phát triển, nhưng các dịch vụ tích hợp cần thông tin cấu hình riêng.
+\begin{lstlisting}
+cp .env.example .env
+docker compose up -d --wait
+\end{lstlisting}
+\buoc{2} Chạy máy chủ trong một cửa sổ dòng lệnh. Cấu hình Spring có hỗ trợ đọc tệp môi trường ở thư mục gốc.
+\begin{lstlisting}
+cd cafe-be
+./mvnw spring-boot:run
+\end{lstlisting}
+\buoc{3} Trong cửa sổ khác, cài phụ thuộc và chạy máy chủ phát triển giao diện.
+\begin{lstlisting}
+cd cafe-fe
+npm install
+npm run dev
+\end{lstlisting}
+Trong cấu hình Compose hiện tại, các dịch vụ backend và frontend được để dưới dạng chú thích; do đó hai thành phần này được chạy cục bộ như trên. Khởi động cơ sở dữ liệu không đồng nghĩa với đã cấu hình thành công thư điện tử hay các cổng thanh toán ngoài.
+
+\paragraph*{c, Kiểm thử và kiểm tra chất lượng}
+Backend dùng Maven và Testcontainers; các kiểm thử tích hợp cần Docker hoạt động. Giao diện dùng ESLint, TypeScript, Vite và Vitest; MSW được khai báo trong phụ thuộc phát triển để hỗ trợ giả lập yêu cầu mạng.
+\begin{lstlisting}
+cd cafe-be
+./mvnw test
+# Trong mot cua so khac:
+cd cafe-fe
+npm run lint
+npm run build
+npm run test
+\end{lstlisting}
+Tại thời điểm khảo sát, có 60 tệp Java tên kết thúc bằng \ma{Tests.java} trong \ma{cafe-be/src/test} và 66 tệp \ma{*.test.ts} hoặc \ma{*.test.tsx} trong \ma{cafe-fe/src}. Đây là số tệp theo quy ước tên, không phải số ca kiểm thử hay bằng chứng các kiểm thử đã chạy đạt.
+
+\subsection{Các tính năng cơ bản của hệ thống sẽ cài đặt}
+Bảng sau tổng hợp phạm vi từ các tệp tác vụ hiện có. Ký hiệu hoàn thành phản ánh việc đánh dấu trong \ma{tasks.md}, không thay thế kết quả kiểm thử độc lập. Báo cáo \ma{specs/PROGRESS.md} là bản chụp ngày 01/12/2026 và không phản ánh đầy đủ các tác vụ được cập nhật sau đó.
+\begin{table}[H]
+\centering\small
+\caption{Các phân hệ và trạng thái theo tệp tác vụ}
+\begin{tabularx}{\linewidth}{p{1.6cm} p{2.6cm} X p{3cm}}
+\toprule
+\textbf{Module} & \textbf{Phân hệ} & \textbf{Chức năng chính} & \textbf{Trạng thái tác vụ}\\
+\midrule
+Dùng chung & Nền dữ liệu, máy chủ & Lược đồ, xác thực và phân quyền & 001--002: đã đánh dấu xong\\
+M1, M2, M4 & Đơn hàng, pha chế & Tạo đơn, xử lý và theo dõi trạng thái & 003: đã đánh dấu xong\\
+M1, M2 & Thanh toán & Thu tiền, hoàn tiền và ca két; tích hợp VNPAY, MoMo & 004 còn kiểm tra tay VNPAY; 015 đã đánh dấu xong\\
+M1, M4 & Khách hàng & Tài khoản, lịch sử, điểm và ưu đãi & 005 và 012: đã đánh dấu xong\\
+M3 & Thực đơn và kho & Món, tùy chọn, khuyến mãi, tồn kho, nhập kho & 006--007: đã đánh dấu xong\\
+M4 & Nhân sự, tài chính & Nhân viên, xếp ca, doanh thu và ca két & 008--010: đã đánh dấu xong\\
+M2, M3, M4 & Giao diện nhân viên & Nền giao diện, bán hàng và quản trị & 011, 013--014: đã đánh dấu xong\\
+M3 & Ảnh sản phẩm & Lưu trữ và quản lý ảnh & 018 còn kiểm tra tay Cloudinary\\
+\bottomrule
+\end{tabularx}
+\end{table}
+Một số trang nghiệp vụ như công thức, chấm công, lương và thu chi không hiển thị trên menu quản trị; trang và API vẫn được giữ, người có quyền có thể truy cập trực tiếp theo đường dẫn.
+
+\section{Kết quả cài đặt hệ thống}
+\subsection{Module M1: \modA}
+Module M1 do Trần Văn Hoàng phụ trách. Giao diện khách hàng được thiết kế ưu tiên điện thoại, giúp người dùng tìm món, đặt hàng và theo dõi kết quả trên cùng thiết bị. Các hình dưới đây được chụp từ ứng dụng đang chạy với dữ liệu mẫu (ngày 03/12/2026); tên món, số tiền và trạng thái trên ảnh là dữ liệu minh họa. Theo luồng hiện hành, quán không xếp bàn: đơn tại chỗ và mang đi đều nhận số gọi để khách đến quầy nhận món.
+
+\subsubsection{Trang chủ và thực đơn}
+\paragraph*{a, Trang chủ}
+Trang chủ giới thiệu quán và là điểm bắt đầu của hành trình đặt món. Thanh điều hướng phía dưới cho phép chuyển nhanh tới thực đơn, đơn hàng, tích điểm và tài khoản. Người dùng chọn chức năng xem thực đơn để tiếp tục; các nội dung quảng bá trên màn hình chỉ mang tính minh họa.
+\hinhdt{kh-01-trang-chu}{Giao diện trang chủ khách hàng}
+
+\paragraph*{b, Danh sách thực đơn}
+Màn hình thực đơn trình bày các món theo danh mục, kèm thông tin để khách lựa chọn. Người dùng duyệt danh sách và chọn một món để mở chi tiết. Những món không sẵn sàng không được đặt theo quy tắc nghiệp vụ; trạng thái thực tế phụ thuộc dữ liệu hiện hành.
+\hinhdt{kh-02-thuc-don}{Giao diện thực đơn}
+
+\paragraph*{c, Chi tiết và lựa chọn món}
+Chi tiết món hiển thị thông tin sản phẩm cùng các lựa chọn như cỡ và tùy chọn áp dụng. Khách kiểm tra lựa chọn bắt buộc, phụ thu và số lượng trước khi thêm vào giỏ. Giá hiển thị trong ảnh là ví dụ, giá cuối được xác nhận trong quá trình đặt đơn.
+\hinhdt{kh-03-chi-tiet-mon}{Giao diện chi tiết và lựa chọn món}
+
+\subsubsection{Tài khoản khách hàng}
+\paragraph*{a, Đăng nhập}
+Màn hình cung cấp biểu mẫu đăng nhập bằng số điện thoại và mật khẩu. Người dùng có thể chuyển sang đăng ký hoặc yêu cầu đặt lại mật khẩu nếu chưa thể truy cập. Sau khi đăng nhập, các chức năng gắn với hồ sơ khách hàng mới có thể sử dụng theo quyền của tài khoản.
+
+
+\paragraph*{b, Đăng ký tài khoản}
+Biểu mẫu đăng ký thu thập số điện thoại, tên, email và mật khẩu. Người dùng điền thông tin rồi gửi yêu cầu đăng ký. Hệ thống tiếp tục hướng dẫn xác nhận email trước khi tài khoản được sử dụng.
+\haihinhdt{kh-04-dang-nhap}{Giao diện đăng nhập khách hàng}{kh-05-dang-ky}{Giao diện đăng ký tài khoản}
+
+\paragraph*{c, Xác nhận mã đăng ký}
+Sau khi gửi biểu mẫu, khách nhập mã được gửi qua email và chọn xác nhận đăng ký. Màn hình cũng cung cấp thao tác gửi lại mã khi cần. Người dùng cần kiểm tra địa chỉ email và thư rác nếu chưa nhận được thư.
+\hinhdt{kh-06-nhap-ma}{Giao diện xác nhận mã đăng ký}
+
+\paragraph*{d, Quên mật khẩu}
+Khách nhập số điện thoại và yêu cầu gửi mã qua email đã xác thực. Sau khi nhận mã, khách thực hiện các bước đặt mật khẩu mới theo hướng dẫn. Phản hồi yêu cầu không tiết lộ số điện thoại có thuộc một tài khoản hay không.
+\hinhdt{kh-07-quen-mat-khau}{Giao diện yêu cầu đặt lại mật khẩu}
+
+\paragraph*{e, Kích hoạt hồ sơ do quầy tạo}
+Khách mở liên kết kích hoạt được gửi đến địa chỉ email đã lưu cho hồ sơ. Trên màn hình kích hoạt, khách nhập mã và mật khẩu mới rồi xác nhận. Nếu email chưa có hoặc không khớp, khách cần liên hệ quầy để cập nhật thông tin.
+\hinhdt{kh-08-kich-hoat}{Giao diện kích hoạt tài khoản}
+
+\subsubsection{Điểm thưởng và thông tin cá nhân}
+\paragraph*{a, Tích điểm và đổi quà}
+Màn hình tích điểm cho phép khách xem thông tin điểm và hạng thành viên, đồng thời tiếp cận chức năng đổi quà. Khách cần kiểm tra điều kiện đổi trước khi thực hiện. Điểm được cộng khi đơn gắn với khách vừa hoàn thành vừa được thanh toán; hạng dựa trên tổng chi tiêu.
+
+
+\paragraph*{b, Hồ sơ tài khoản}
+Màn hình tài khoản tập trung các thông tin và chức năng liên quan đến người dùng. Từ đây khách có thể chuyển đến các nội dung cá nhân như lịch sử, thông báo hoặc danh sách yêu thích. Thông tin thực tế được lấy theo phiên đăng nhập, không lấy từ dữ liệu mẫu trong hình.
+\haihinhdt{kh-09-tich-diem}{Giao diện tích điểm khách hàng}{kh-10-tai-khoan}{Giao diện tài khoản khách hàng}
+
+\paragraph*{c, Lịch sử đơn hàng}
+Lịch sử giúp khách xem lại những đơn đã đặt và mở chi tiết của đơn cần quan tâm. Chức năng đặt lại cho phép dùng đơn cũ làm cơ sở cho lần mua tiếp theo. Trước khi xác nhận đơn mới, khách cần kiểm tra lại các món còn bán và nội dung giỏ hàng.
+\hinhdt{kh-11-lich-su}{Giao diện lịch sử đơn hàng}
+
+\paragraph*{d, Thông báo}
+Màn hình thông báo tập hợp các thông tin gửi tới khách hàng. Người dùng xem từng thông báo và có thể chọn đánh dấu đã đọc tất cả. Cách bố trí theo danh sách giúp phân biệt nội dung cần xem với thao tác điều hướng sang các chức năng khác.
+\hinhdt{kh-12-thong-bao}{Giao diện thông báo khách hàng}
+
+\subsubsection{Giỏ hàng, đặt món và thanh toán}
+\paragraph*{a, Giỏ hàng}
+Giỏ hàng liệt kê món đã chọn, cỡ, đơn giá và số lượng; khách có thể tăng, giảm hoặc bỏ từng món. Phần tạm tính hỗ trợ kiểm tra trước khi tiếp tục đặt món, đồng thời có thao tác xóa giỏ. Giá cuối cùng được hệ thống xác nhận ở bước đặt đơn.
+
+
+\paragraph*{b, Xác nhận thông tin đặt món}
+Màn hình xác nhận cho phép khách chọn hình thức tại chỗ hoặc mang đi, xem lại thông tin khách, ghi chú và ưu đãi tùy chọn. Trước khi gửi đơn, khách kiểm tra tổng tiền và nội dung đã chọn; giao diện không yêu cầu giờ lấy món hay tên ghi trên ly.
+\haihinhdt{kh-13-gio-hang}{Giao diện giỏ hàng}{kh-14-xac-nhan-don}{Giao diện xác nhận thông tin đặt món}
+
+\paragraph*{c, Kết quả đặt món}
+Sau khi xác nhận, màn hình thông báo kết quả tạo đơn và cung cấp hướng đi tiếp theo. Khách kiểm tra thông tin đơn, lựa chọn thanh toán được hiển thị hoặc chuyển sang theo dõi. Việc tạo đơn thành công không tự khẳng định giao dịch đã được thanh toán.
+
+
+\paragraph*{d, Chọn cổng thanh toán}
+Màn hình thanh toán trình bày số tiền cần trả, trạng thái hiện tại và cổng khả dụng; ảnh minh họa lựa chọn MoMo. Khách chọn cổng và tiếp tục thao tác trên hệ thống thanh toán tương ứng. Sau khi quay lại, khách cần kiểm tra trạng thái được hệ thống quán xác nhận.
+\haihinhdt{kh-15-dat-xong}{Giao diện sau khi đặt món}{kh-16-chon-cong-thanh-toan}{Giao diện chọn cổng thanh toán}
+
+\subsubsection{Theo dõi đơn hàng}
+\paragraph*{a, Tiến trình xử lý đơn}
+Màn hình theo dõi hiển thị mã đơn, \textbf{số gọi} của khách, số đơn đang xếp phía trước và thời gian chờ ước tính; bên dưới là hình thức (tại chỗ/mang đi), trạng thái thanh toán, số điểm sẽ nhận và tiến trình 5 bước: Chờ xác nhận, Đã nhận đơn, Đang pha chế, Sẵn sàng, Hoàn thành. Nếu đơn chưa thanh toán, nút ``Thanh toán MoMo / VNPAY'' luôn hiện ở cuối màn hình. Người dùng mở liên kết theo dõi để xem trạng thái mới nhất và chủ động nhận món khi đơn sẵn sàng. Cần giữ kín liên kết theo dõi, đặc biệt đối với đơn của khách chưa đăng nhập.
+\hinhdt{kh-17-theo-doi-don}{Giao diện theo dõi đơn hàng}
+
+\paragraph*{b, Món yêu thích}
+Khách đã đăng nhập có thể đánh dấu trái tim ở món trong thực đơn để lưu vào danh sách \textit{Món yêu thích}, mở từ trang Tài khoản. Khi chưa có món nào, màn hình hướng dẫn cách thêm và có nút ``Khám phá thực đơn''.
+\hinhdt{kh-18-yeu-thich}{Giao diện món yêu thích}

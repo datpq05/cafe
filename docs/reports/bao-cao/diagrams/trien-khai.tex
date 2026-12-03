@@ -1,0 +1,49 @@
+% Sơ đồ triển khai (UML deployment diagram) — môi trường chạy cục bộ hiện tại.
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[uml, x=1.45cm, y=1.3cm, ttl/.style={font=\bfseries\small, align=center, inner sep=1pt},
+  ttl2/.style={font=\small, align=center, inner sep=1pt}]
+% ---- Thiết bị người dùng ----
+\node[ttl] (t1) at (-5.2,1.3) {«device» Điện thoại khách};
+\node[artifact=4.8cm] (br1) at (-5.2,0) {«artifact» Trình duyệt di động\\(giao diện khách hàng)};
+\node[ttl] (t2) at (1.0,1.3) {«device» Máy POS / màn pha chế};
+\node[artifact=4.6cm] (br2) at (1.0,0) {«artifact» Trình duyệt\\(POS, KDS, quản trị)};
+% ---- Máy chủ ----
+\node[ttl] (ts) at (-1.6,-2.5) {«device» Máy chủ ứng dụng (môi trường phát triển)};
+\node[ttl2] (tn) at (-5.2,-3.6) {«execution env.» Node.js};
+\node[artifact=5.0cm] (vite) at (-5.2,-4.9) {«artifact» cafe-fe\\Vite dev server, cổng 5173\\proxy \ma{/api}, \ma{/ws} → 8080};
+\node[ttl2] (tj) at (1.0,-3.6) {«execution env.» JVM 21};
+\node[artifact=4.4cm] (jar) at (1.0,-4.9) {«artifact» cafe-be\\Spring Boot, cổng 8080};
+\node[ttl2] (td) at (-1.6,-7.4) {«execution env.» Docker Engine — docker compose};
+\node[artifact=4.0cm] (pg) at (-5.5,-8.9) {«container» cafe-db\\postgres:16-alpine\\cổng 5433 → 5432};
+\node[artifact=2.4cm] (init) at (-2.4,-8.9) {«container»\\db-init};
+\node[artifact=2.9cm] (mig) at (0.4,-8.9) {«container»\\db-migrate\\Flyway 12.4};
+\node[artifact=2.4cm] (seed) at (3.1,-8.9) {«container»\\db-seed};
+\begin{scope}[on background layer]
+  \node[dnode, fit=(t1)(br1), inner sep=3mm] (dev1) {};
+  \node[dnode, fit=(t2)(br2), inner sep=3mm] (dev2) {};
+  \node[dnode=white, fit=(tn)(vite), inner sep=3mm] (node) {};
+  \node[dnode=white, fit=(tj)(jar), inner sep=3mm] (jvm) {};
+  \node[dnode=white, fit=(td)(pg)(seed), inner sep=3mm] (dock) {};
+\end{scope}
+\begin{pgfonlayer}{bgfar}
+  \node[dnode, fit=(ts)(node)(jvm)(dock), inner sep=4mm] (srv) {};
+\end{pgfonlayer}
+% ---- Dịch vụ ngoài ----
+\foreach \n/\y/\t in {momo/0.6/MoMo sandbox, vnp/-2.2/VNPAY sandbox, cld/-5.0/Cloudinary (ảnh), smtp/-7.8/Máy chủ SMTP}
+  \node[dnode=vpext, text width=3.2cm, align=center, font=\small] (\n) at (8.3,\y) {«external»\\\t};
+% ---- Kết nối ----
+\draw[flow] (dev1.south) -- node[lbl,right]{HTTP :5173} (node.north -| dev1.south);
+\draw[flow] (dev2.south west) -- node[lbl,sloped,above]{HTTP :5173} (node.north east);
+\draw[flow] (vite) -- node[lbl,above]{REST, WebSocket} (jar);
+\draw[flow] (jar.south) -- node[lbl,right,pos=0.35]{JDBC :5433} (pg.north east);
+\draw[flow] (init) -- (mig);
+\draw[flow] (mig) -- (seed);
+\draw[flow] (jvm.east) -- node[lbl,sloped,above]{HTTPS} (momo.west);
+\draw[flow] (jvm.east) -- node[lbl,sloped,above]{HTTPS} (vnp.west);
+\draw[flow] (jvm.east) -- node[lbl,sloped,above]{HTTPS} (cld.west);
+\draw[flow] (jvm.east) -- node[lbl,sloped,below]{SMTP :587} (smtp.west);
+\end{tikzpicture}}
+\caption{Sơ đồ triển khai cục bộ: FE, BE chạy trực tiếp; cơ sở dữ liệu chạy bằng Docker Compose}
+\label{fig:c1b-trien-khai}
+\end{figure}

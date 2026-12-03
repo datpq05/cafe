@@ -1,0 +1,176 @@
+\subsection{Các giải pháp về an toàn, bảo mật hệ thống}
+\begingroup
+\raggedright
+
+Hệ thống xử lý thông tin khách hàng, đơn hàng, thanh toán và dữ liệu nội bộ của quán. Vì vậy, an toàn không chỉ là bảo vệ mật khẩu mà còn bao gồm kiểm soát quyền, bảo đảm tính đúng đắn của giao dịch và khả năng truy vết. Các giải pháp dưới đây được đối chiếu với mã nguồn hiện tại; hiệu quả thực tế còn phụ thuộc vào cấu hình và môi trường triển khai.
+
+\paragraph*{a, Xác thực và phân quyền tại máy chủ}
+\textbf{Vấn đề:} Nếu chỉ ẩn chức năng trên giao diện, người dùng vẫn có thể gọi trực tiếp API. Ngoài ra, mã định danh khách hàng và nhân viên có thể trùng nhau.
+
+\textbf{Cách thực hiện:} Máy chủ dùng Spring Security theo mô hình không lưu phiên HTTP và xác thực bằng JWT. Bộ giải mã kiểm tra chữ ký HS256, thời hạn và đơn vị phát hành; thông tin loại token giúp phân biệt khách với nhân viên. Các đường dẫn công khai được khai báo riêng, còn các thao tác quản trị và bán hàng được kiểm tra quyền tương ứng. Chẳng hạn, thu tiền yêu cầu quyền \ma{ORDER_PAYMENT}, xem báo cáo yêu cầu \ma{REPORT_VIEW}; một số quy tắc nghiệp vụ còn được kiểm tra lại tại tầng dịch vụ. Thao tác nhạy cảm không có bước nhập PIN duyệt; quyền trực tiếp của nhân viên đăng nhập vẫn phải được kiểm tra.
+
+\textbf{Vị trí:} \ma{configuration/SecurityConfig.java}, \ma{configuration/JwtConfig.java} và \ma{configuration/StaffJwtConverter.java} thuộc \ma{cafe-be/src/main/java/com/artisan/cafe/}. Quyền trên giao diện chỉ hỗ trợ trải nghiệm, không thay thế kiểm tra ở máy chủ.
+
+\paragraph*{b, Bảo vệ mật khẩu và hạn chế phiên cũ}
+\textbf{Vấn đề:} Lưu mật khẩu dạng rõ làm tăng thiệt hại nếu dữ liệu bị lộ; token đã cấp cũng có thể tiếp tục bị sử dụng sau khi chủ tài khoản đổi mật khẩu.
+
+\textbf{Cách thực hiện:} Ứng dụng cấu hình bộ mã hóa BCrypt và so khớp mật khẩu với bản băm. Các luồng đăng nhập có xử lý số lần thử sai và khóa tạm thời. Với tài khoản khách, khi thay đổi mật khẩu, thời điểm thay đổi được cập nhật; bộ kiểm tra JWT so sánh thời điểm cấp với thời điểm này. Token khách được cấp trước giây đổi mật khẩu bị từ chối. Do trường thời gian của JWT có độ phân giải giây, token cấp trong cùng giây với lần đổi vẫn được chấp nhận; đây là giới hạn cần lưu ý, không phải cơ chế thu hồi mọi phiên tức thời.
+
+\textbf{Vị trí:} \ma{configuration/SecurityConfig.java}, \ma{configuration/JwtConfig.java}, \ma{service/impl/CustomerAuthServiceImpl.java} và \ma{database/migrations/V25__customer_password_changed_at.sql}.
+
+\paragraph*{c, Mã xác thực và giới hạn tần suất}
+\textbf{Vấn đề:} Kẻ tấn công có thể thử nhiều mã, yêu cầu gửi thư hàng loạt hoặc khai thác các yêu cầu đồng thời để vượt hạn mức.
+
+\textbf{Cách thực hiện:} Mã xác thực được tạo bằng bộ sinh số ngẫu nhiên an toàn, lưu dưới dạng băm và có thời hạn; mã không còn hiệu lực khi đã sử dụng, hết hạn hoặc đạt giới hạn thử sai. Với luồng mã qua email, hệ thống đếm theo số điện thoại và email trong cửa sổ mười phút, đồng thời đếm theo IP trong một giờ. Mặc định giới hạn IP là 20 lượt một giờ và có thể cấu hình. Khóa tư vấn trong PostgreSQL giúp tuần tự hóa việc kiểm tra và ghi hạn mức theo các khóa liên quan.
+
+Trình tự xác minh gồm:
+\buoc{1} Kiểm tra thông tin và hạn mức trước khi tạo bản ghi mã.
+\buoc{2} Gửi mã qua kênh tương ứng; trạng thái phát hành được xử lý riêng khi gửi thất bại.
+\buoc{3} Khi khách nhập mã, kiểm tra bản băm, thời hạn và số lần thử; mã hợp lệ được tiêu thụ cùng giao dịch thay đổi tài khoản.
+
+\textbf{Vị trí:} \ma{service/impl/CustomerAuthServiceImpl.java} và \ma{repository/OtpAttempts.java}. Nhánh OTP dành cho môi trường phát triển có cách vận hành khác gửi email thực tế; không nên xem log phát triển là kênh cung cấp OTP cho người dùng thật.
+
+\paragraph*{d, Chống thực hiện lặp yêu cầu quan trọng}
+\textbf{Vấn đề:} Người dùng bấm nhiều lần hoặc máy khách gửi lại khi mạng chậm có thể tạo nhiều đơn hay giao dịch thanh toán.
+
+\textbf{Cách thực hiện:} Những điểm cuối được thiết kế hỗ trợ \ma{Idempotency-Key} nhận khóa UUID, gắn với người thực hiện và nội dung yêu cầu. Với cùng khóa và cùng yêu cầu, kết quả đã lưu có thể được trả lại thay vì thực hiện lại; nội dung khác với khóa đã dùng bị từ chối. Bộ lọc giới hạn phần thân được đệm ở mức 2 MiB. Cơ chế này áp dụng cho các điểm cuối tích hợp nó, không mặc nhiên bảo vệ mọi yêu cầu ghi.
+
+\textbf{Vị trí:} \ma{configuration/IdempotencyFilter.java}, \ma{configuration/IdempotencyRequest.java}, \ma{service/impl/IdempotencyServiceImpl.java} và các controller nhận đối tượng yêu cầu tương ứng.
+
+\paragraph*{e, Xác minh thông báo thanh toán}
+\textbf{Vấn đề:} Trình duyệt chuyển hướng về trang kết quả không chứng minh giao dịch đã được cổng thanh toán xác nhận; thông báo giả có thể làm sai trạng thái đơn.
+
+\textbf{Cách thực hiện:} Máy chủ kiểm tra chữ ký thông báo từ cổng bằng khóa bí mật và đối chiếu thông tin giao dịch trước khi xử lý kết quả. Mã MoMo sử dụng HMAC-SHA256; mã VNPAY sử dụng HMAC-SHA512, không phải SHA256. Hàm so sánh chữ ký dùng \ma{MessageDigest.isEqual}. Kết quả chuyển hướng cho người dùng không nên được coi là bằng chứng thanh toán độc lập với thông báo máy chủ hoặc kết quả tra cứu.
+
+\textbf{Vị trí:} \ma{utils/MomoSigner.java}, \ma{utils/VnpaySigner.java}, \ma{controller/MomoController.java}, \ma{controller/VnpayController.java} và \ma{service/impl/} của backend. Khóa cổng phải được quản lý qua cấu hình triển khai, không đưa vào báo cáo hay mã nguồn.
+
+\paragraph*{f, Nhật ký, quyền cơ sở dữ liệu và lưu vết}
+\textbf{Vấn đề:} Khi số liệu thay đổi, quán cần biết thao tác nào đã xảy ra; nếu tài khoản ứng dụng có quyền sở hữu toàn bộ lược đồ, một lỗi ứng dụng có thể gây hậu quả rộng hơn.
+
+\textbf{Cách thực hiện:} Cơ sở dữ liệu có bảng \ma{audit_log} và trigger ghi nhận thay đổi theo ngữ cảnh giao dịch. Một số hàm chạy với \ma{SECURITY DEFINER}, đặt \ma{search_path} xác định để thực hiện công việc cần quyền cao hơn mà không trao toàn bộ quyền đó cho ứng dụng. Migration cấp quyền cụ thể cho \ma{cafe_app}; hàm ghi nhận tự phục vụ của khách cũng được cấp quyền gọi riêng. Quyền thực tế vẫn phải được kiểm tra trên cơ sở dữ liệu đã triển khai, không chỉ dựa vào tên tài khoản.
+
+Đối với dữ liệu nghiệp vụ cần lịch sử, thiết kế ưu tiên trạng thái ngừng hoạt động, hủy hoặc bút toán điều chỉnh thay cho xóa vật lý. Đây là quy tắc áp dụng theo từng đối tượng nghiệp vụ, không có nghĩa mọi bảng trong hệ thống đều cấm lệnh xóa.
+
+\textbf{Vị trí:} \ma{configuration/SessionContextTransactionManager.java}, \ma{database/migrations/V11__orders_foundation.sql}, \ma{database/migrations/V22__review_order_and_stock_guards.sql} và \ma{database/migrations/V26__customer_self_service_audit.sql}.
+
+\paragraph*{g, CORS, địa chỉ IP và WebSocket}
+\textbf{Vấn đề:} Cần hạn chế nguồn truy cập từ trình duyệt, tránh tin địa chỉ IP do máy khách tự khai và không để người dùng nghe kênh thời gian thực của người khác.
+
+\textbf{Cách thực hiện:} CORS lấy danh sách nguồn được phép từ cấu hình và chỉ cho các phương thức, header đã khai báo. Với đặt hàng công khai, việc xác định IP sau proxy phải dựa trên danh sách proxy tin cậy, không tin tùy ý header do bên ngoài gửi. Các luồng khác dùng địa chỉ nhận được từ servlet; do đó cần cấu hình mạng và proxy phù hợp để IP phục vụ giới hạn tần suất phản ánh đúng nguồn.
+
+WebSocket cho phép kết nối tại \ma{/ws}; khi nhận lệnh STOMP kết nối có Bearer token, máy chủ giải mã và gắn danh tính. Kênh công khai được nghe không cần đăng nhập, kênh nhân viên yêu cầu danh tính nhân viên, còn kênh khách kiểm tra mã khách trong đích đăng ký. Máy khách không được gửi lệnh \ma{SEND}. Việc xác thực tại thời điểm kết nối không đồng nghĩa phiên WebSocket đang mở được kiểm tra lại liên tục.
+
+\textbf{Vị trí:} \ma{configuration/SecurityConfig.java}, \ma{configuration/PublicOrderRateLimiter.java}, \ma{configuration/RequestIp.java} và \ma{configuration/WebSocketConfig.java}.
+
+\paragraph*{h, Kiểm tra dữ liệu và xử lý tranh chấp}
+\textbf{Vấn đề:} Dữ liệu thiếu hoặc sai định dạng có thể gây lỗi nghiệp vụ; nhiều nhân viên thao tác đồng thời có thể đọc cùng một trạng thái cũ và ghi đè lẫn nhau.
+
+\textbf{Cách thực hiện:} DTO sử dụng các ràng buộc kiểm tra dữ liệu; thông báo tiếng Việt được tập trung trong \ma{ValidationMessages.properties}, còn bộ xử lý ngoại lệ chuyển lỗi thành phản hồi API. Kiểm tra đầu vào được bổ sung bằng kiểm tra trạng thái và quyền tại dịch vụ, cùng ràng buộc và trigger của PostgreSQL. Tại các thao tác cần tuần tự hóa, repository dùng khóa bi quan hoặc câu lệnh khóa bản ghi trong giao dịch; nhờ đó thao tác cạnh tranh phải chờ hoặc bị từ chối theo điều kiện nghiệp vụ.
+
+Tiền được biểu diễn bằng số nguyên đồng Việt Nam, tránh sai số nhị phân khi tính bằng số thực. Các phép tính cần kiểm tra giới hạn giá trị và kết quả, vì số nguyên vẫn có thể tràn. Dữ liệu tổng hợp do cơ sở dữ liệu tính không được tùy tiện ghi đè từ giao diện.
+
+\textbf{Vị trí:} \ma{cafe-be/src/main/resources/ValidationMessages.properties}, \ma{exception/GlobalExceptionHandler.java}, \ma{repository/OrderRepository.java}, \ma{repository/OtpAttempts.java}, \ma{utils/MoneySplit.java} và \ma{database/migrations/V23__cart_money_overflow.sql}.
+
+\paragraph*{i, Phối hợp các lớp bảo vệ}
+Các giải pháp trên được áp dụng theo nhiều lớp thay vì đặt toàn bộ niềm tin vào một bước kiểm tra. Có thể minh họa qua một yêu cầu thu tiền tại quầy:
+\buoc{1} Nhân viên đăng nhập và gửi token trong yêu cầu. Máy chủ kiểm tra token và quyền tương ứng trước khi chuyển yêu cầu tới xử lý nghiệp vụ.
+\buoc{2} Máy chủ kiểm tra dữ liệu đầu vào, khóa chống thực hiện lặp và điều kiện của đơn, giao dịch thanh toán hoặc ca két liên quan.
+\buoc{3} Các thay đổi được xử lý trong giao dịch; cơ sở dữ liệu tiếp tục áp dụng khóa, ràng buộc và trigger phù hợp.
+\buoc{4} Sau khi xử lý, máy khách nhận kết quả hoặc thông báo thay đổi và cần lấy dữ liệu hiện hành từ API. Nhật ký hỗ trợ đối chiếu khi có sai lệch.
+
+Ví dụ này mô tả vai trò của từng lớp, không hàm ý mọi phương thức thanh toán dùng cùng một quy trình xác nhận. Đặc biệt, thanh toán qua cổng còn phụ thuộc thông báo hợp lệ hoặc bước tra cứu, trong khi tiền mặt gắn với quy trình ca két. Quyền hạn và điều kiện cụ thể cần được kiểm tra theo từng điểm cuối.
+
+\paragraph*{k, Nguyên tắc cấu hình khi triển khai}
+Những biện pháp đã lập trình chỉ phát huy tác dụng nếu môi trường vận hành được cấu hình phù hợp. Danh sách nguồn CORS cần giới hạn theo địa chỉ giao diện thực tế; danh sách proxy tin cậy chỉ gồm các máy trung gian do đơn vị vận hành kiểm soát. Các khóa ký JWT và khóa cổng thanh toán phải được cung cấp riêng cho môi trường, không dùng dữ liệu mẫu làm khóa sản xuất.
+
+Tài khoản ứng dụng chỉ nên được cấp quyền cần thiết sau khi chạy migration bằng tài khoản phù hợp. Người vận hành cần kiểm tra riêng cấu hình truyền thông an toàn, quyền truy cập bản sao lưu và chính sách lưu nhật ký; việc có bảng nhật ký không tự động bảo đảm khả năng phục hồi sau sự cố. Các giá trị cấu hình phải được rà soát lại mỗi khi thay đổi sơ đồ mạng hoặc chuyển môi trường.
+
+\paragraph*{l, Kiểm thử tự động}
+\textbf{Vấn đề:} Bảo mật và tính đúng đắn có thể bị phá vỡ khi sửa mã, đặc biệt tại thanh toán, đơn hàng, quyền và các tình huống đồng thời.
+
+\textbf{Cách thực hiện:} Dự án tổ chức kiểm thử backend trong \ma{cafe-be/src/test/}, kết hợp kiểm thử đơn vị và kiểm thử tích hợp; Testcontainers được sử dụng cho các bài kiểm thử cần dịch vụ phụ thuộc. Phía giao diện có các tệp kiểm thử với Vitest và MSW. Các kiểm thử là bằng chứng về tình huống đã được mô tả trong mã kiểm thử, không thay thế kiểm thử xâm nhập, kiểm thử tải hay xác nhận vận hành thực tế.
+
+\section{Đánh giá kết quả cài đặt}
+
+\subsection*{Đánh giá theo module}
+\addcontentsline{toc}{subsection}{Đánh giá theo module}
+
+Bảng sau tổng hợp phạm vi thể hiện trong mã nguồn và những giới hạn cần tiếp tục kiểm tra. Việc có mã hoặc tác vụ được đánh dấu hoàn thành không đồng nghĩa với việc đã nghiệm thu trong môi trường vận hành thực tế.
+
+\begingroup
+\small
+\begin{longtable}{|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{2.3cm}|>{\raggedright\arraybackslash}p{4.4cm}|>{\raggedright\arraybackslash}p{4.1cm}|}
+\caption{Đánh giá theo module}\\
+\hline
+\textbf{Module} & \textbf{Người phụ trách} & \textbf{Kết quả đạt được} & \textbf{Hạn chế còn lại}\\\hline
+\endfirsthead
+\hline
+\textbf{Module} & \textbf{Người phụ trách} & \textbf{Kết quả đạt được} & \textbf{Hạn chế còn lại}\\\hline
+\endhead
+M1: \modA & Trần Văn Hoàng & Có giao diện thực đơn, đặt và theo dõi đơn, thanh toán qua cổng, tài khoản khách, điểm, yêu thích, lịch sử và thông báo. & VNPAY sandbox còn chờ kiểm tra thủ công; email cần cấu hình SMTP. Cần kiểm thử đầu cuối và bảo mật trong môi trường triển khai.\\\hline
+M2: \modB & Nguyễn Thành Vinh & Có POS, quản lý đơn, thu tiền và ca két, màn pha chế, gọi số và cập nhật thời gian thực. & VNPAY sandbox còn chờ kiểm tra thủ công; cần kiểm chứng các luồng tại quầy và WebSocket trong vận hành thực tế.\\\hline
+M3: \modC & Phạm Quang Đạt & Có quản lý món, tùy chọn, khuyến mãi, ảnh, tồn kho, nhập kho và nhà cung cấp. & Cloudinary còn chờ kiểm tra với tài khoản thật; công thức, kiểm kho và xuất hủy không hiển thị trên menu.\\\hline
+M4: \modD & Phùng Minh Dương & Có tổng quan, quản trị đơn, khách hàng, nhân viên, xếp ca, doanh thu, ca két và cài đặt; các trang quản trị khác vẫn được giữ. & Một số trang như chấm công, lương, phân quyền và báo cáo nâng cao bị ẩn khỏi menu; hóa đơn điện tử chỉ mô phỏng, chưa tích hợp cơ quan thuế.\\\hline
+\end{longtable}
+\endgroup
+
+\subsection*{Đánh giá ưu điểm}
+\addcontentsline{toc}{subsection}{Đánh giá ưu điểm}
+
+\paragraph*{a, Phạm vi nghiệp vụ}
+Mã nguồn thể hiện các nhóm chức năng liên quan đến thực đơn, đơn hàng, pha chế, thu tiền, khách hàng, kho, nhân sự, lương và báo cáo. Việc phân chia giao diện khách, bán hàng và quản trị giúp mỗi nhóm người dùng tiếp cận các thao tác phù hợp. Dữ liệu đơn, tiền và kho được xử lý tập trung ở máy chủ và cơ sở dữ liệu, giảm sự phụ thuộc vào phép tính trên trình duyệt.
+
+Menu quản trị tập trung vào các thao tác vận hành thường dùng; một số chức năng như công thức, lương và báo cáo lãi lỗ không hiển thị trên menu, nhưng vẫn giữ trang và API cho người có quyền truy cập trực tiếp.
+
+\paragraph*{b, Tổ chức hệ thống}
+Backend tổ chức theo các tầng controller, service, repository và DTO; giao diện sử dụng React và TypeScript. Các thay đổi lược đồ được quản lý bằng migration, thuận lợi cho việc tái tạo môi trường và theo dõi tiến trình phát triển. API có cấu hình OpenAPI; các màn hình và tài liệu nghiệp vụ giúp người dùng hiểu trình tự thao tác.
+
+\paragraph*{c, Chú trọng tính nhất quán và an toàn}
+Hệ thống đã kết hợp nhiều lớp kiểm soát: xác thực JWT, phân quyền, kiểm tra dữ liệu, giao dịch, khóa và ràng buộc cơ sở dữ liệu. Các giải pháp chống yêu cầu lặp, kiểm chữ ký cổng và lưu nhật ký có ý nghĩa thiết thực đối với nghiệp vụ bán hàng. Việc dùng số nguyên cho tiền giúp tránh sai số số thực; các tình huống phức tạp vẫn cần được kiểm chứng bằng dữ liệu và quy trình thực tế.
+
+\paragraph*{d, Có nền tảng kiểm thử}
+Tại thời điểm khảo sát mã, đếm các dòng chứa chú thích \ma{@Test} trong tệp Java dưới \ma{cafe-be/src/test/} được 288 dòng; đếm các dòng chứa lời gọi \ma{it(} trong tệp \ma{*.test.ts}, \ma{*.test.tsx}, \ma{*.spec.ts}, \ma{*.spec.tsx} dưới \ma{cafe-fe/src/} được 217 dòng. Đây là số dòng khớp mẫu tĩnh, không phải số ca đã chạy hoặc số ca thành công: một dòng có thể chứa nhiều lời gọi, kiểm thử tham số hóa có thể sinh nhiều lượt chạy, và các dạng khai báo khác không nằm trong phép đếm. Cần chạy bộ kiểm thử trong môi trường phù hợp để kết luận kết quả.
+
+\subsection*{Đánh giá nhược điểm}
+\addcontentsline{toc}{subsection}{Đánh giá nhược điểm}
+
+\paragraph*{a, Tích hợp bên ngoài chưa được xác nhận đầy đủ}
+Trong \ma{specs/004-payments/tasks.md}, việc kiểm tra thủ công VNPAY sandbox khi có khóa vẫn chưa được đánh dấu hoàn thành. Tương tự, \ma{specs/018-cloudinary-media/tasks.md} còn việc kiểm tra với tài khoản Cloudinary thực. Vì vậy, mã tích hợp và kiểm thử giả lập không đủ để khẳng định toàn bộ luồng với nhà cung cấp đã được nghiệm thu; cũng không thể từ đó khẳng định hệ thống đã sẵn sàng cho thanh toán thật.
+
+Hóa đơn điện tử theo quyết định D14 trong \ma{specs/ROADMAP.md} mới ở mức mô phỏng, chưa tích hợp cơ quan thuế. Thuế suất và quy định áp dụng cần được xác nhận với người có chuyên môn trước khi triển khai nghiệp vụ thực.
+
+\paragraph*{b, Giới hạn về bảo mật và vận hành}
+Việc thu hồi token khách theo thời điểm đổi mật khẩu có giới hạn cùng giây như đã phân tích. Giới hạn tần suất và thông tin IP phụ thuộc cấu hình mạng; cấu hình proxy sai có thể gom nhiều người dùng vào một địa chỉ hoặc làm sai nhận diện nguồn. CORS chỉ là chính sách của trình duyệt, không thay thế xác thực API. Trước khi phục vụ dữ liệu thật cần rà soát cấu hình khóa, TLS, nguồn truy cập, sao lưu, phục hồi và quyền tài khoản cơ sở dữ liệu.
+
+Tài liệu \ma{specs/020-customer-email-registration/review-2026-12-02.md} ghi nhận các rủi ro trong một đợt rà soát tĩnh; một số vấn đề đã có thay đổi trong mã sau đó, vì vậy không nên coi toàn bộ kết luận lịch sử là lỗi hiện tại. Tuy nhiên, phản hồi công khai phân biệt trạng thái đăng ký vẫn là một đánh đổi về quyền riêng tư cần xem xét cùng yêu cầu nghiệp vụ.
+
+\paragraph*{c, Chưa đủ bằng chứng về chất lượng vận hành}
+Số dòng kiểm thử không đo được độ bao phủ hay chất lượng kịch bản. Báo cáo tiến độ \ma{specs/PROGRESS.md} là ảnh chụp ngày 01/12/2026, có các nhận định và số liệu thuộc giai đoạn trước, không nên dùng làm trạng thái hiện tại của toàn dự án. Chưa thể suy ra khả năng chịu tải, độ trễ thực tế, mức độ tiếp cận hay tính ổn định dài hạn chỉ từ mã nguồn và báo cáo đó.
+
+\paragraph*{d, Giới hạn giao diện và cấu hình thư}
+Các trang không hiển thị trên menu cần được người có quyền truy cập bằng đường dẫn trực tiếp, làm giảm khả năng khám phá chức năng. POS không còn giao diện xếp bàn, duyệt bằng PIN hay giảm giá tay; hai hình thức tại quán và mang đi dùng số gọi. Gửi email cần cấu hình SMTP riêng qua \ma{MAIL_*}; Compose không cung cấp Mailpit.
+
+\section{Kết luận và hướng phát triển}
+
+Qua quá trình thực tập, nhóm đã xây dựng và tổ chức mã nguồn cho hệ thống quản lý và bán hàng Artisan Cafe, bao gồm các thành phần giao diện, dịch vụ backend và cơ sở dữ liệu. Kết quả thể hiện việc vận dụng kiến thức về thiết kế dữ liệu, API, phân quyền, giao dịch và kiểm thử vào bài toán có nhiều quy tắc nghiệp vụ liên quan đến tiền và hàng hóa.
+
+Bài học quan trọng là cần đối chiếu yêu cầu với mã và dữ liệu thực tế, làm rõ các tình huống sai và cạnh tranh đồng thời, đồng thời phân biệt chức năng đã được cài đặt với chức năng đã nghiệm thu trong môi trường thật.
+
+\subsection*{Hướng phát triển theo module}
+\addcontentsline{toc}{subsection}{Hướng phát triển theo module}
+
+\paragraph*{Module M1: \modA}
+Hoàn thành kiểm tra thủ công VNPAY sandbox, kiểm thử đầu cuối luồng đặt món, thanh toán và tài khoản khách; rà soát cấu hình gửi thư, quyền riêng tư và cơ chế thu hồi phiên. Thanh toán sản xuất chỉ nên triển khai sau khi xác nhận cấu hình và nghiệm thu với các bên liên quan.
+
+\paragraph*{Module M2: \modB}
+Kiểm thử đầu cuối các luồng bán hàng, thu tiền, ca két, pha chế và gọi số, bao gồm tình huống đồng thời và kết nối thời gian thực. Phối hợp kiểm tra VNPAY sandbox cho các luồng thanh toán có liên quan.
+
+\paragraph*{Module M3: \modC}
+Kiểm tra thủ công tích hợp Cloudinary với tài khoản thật; tiếp tục đối chiếu dữ liệu món, khuyến mãi và kho với quy trình nghiệp vụ thực tế. Đánh giá nhu cầu tiếp cận công thức và xuất hủy hiện không hiển thị trên menu.
+
+\paragraph*{Module M4: \modD}
+Đánh giá nhu cầu tiếp cận các trang quản trị hiện bị ẩn; việc đưa trở lại menu cần theo quyết định phạm vi của chủ dự án và vẫn phải kiểm tra quyền tại máy chủ. Việc kết nối hóa đơn điện tử chỉ nên thực hiện sau khi xác nhận yêu cầu pháp lý, cấu hình và kết quả nghiệm thu với các bên liên quan.
+
+\paragraph*{Công việc chung}
+Bổ sung kiểm thử tải và bảo mật, rà soát cấu hình proxy. Trước khi triển khai chính thức, hệ thống cần được kiểm tra sao lưu và phục hồi, giám sát vận hành, bảo vệ khóa và đánh giá với dữ liệu nghiệp vụ thực.
+\endgroup

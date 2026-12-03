@@ -1,0 +1,398 @@
+\subsection{Thiết kế CSDL (các bảng)}
+Cơ sở dữ liệu PostgreSQL được tổ chức theo nghiệp vụ và được cập nhật tuần tự bằng các migration từ V1 đến V29. Các bảng dưới đây trình bày các cột tiêu biểu; không phải từ điển đầy đủ mọi cột, chỉ số và ràng buộc liên bảng. PK là khóa chính, FK là khóa ngoại; dấu ``--’’ chỉ rằng ràng buộc không được trình bày trong bảng tóm tắt. Những cột dẫn xuất do cơ sở dữ liệu tính không được ứng dụng ghi trực tiếp.
+\subsubsection{Module M1: \modA}
+Các bảng khách hàng và tích điểm phục vụ tài khoản, hạng thành viên và lịch sử điểm; bảng \ma{customers} và \ma{points_ledger} cũng được dùng tại quầy M2 và trong quản trị M4.
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng customers}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{full_name} & text & NOT NULL & Họ và tên \\
+\ma{phone} & text & UNIQUE & Số điện thoại \\
+\ma{email} & text & UNIQUE & Địa chỉ thư điện tử \\
+\ma{points_balance} & bigint & NOT NULL, CHECK & Số dư điểm do hệ thống quản lý \\
+\ma{total_spent} & bigint & NOT NULL, CHECK & Tổng chi tiêu tích lũy \\
+\ma{password_changed_at} & timestamptz & -- & Thời điểm đổi mật khẩu \\
+\ma{invoice_email} & text & -- & Email nhận hóa đơn \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng membership\_tiers}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{code} & text & NOT NULL, UNIQUE & Mã nghiệp vụ \\
+\ma{name} & text & NOT NULL & Tên hiển thị \\
+\ma{min_spent} & bigint & NOT NULL, UNIQUE, CHECK & Ngưỡng chi tiêu \\
+\ma{discount_percent} & int & NOT NULL, CHECK & Tỷ lệ giảm giá \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng points\_ledger}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{customer_id} & bigint & FK, NOT NULL & Tham chiếu khách hàng \\
+\ma{order_id} & bigint & FK & Tham chiếu đơn hàng \\
+\ma{kind} & text & NOT NULL, CHECK & Loại nghiệp vụ \\
+\ma{points} & bigint & NOT NULL, CHECK & Số điểm biến động \\
+\ma{reason} & text & -- & Lý do \\
+\ma{created_at} & timestamptz & NOT NULL & Thời điểm tạo \\
+\bottomrule\end{longtable}
+\subsubsection{Module M2: \modB}
+Các bảng đơn hàng, dòng món và thanh toán dùng chung với M1 để đặt món trực tuyến và với M4 để quản trị, báo cáo. Ca két được mở và chốt tại M2, đồng thời được duyệt tại M4. Bảng \ma{cafe_tables} được giữ để tương thích dữ liệu lịch sử; giao diện hiện không xếp bàn.
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng cafe\_tables}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{area_id} & bigint & FK, NOT NULL & Tham chiếu khu vực \\
+\ma{code} & text & NOT NULL, UNIQUE & Mã nghiệp vụ \\
+\ma{seats} & int & NOT NULL, CHECK & Số ghế \\
+\ma{is_dirty} & boolean & NOT NULL & Cờ bàn cần dọn \\
+\ma{is_active} & boolean & NOT NULL & Cờ đang hoạt động \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng orders}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{code} & text & NOT NULL, UNIQUE & Mã nghiệp vụ \\
+\ma{business_date} & date & NOT NULL & Ngày kinh doanh \\
+\ma{channel} & text & NOT NULL, CHECK & Kênh bán hàng \\
+\ma{table_id} & bigint & FK & Tham chiếu bàn \\
+\ma{customer_id} & bigint & FK & Tham chiếu khách hàng \\
+\ma{status} & text & NOT NULL & Trạng thái xử lý \\
+\ma{payment_status} & text & NOT NULL & Trạng thái thanh toán do hệ thống tính \\
+\ma{subtotal} & bigint & NOT NULL, CHECK & Tổng tiền món trước giảm \\
+\ma{discount_amount} & bigint & NOT NULL, CHECK & Tổng giảm giá \\
+\ma{total} & bigint & -- & Tổng thanh toán được tính \\
+\ma{guest_token} & uuid & NOT NULL, UNIQUE & Mã định danh theo dõi đơn \\
+\ma{cup_name} & text & CHECK & Tên ghi trên ly \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng order\_items}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{order_id} & bigint & FK, NOT NULL & Tham chiếu đơn hàng \\
+\ma{variant_id} & bigint & FK, NOT NULL & Tham chiếu biến thể \\
+\ma{product_name} & text & NOT NULL & Tên món tại thời điểm bán \\
+\ma{variant_name} & text & NOT NULL & Tên biến thể tại thời điểm bán \\
+\ma{quantity} & int & NOT NULL, CHECK & Số lượng \\
+\ma{base_price} & bigint & NOT NULL, CHECK & Giá cơ bản \\
+\ma{options_price} & bigint & NOT NULL, CHECK & Tổng giá tùy chọn \\
+\ma{line_total} & bigint & -- & Thành tiền dòng được tính \\
+\ma{kitchen_status} & text & NOT NULL, CHECK & Trạng thái chế biến \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng payments}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{order_id} & bigint & FK, NOT NULL & Tham chiếu đơn hàng \\
+\ma{method} & text & NOT NULL, CHECK & Phương thức thanh toán \\
+\ma{amount} & bigint & NOT NULL, CHECK & Số tiền \\
+\ma{status} & text & NOT NULL, CHECK & Trạng thái xử lý \\
+\ma{cash_shift_id} & bigint & FK & Tham chiếu ca két \\
+\ma{provider} & text & CHECK & Nhà cung cấp cổng thanh toán \\
+\ma{provider_txn_ref} & text & UNIQUE & Mã tham chiếu gửi cổng \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng payment\_refunds}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{payment_id} & bigint & FK, NOT NULL & Tham chiếu giao dịch \\
+\ma{order_item_id} & bigint & FK & Tham chiếu dòng món \\
+\ma{amount} & bigint & NOT NULL, CHECK & Số tiền \\
+\ma{approved_by} & bigint & FK, NOT NULL & Người duyệt \\
+\ma{created_at} & timestamptz & NOT NULL & Thời điểm tạo \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng cash\_shifts}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{opened_by} & bigint & FK, NOT NULL & Người mở ca \\
+\ma{opening_cash} & bigint & NOT NULL, CHECK & Tiền đầu ca \\
+\ma{status} & text & NOT NULL, CHECK & Trạng thái xử lý \\
+\ma{expected_cash} & bigint & -- & Tiền dự kiến khi chốt ca \\
+\ma{counted_cash} & bigint & CHECK & Tiền kiểm đếm \\
+\bottomrule\end{longtable}
+\subsubsection{Module M3: \modC}
+Các bảng thực đơn, khuyến mãi và kho phục vụ quản lý món, tùy chọn, ưu đãi và nguyên liệu; dữ liệu thực đơn và khuyến mãi cũng được M1 và M2 sử dụng. Bảng công thức vẫn được giữ dù chức năng công thức ẩn khỏi menu.
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng categories}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{name} & text & NOT NULL, UNIQUE & Tên hiển thị \\
+\ma{display_order} & int & NOT NULL & Thứ tự hiển thị \\
+\ma{image_url} & text & -- & Đường dẫn ảnh \\
+\ma{is_active} & boolean & NOT NULL & Cờ đang hoạt động \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng products}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{category_id} & bigint & FK, NOT NULL & Tham chiếu danh mục \\
+\ma{sku} & text & NOT NULL, UNIQUE & Mã món \\
+\ma{name} & text & NOT NULL, CHECK & Tên hiển thị \\
+\ma{status} & text & NOT NULL, CHECK & Trạng thái xử lý \\
+\ma{station} & text & NOT NULL, CHECK & Quầy chế biến \\
+\ma{image_url} & text & -- & Đường dẫn ảnh \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng product\_variants}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{product_id} & bigint & FK, NOT NULL & Tham chiếu món \\
+\ma{name} & text & NOT NULL & Tên hiển thị \\
+\ma{price} & bigint & NOT NULL, CHECK & Giá bán \\
+\ma{is_active} & boolean & NOT NULL & Cờ đang hoạt động \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng option\_groups}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{name} & text & NOT NULL, UNIQUE & Tên hiển thị \\
+\ma{kind} & text & NOT NULL, CHECK & Loại nghiệp vụ \\
+\ma{min_select} & int & NOT NULL, CHECK & Số lựa chọn tối thiểu \\
+\ma{max_select} & int & NOT NULL, CHECK & Số lựa chọn tối đa \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng option\_values}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{group_id} & bigint & FK, NOT NULL & Tham chiếu nhóm tùy chọn \\
+\ma{name} & text & NOT NULL & Tên hiển thị \\
+\ma{price} & bigint & NOT NULL, CHECK & Giá bán \\
+\ma{is_default} & boolean & NOT NULL & Giá trị mặc định \\
+\ma{is_available} & boolean & NOT NULL & Còn được lựa chọn \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng promotions}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{code} & text & UNIQUE & Mã nghiệp vụ \\
+\ma{name} & text & NOT NULL & Tên hiển thị \\
+\ma{kind} & text & NOT NULL, CHECK & Loại nghiệp vụ \\
+\ma{value} & bigint & CHECK & Giá trị ưu đãi \\
+\ma{starts_at} & timestamptz & NOT NULL & Thời điểm bắt đầu \\
+\ma{ends_at} & timestamptz & NOT NULL & Thời điểm kết thúc \\
+\ma{usage_limit} & int & CHECK & Giới hạn lượt dùng \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng ingredients}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{code} & text & NOT NULL, UNIQUE & Mã nghiệp vụ \\
+\ma{name} & text & NOT NULL, UNIQUE & Tên hiển thị \\
+\ma{kind} & text & NOT NULL, CHECK & Loại nghiệp vụ \\
+\ma{unit} & text & NOT NULL, CHECK & Đơn vị tồn kho \\
+\ma{on_hand} & numeric(14,3) & NOT NULL & Lượng tồn hệ thống \\
+\ma{stock_value} & bigint & NOT NULL & Giá trị tồn hệ thống \\
+\ma{min_stock} & numeric(14,3) & NOT NULL, CHECK & Ngưỡng tồn tối thiểu \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng recipe\_items}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{variant_id} & bigint & FK, NOT NULL & Tham chiếu biến thể \\
+\ma{ingredient_id} & bigint & FK, NOT NULL & Tham chiếu nguyên liệu \\
+\ma{quantity} & numeric(12,3) & NOT NULL, CHECK & Định lượng \\
+\ma{applies_to} & text & NOT NULL, CHECK & Kênh áp dụng \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng stock\_documents}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{kind} & text & NOT NULL, CHECK & Loại nghiệp vụ \\
+\ma{status} & text & NOT NULL, CHECK & Trạng thái xử lý \\
+\ma{supplier_id} & bigint & FK & Tham chiếu nhà cung cấp \\
+\ma{invoice_no} & text & -- & Số hóa đơn \\
+\ma{created_by} & bigint & FK, NOT NULL & Nhân viên tạo \\
+\ma{total_amount} & bigint & NOT NULL & Tổng tiền chứng từ \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng stock\_document\_lines}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{document_id} & bigint & FK, NOT NULL & Tham chiếu chứng từ kho \\
+\ma{ingredient_id} & bigint & FK, NOT NULL & Tham chiếu nguyên liệu \\
+\ma{purchase_unit_id} & bigint & FK ghép & Đơn vị nhập \\
+\ma{quantity} & numeric(14,3) & NOT NULL & Số lượng \\
+\ma{unit_price} & bigint & CHECK & Đơn giá \\
+\ma{count_system_value} & bigint & CHECK & Giá trị tồn hệ thống khi kiểm \\
+\bottomrule\end{longtable}
+\subsubsection{Module M4: \modD}
+Các bảng nhân sự, phân ca và tài chính phục vụ quản trị; thông tin nhân viên và phân ca cũng được M2 sử dụng. Bảng chấm công, lương và thu chi vẫn được giữ dù các chức năng tương ứng ẩn khỏi menu.
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng employees}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{code} & text & NOT NULL, UNIQUE & Mã nghiệp vụ \\
+\ma{full_name} & text & NOT NULL, CHECK & Họ và tên \\
+\ma{phone} & text & UNIQUE & Số điện thoại \\
+\ma{position} & text & NOT NULL & Chức danh \\
+\ma{employment_type} & text & NOT NULL, CHECK & Hình thức làm việc \\
+\ma{username} & text & UNIQUE & Tên đăng nhập \\
+\ma{failed_logins} & int & NOT NULL, CHECK & Số lần đăng nhập sai \\
+\ma{login_locked_until} & timestamptz & -- & Thời hạn khóa đăng nhập \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng shift\_assignments}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{employee_id} & bigint & FK, NOT NULL & Tham chiếu nhân viên \\
+\ma{template_id} & bigint & FK & Tham chiếu mẫu ca \\
+\ma{work_date} & date & NOT NULL & Ngày làm việc \\
+\ma{status} & text & NOT NULL, CHECK & Trạng thái xử lý \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng attendances}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{employee_id} & bigint & FK, NOT NULL & Tham chiếu nhân viên \\
+\ma{assignment_id} & bigint & FK, UNIQUE & Tham chiếu ca được phân \\
+\ma{check_in} & timestamptz & NOT NULL & Thời điểm vào ca \\
+\ma{check_out} & timestamptz & CHECK & Thời điểm ra ca \\
+\ma{status} & text & NOT NULL, CHECK & Trạng thái xử lý \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng payslips}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{period_id} & bigint & FK, NOT NULL & Tham chiếu kỳ lương \\
+\ma{employee_id} & bigint & FK, NOT NULL & Tham chiếu nhân viên \\
+\ma{gross_pay} & bigint & -- & Tổng lương \\
+\ma{net_pay} & bigint & -- & Lương thực nhận được tính \\
+\ma{sent_at} & timestamptz & -- & Thời điểm gửi phiếu lương \\
+\bottomrule\end{longtable}
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng cash\_transactions}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{cash_shift_id} & bigint & FK & Tham chiếu ca két \\
+\ma{category_id} & bigint & FK, NOT NULL & Tham chiếu danh mục \\
+\ma{direction} & text & NOT NULL, CHECK & Chiều thu hoặc chi \\
+\ma{fund} & text & NOT NULL, CHECK & Nguồn quỹ \\
+\ma{amount} & bigint & NOT NULL, CHECK & Số tiền \\
+\ma{employee_id} & bigint & FK & Tham chiếu nhân viên \\
+\ma{supplier_id} & bigint & FK & Tham chiếu nhà cung cấp \\
+\bottomrule\end{longtable}
+\subsubsection{Bảng dùng chung}
+Nhật ký và các bảng bổ trợ dưới đây phục vụ nhiều module hoặc các liên kết giữa chúng. Các bảng bổ trợ được giữ chung để thuận tiện tra cứu; cấu trúc đầy đủ được xác định bởi migration tương ứng.
+\begin{longtable}{p{4.2cm}p{2.5cm}p{2.4cm}p{4.1cm}}
+\caption{Các cột tiêu biểu của bảng audit\_log}\\
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endfirsthead
+\toprule Tên cột & Kiểu dữ liệu & Ràng buộc & Mô tả \\ \midrule\endhead
+\ma{id} & bigint & PK & Định danh bản ghi \\
+\ma{employee_id} & bigint & -- & Tham chiếu nhân viên \\
+\ma{customer_id} & bigint & FK & Tham chiếu khách hàng \\
+\ma{action} & text & NOT NULL & Thao tác \\
+\ma{module} & text & NOT NULL & Phân hệ hoặc bảng \\
+\ma{record_id} & text & -- & Định danh bản ghi \\
+\ma{old_value} & jsonb & -- & Giá trị trước thay đổi \\
+\ma{new_value} & jsonb & -- & Giá trị sau thay đổi \\
+\ma{created_at} & timestamptz & NOT NULL & Thời điểm tạo \\
+\bottomrule\end{longtable}
+\paragraph*{a, Các bảng bổ trợ} Các bảng sau phục vụ liên kết, cấu hình, lịch sử và các nghiệp vụ phụ. Tên bảng thể hiện chức năng chi tiết; cấu trúc đầy đủ được xác định bởi migration tương ứng.
+\begin{longtable}{p{6.8cm}p{6.6cm}}\caption{Các bảng bổ trợ}\\\toprule Tên bảng & Mục đích \\ \midrule\endfirsthead\toprule Tên bảng & Mục đích \\ \midrule\endhead
+\ma{advance_requests} & Lưu thông tin hỗ trợ nghiệp vụ advance requests \\
+\ma{approval_tokens} & Liên kết hoặc quản lý quyền truy cập \\
+\ma{areas} & Lưu thông tin hỗ trợ nghiệp vụ areas \\
+\ma{compensations} & Lưu thông tin hỗ trợ nghiệp vụ compensations \\
+\ma{customer_favorites} & Lưu thông tin hỗ trợ nghiệp vụ customer favorites \\
+\ma{daily_counters} & Lưu thông tin hỗ trợ nghiệp vụ daily counters \\
+\ma{einvoices} & Lưu thông tin hỗ trợ nghiệp vụ einvoices \\
+\ma{employee_roles} & Liên kết hoặc quản lý quyền truy cập \\
+\ma{expense_categories} & Lưu thông tin hỗ trợ nghiệp vụ expense categories \\
+\ma{leave_requests} & Lưu thông tin hỗ trợ nghiệp vụ leave requests \\
+\ma{notifications} & Lưu thông tin hỗ trợ nghiệp vụ notifications \\
+\ma{option_recipe_items} & Lưu thông tin hỗ trợ nghiệp vụ option recipe items \\
+\ma{option_scales} & Lưu thông tin hỗ trợ nghiệp vụ option scales \\
+\ma{order_discounts} & Lưu thông tin hỗ trợ nghiệp vụ order discounts \\
+\ma{order_item_options} & Lưu thông tin hỗ trợ nghiệp vụ order item options \\
+\ma{order_status_history} & Lưu thông tin hỗ trợ nghiệp vụ order status history \\
+\ma{order_table_moves} & Lưu thông tin hỗ trợ nghiệp vụ order table moves \\
+\ma{otp_codes} & Liên kết hoặc quản lý quyền truy cập \\
+\ma{payment_gateway_events} & Lưu thông tin hỗ trợ nghiệp vụ payment gateway events \\
+\ma{payroll_periods} & Lưu thông tin hỗ trợ nghiệp vụ payroll periods \\
+\ma{permissions} & Liên kết hoặc quản lý quyền truy cập \\
+\ma{product_option_groups} & Lưu thông tin hỗ trợ nghiệp vụ product option groups \\
+\ma{product_reviews} & Lưu thông tin hỗ trợ nghiệp vụ product reviews \\
+\ma{promotion_categories} & Lưu thông tin hỗ trợ nghiệp vụ promotion categories \\
+\ma{promotion_products} & Lưu thông tin hỗ trợ nghiệp vụ promotion products \\
+\ma{purchase_units} & Lưu thông tin hỗ trợ nghiệp vụ purchase units \\
+\ma{request_keys} & Liên kết hoặc quản lý quyền truy cập \\
+\ma{reward_redemptions} & Lưu thông tin hỗ trợ nghiệp vụ reward redemptions \\
+\ma{rewards} & Lưu thông tin hỗ trợ nghiệp vụ rewards \\
+\ma{role_permissions} & Liên kết hoặc quản lý quyền truy cập \\
+\ma{roles} & Liên kết hoặc quản lý quyền truy cập \\
+\ma{settings} & Lưu thông tin hỗ trợ nghiệp vụ settings \\
+\ma{shift_swap_requests} & Lưu thông tin hỗ trợ nghiệp vụ shift swap requests \\
+\ma{shift_templates} & Lưu thông tin hỗ trợ nghiệp vụ shift templates \\
+\ma{stock_movements} & Lưu thông tin hỗ trợ nghiệp vụ stock movements \\
+\ma{suppliers} & Lưu thông tin hỗ trợ nghiệp vụ suppliers \\
+\ma{table_reservations} & Lưu thông tin hỗ trợ nghiệp vụ table reservations \\
+\ma{unknown_login_attempts} & Liên kết hoặc quản lý quyền truy cập \\
+\bottomrule\end{longtable}
+\paragraph*{b, Một số ràng buộc và truy vấn tiêu biểu} Ví dụ sau được trích nguyên văn từ migration, thể hiện kiểm tra tính bất biến của nhật ký và tổng hợp doanh thu theo ngày.
+\begin{lstlisting}[style=sql]
+CREATE TRIGGER t_append_only BEFORE UPDATE OR DELETE ON audit_log
+FOR EACH ROW EXECUTE FUNCTION forbid_change();
+\end{lstlisting}
+\begin{lstlisting}[style=sql]
+CREATE VIEW v_daily_sales AS
+SELECT business_date, count(*) AS orders,
+       count(*) FILTER (WHERE channel = 'DINE_IN') AS dine_in_orders,
+       count(*) FILTER (WHERE channel = 'TAKEAWAY') AS takeaway_orders,
+       sum(subtotal)::bigint AS gross_sales, sum(discount)::bigint AS discounts, sum(refunded)::bigint AS refunds,
+       sum(net_revenue)::bigint AS net_revenue, sum(cost)::bigint AS cost, (sum(net_revenue) - sum(cost))::bigint AS gross_profit
+FROM v_order_revenue GROUP BY business_date;
+\end{lstlisting}
+\subsection{Biểu đồ CSDL}
+Các sơ đồ ERD sau được chia theo bốn module và biểu diễn một phần quan hệ khóa ngoại chính. Ký hiệu chân quạ thể hiện lực lượng quan hệ: \ma{||} là một, \ma{o|} là không hoặc một, còn chân quạ biểu thị nhiều. Không phải mọi quan hệ đều bắt buộc: khả năng để trống phụ thuộc định nghĩa cột.
+\input{diagrams/erd}
+\section{Thu thập dữ liệu cho hệ thống}
+\subsection{Nguồn thu thập dữ liệu}
+Dữ liệu vận hành cần được thu thập từ thực đơn, bảng giá và quy trình của quán thực tế, sau đó kiểm chứng với người phụ trách. Tuy nhiên, kho mã hiện chỉ chứng minh sự tồn tại của bộ dữ liệu mẫu hư cấu; không có căn cứ khẳng định các tên món hay hồ sơ trong đó được thu thập từ một quán cụ thể.
+Ảnh minh họa món có nguồn Pexels; danh sách nguồn được ghi trong \ma{docs/menu-images.md}. Script \ma{scripts/dev/seed-menu-images.py} tải ảnh lên Cloudinary và in URL; tùy chọn \ma{--apply} cập nhật cơ sở dữ liệu phát triển theo điều kiện trong script. Đường dẫn ảnh đã được ghi trong seed. Không cần chạy script để nạp seed.
+Ngoài thực đơn, bộ mẫu gồm nhân viên, lịch ca, nguyên liệu, nhà cung cấp, chứng từ nhập, bàn, khách hàng, khuyến mãi và đơn hàng mô phỏng. Không dùng thông tin tài khoản mẫu cho môi trường sản xuất.
+\subsection{Thu thập dữ liệu thực tế phù hợp và lưu trong CSDL đã thiết kế}
+\paragraph*{a, Chuẩn hóa và nạp dữ liệu} Quy trình đề xuất khi đưa dữ liệu quán thực vào hệ thống như sau:
+\buoc{1} Đối chiếu danh mục, món, giá và lựa chọn với thực đơn được quán xác nhận; phân biệt món với biến thể và nhóm tùy chọn.
+\buoc{2} Chuẩn hóa đơn vị nguyên liệu, định lượng công thức, nhà cung cấp và thông tin nhân sự; loại bỏ bản ghi trùng, kiểm tra quyền sử dụng ảnh và dữ liệu cá nhân.
+\buoc{3} Khởi tạo lược đồ bằng migration, sau đó nạp dữ liệu theo thứ tự phụ thuộc khóa ngoại. Với môi trường phát triển, dịch vụ \ma{db-seed} chờ \ma{db-migrate}, kiểm tra bảng nhân viên và chỉ chạy seed khi bảng này chưa có dữ liệu; việc nạp dùng một giao dịch.
+\buoc{4} Đối chiếu số lượng và trạng thái sau nạp, kiểm tra công thức, tồn kho và báo cáo trên hệ thống. Không xem bộ mẫu là số liệu kinh doanh thật.
+\paragraph*{b, Thống kê bộ dữ liệu mẫu} Các số lượng sau được đếm từ các câu lệnh trong \ma{database/seed/seed.sql}, giả định nạp thành công trên cơ sở dữ liệu trống; chúng không đại diện cho dữ liệu sau khi người dùng thao tác.
+\begin{table}[H]\centering\caption{Quy mô dữ liệu mẫu theo mã nguồn seed}\begin{tabularx}{\linewidth}{X r X}\toprule Nhóm dữ liệu & Số lượng & Cách xác định \\ \midrule
+Danh mục & 8 & Tám dòng khai báo \\
+Món & 22 & Các mã món trong danh sách \\
+Biến thể & 52 & 15 món ba cỡ và 7 món một cỡ \\
+Nhóm tùy chọn & 3 & Đường, đá và topping \\
+Giá trị tùy chọn & 14 & 5 mức đường, 5 mức đá, 4 topping \\
+Nguyên liệu & 14 & Gồm nguyên liệu, bao bì và hàng bán lại \\
+Nhà cung cấp & 3 & Ba dòng khai báo \\
+Khu vực / bàn & 3 / 16 & Ba khu vực; bàn tạo bằng dãy 1--16 \\
+Nhân viên / phân ca & 5 / 4 & Năm nhân viên; bốn lời gọi phân ca \\
+Khách hàng / quà & 10 / 3 & Mười khách; ba loại quà \\
+Khuyến mãi & 10 & Mười chương trình mẫu \\
+Đơn / giao dịch thu & 20 / 15 & Vòng lặp tạo 20 đơn, 15 đơn được thu \\
+Phiếu nhập / dòng nhập & 2 / 14 & Hai phiếu; 12 và 2 dòng \\
+\bottomrule\end{tabularx}\end{table}
+Các dòng công thức và biến động kho phát sinh từ phép nối, vòng lặp và trigger nên cần kiểm tra trực tiếp trên bản cơ sở dữ liệu đã nạp nếu cần số lượng vận hành chính xác. Giá, ảnh và các thời điểm tương đối trong seed chỉ phục vụ minh họa.

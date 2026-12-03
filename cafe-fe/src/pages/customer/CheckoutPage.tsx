@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
-import { EmptyState, Skeleton, Toast } from '../../components/ui';
+import { EmptyState, Skeleton } from '../../components/ui';
 import { useCartPreview } from '../../features/menu/queries';
 import { ApiRequestError } from '../../services/http';
 import { publicOrderService } from '../../services/publicOrder.service';
@@ -35,10 +35,6 @@ export function CheckoutPage() {
   const points = session && pointsInput ? Number(pointsInput) : undefined;
   const invalidPoints = points !== undefined && (!Number.isSafeInteger(points) || points <= 0);
   const { lines, subtotal, quote, legacy } = useCartPreview(channel, promoCode.trim() || undefined, invalidPoints ? undefined : points);
-  const [voucherCode, setVoucherCode] = useState('');
-  const [discountError, setDiscountError] = useState('');
-  const [discountNotice, setDiscountNotice] = useState('');
-  const [applyingDiscount, setApplyingDiscount] = useState(false);
 
   const createKeyRef = useRef<string>(createIdempotencyKey());
   const lastPayload = useRef('');
@@ -90,22 +86,6 @@ export function CheckoutPage() {
     }
   }
 
-  async function handleApplyVoucher() {
-    if (!createdOrder || !voucherCode.trim()) return;
-    setApplyingDiscount(true);
-    setDiscountError('');
-    setDiscountNotice('');
-    try {
-      const updated = await publicOrderService.applyVoucher(createdOrder.guestToken, voucherCode);
-      setCreatedOrder(updated);
-      setDiscountNotice('Đã áp phiếu quà.');
-    } catch (err) {
-      setDiscountError(err instanceof Error ? err.message : 'Không áp dụng được phiếu quà.');
-    } finally {
-      setApplyingDiscount(false);
-    }
-  }
-
   if (createdOrder) {
     return (
       <main className="ph">
@@ -131,24 +111,6 @@ export function CheckoutPage() {
             </div>
           </section>
 
-          <section className="card col">
-            <h2>Ưu đãi & điểm thưởng</h2>
-            <p className="mut">Mã ưu đãi và điểm đã được xác nhận khi đặt đơn.</p>
-            {session && (
-              <>
-                <div className="row" style={{ alignItems: 'flex-end', flexWrap: 'nowrap' }}>
-                  <label className="f grow">Mã phiếu quà (UUID)
-                    <input className="in" value={voucherCode} onChange={(e) => setVoucherCode(e.target.value)} />
-                  </label>
-                  <button type="button" className="btn" disabled={applyingDiscount || !voucherCode.trim()} onClick={() => void handleApplyVoucher()}>
-                    Dùng phiếu
-                  </button>
-                </div>
-              </>
-            )}
-            {discountError && <p role="alert" className="bad sm">{discountError}</p>}
-            {discountNotice && <Toast variant="success" message={discountNotice} onClose={() => setDiscountNotice('')} />}
-          </section>
         </div>
         <div className="ft">
           <div className="sb">

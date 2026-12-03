@@ -78,6 +78,8 @@ it('báo giá mã/điểm trước khi đặt và không gửi giờ lấy hoặ
   expect(authorization).toBe('Bearer customer-fc1');
   await user.click(screen.getByRole('button', { name: 'Xác nhận đặt món' }));
   expect(await screen.findByText('Xác nhận & Thanh toán đơn A017')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Ưu đãi & điểm thưởng' })).toBeNull();
+  expect(screen.queryByLabelText('Mã phiếu quà (UUID)')).toBeNull();
   expect(payload).toMatchObject({
     channel: 'TAKEAWAY', promotionCode: 'CAFE10', points: 10, expectedTotal: 56000,
     items: [{ variantId: 42, quantity: 1, optionValueIds: [18] }],

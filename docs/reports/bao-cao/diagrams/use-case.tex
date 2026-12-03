@@ -1,0 +1,229 @@
+% Biểu đồ use case — phản ánh giao diện hiện hành (đã giản lược: không chọn bàn, không PIN,
+% không giảm giá tay; các trang chỉ ẩn khỏi menu không đưa vào biểu đồ).
+\par\medskip\noindent\textbf{a, Biểu đồ use case tổng quát}\par
+Biểu đồ tổng quát cho thấy các nhóm chức năng chính, được gom theo bốn module (M1--M4), và các tác nhân tham gia. Quản lý (chủ quán) đồng thời có thể thực hiện các thao tác bán hàng của thu ngân nếu được cấp quyền. Các trang chỉ còn truy cập trực tiếp bằng đường dẫn (công thức, kiểm kho, xuất hủy, chấm công, bảng lương, phân quyền, lãi lỗ, hiệu quả món, thu chi, hóa đơn điện tử, nhật ký) không hiển thị trên menu nên không được đưa vào các biểu đồ dưới đây.
+
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[uml, y=1.18cm]
+\foreach \n/\y/\t in {k1/2.1/{Xem thực đơn\\và đặt món}, k2/0.7/{Thanh toán trực tuyến}, k3/-0.7/{Theo dõi đơn và số gọi}, k4/-2.1/{Tài khoản, tích điểm\\và đổi quà}}
+  \node[uc=4.4cm] (\n) at (-3.1,\y) {\t};
+\foreach \n/\y/\t in {n1/2.8/{Bán hàng tại quầy}, n2/1.6/{Quản lý ca két}, n3/0.4/{Pha chế (KDS)}, n4/-0.8/{Quản lý thực đơn\\và khuyến mãi}, n5/-2.0/{Quản lý kho}, n6/-3.2/{Quản lý nhân viên\\và xếp ca}, n7/-4.4/{Báo cáo doanh thu\\và cài đặt}}
+  \node[uc=4.4cm] (\n) at (3.1,\y) {\t};
+\begin{scope}[on background layer]
+  \coordinate (ttl) at ($(n1.north)+(0,0.75cm)$);
+  \node[sysbox, fit=(k1)(k4)(n1)(n7)(ttl)] (sys) {};
+\end{scope}
+\begin{scope}[on background layer]
+  \foreach \nm/\f in {M1/(k1)(k4), M2/(n1)(n3), M3/(n4)(n5), M4/(n6)(n7)} {
+    \node[draw=vpline, dashed, rounded corners=2pt, fill=white, fill opacity=0.55, text opacity=1, inner xsep=2mm, inner ysep=1.2mm, fit=\f] (pk-\nm) {};
+    \node[anchor=north west, font=\scriptsize\bfseries, text=vpline, inner sep=1pt] at (pk-\nm.north west) {\nm};
+  }
+\end{scope}
+\node[anchor=north, font=\bfseries, yshift=-2mm] at (sys.north) {Hệ thống Artisan Cafe};
+\umlactor{kh}{(-8.4,1.4)}{Khách hàng}
+\umlactor{gw}{(-8.4,-3.2)}{Cổng thanh toán\\MoMo / VNPAY}
+\umlactor{tn}{(9.0,2.4)}{Thu ngân}
+\umlactor{pc}{(9.0,-0.6)}{Pha chế}
+\umlactor{ql}{(9.0,-3.6)}{Quản lý}
+\foreach \u in {k1,k2,k3,k4} \draw[assoc] (kh) -- (\u.west);
+\draw[assoc] (gw) -- (k2.west);
+\foreach \u in {n1,n2} \draw[assoc] (tn) -- (\u.east);
+\draw[assoc] (pc) -- (n3.east);
+\foreach \u in {n2,n4,n5,n6,n7} \draw[assoc] (ql) -- (\u.east);
+\end{tikzpicture}}
+\caption{Biểu đồ use case tổng quát của hệ thống}\label{fig:uc-tong-quat}
+\end{figure}
+
+\par\medskip\noindent\textbf{b, Module M1: \modA}\par
+Khách vãng lai có thể xem thực đơn, đặt món và thanh toán mà không cần tài khoản. Khách thành viên kế thừa các chức năng đó và có thêm tích điểm, đổi quà, món yêu thích. Đăng ký và quên mật khẩu đều \textit{bao gồm} bước xác thực mã gửi qua email; thanh toán trực tuyến và dùng mã khuyến mãi là phần \textit{mở rộng} tùy chọn của đặt món.
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[uml, y=1.18cm]
+\foreach \n/\y/\t in {a1/3.0/{Xem thực đơn và\\chi tiết món}, a2/1.75/{Quản lý giỏ hàng}, a3/0.5/{Đặt món\\(tại quán / mang đi)}, a4/-0.75/{Theo dõi đơn và số gọi}, a5/-2.0/{Đăng ký tài khoản}, a6/-3.25/{Đăng nhập}, a7/-4.5/{Kích hoạt tài khoản\\qua liên kết email}, a8/-5.75/{Quên mật khẩu}, a9/-7.0/{Tích điểm và đổi quà}, a10/-8.25/{Món yêu thích,\\lịch sử đơn}}
+  \node[uc=4.4cm] (\n) at (-3.1,\y) {\t};
+\node[uc=4.4cm] (b1) at (3.4,2.0) {Dùng mã khuyến mãi\\/ đổi điểm};
+\node[uc=4.4cm] (b2) at (3.4,-0.5) {Thanh toán\\MoMo / VNPAY};
+\node[uc=4.4cm] (b3) at (3.4,-3.9) {Xác thực mã 6 số\\qua email};
+\begin{scope}[on background layer]
+  \coordinate (ttl) at ($(a1.north)+(0,0.75cm)$);
+  \node[sysbox, fit=(a1)(a10)(b1)(ttl)] (sys) {};
+\end{scope}
+\node[anchor=north, font=\bfseries, yshift=-2mm] at (sys.north) {M1 -- \modA};
+\umlactor{vl}{(-8.6,1.1)}{Khách vãng lai}
+\umlactor{tv}{(-8.6,-5.8)}{Khách thành viên}
+\umlactor{gw}{(9.0,-0.5)}{Cổng thanh toán\\MoMo / VNPAY}
+\umlactor{em}{(9.0,-3.9)}{Máy chủ email\\(SMTP)}
+\foreach \u in {a1,a2,a3,a4,a5} \draw[assoc] (vl) -- (\u.west);
+\foreach \u in {a6,a7,a8,a9,a10} \draw[assoc] (tv) -- (\u.west);
+\draw[generalize] (tv-box.north) -- ($(vl-box.south)+(0,-0.55)$);
+\draw[include] (b1.west) -- node[above,sloped]{«extend»} (a3.north east);
+\draw[include] (b2.west) -- node[above,sloped]{«extend»} (a3.east);
+\draw[include] (a5.east) -- node[above,sloped]{«include»} (b3.west);
+\draw[include] (a8.east) -- node[above,sloped]{«include»} (b3.south west);
+\draw[assoc] (gw) -- (b2.east);
+\draw[assoc] (em) -- (b3.east);
+\end{tikzpicture}}
+\caption{Biểu đồ use case module M1 -- \modA}\label{fig:uc-khach}
+\end{figure}
+\begin{table}[H]\centering\small\caption{Mô tả use case module M1}\label{tab:uc-khach}
+\begin{tabularx}{\linewidth}{p{4.2cm}p{2.9cm}X}\toprule
+\textbf{Use case} & \textbf{Tác nhân} & \textbf{Mô tả}\\\midrule
+Xem thực đơn và chi tiết món & Khách vãng lai & Lọc theo danh mục, tìm món, xem cỡ, giá và nhóm tùy chọn.\\
+Quản lý giỏ hàng & Khách vãng lai & Thêm, đổi số lượng, bỏ món; giá cuối được máy chủ tính lại khi xác nhận.\\
+Đặt món & Khách vãng lai & Chọn tại quán hoặc mang đi, nhập tên và số điện thoại; đơn được cấp số gọi, không chọn bàn.\\
+Dùng mã khuyến mãi / đổi điểm & Khách & Mở rộng tùy chọn khi đặt món; điều kiện được máy chủ kiểm tra.\\
+Thanh toán MoMo / VNPAY & Khách, cổng thanh toán & Mở rộng của đặt món; kết quả chỉ được ghi nhận khi chữ ký IPN hợp lệ.\\
+Theo dõi đơn và số gọi & Khách vãng lai & Xem số gọi, số đơn phía trước, tiến trình 5 bước và trạng thái thanh toán.\\
+Đăng ký tài khoản & Khách vãng lai, email & Nhập số điện thoại, họ tên, email, mật khẩu; bao gồm xác thực mã 6 số qua email.\\
+Đăng nhập, quên mật khẩu & Khách thành viên & Đăng nhập bằng số điện thoại và mật khẩu; đặt lại mật khẩu bằng mã gửi tới email đã xác thực.\\
+Kích hoạt tài khoản & Khách thành viên & Khách do quầy tạo mở liên kết trong email để đặt mật khẩu lần đầu.\\
+Tích điểm và đổi quà; món yêu thích & Khách thành viên & Xem điểm, hạng, đổi quà; lưu món yêu thích, xem lịch sử và đặt lại đơn.\\\bottomrule
+\end{tabularx}\end{table}
+
+\par\medskip\noindent\textbf{c, Module M2: \modB}\par
+Thu ngân thao tác trên màn POS; mọi thao tác nhạy cảm (hủy đơn, hoàn tiền\dots) được kiểm tra theo quyền của nhân viên đang đăng nhập, không còn bước nhập PIN. Màn thu tiền chỉ giữ mã khuyến mãi và điểm đổi tùy chọn; không có giảm giá tay và không chọn bàn.
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[uml, y=1.18cm]
+\foreach \n/\y/\t in {p1/3.0/{Đăng nhập POS}, p2/1.75/{Mở ca két}, p3/0.5/{Tạo đơn tại quầy}, p4/-0.75/{Gọi thêm món}, p5/-2.0/{Tách / gộp đơn}, p6/-3.25/{Thu tiền}, p7/-4.5/{Hủy đơn\\chưa thanh toán}, p8/-5.75/{Xem và in hóa đơn}, p9/-7.0/{Chốt ca két}}
+  \node[uc=4.4cm] (\n) at (-3.1,\y) {\t};
+\node[uc=4.4cm] (q1) at (3.4,0.0) {Chọn món, cỡ\\và tùy chọn};
+\node[uc=4.4cm] (q2) at (3.4,-2.3) {Gắn khách, mã khuyến mãi,\\điểm đổi};
+\node[uc=4.4cm] (q3) at (3.4,-4.1) {Thanh toán qua cổng\\MoMo / VNPAY};
+\node[uc=4.4cm] (q4) at (3.4,-5.75) {Xem hàng đợi pha chế};
+\node[uc=4.4cm] (q5) at (3.4,-7.0) {Cập nhật trạng thái món};
+\begin{scope}[on background layer]
+  \coordinate (ttl) at ($(p1.north)+(0,0.75cm)$);
+  \node[sysbox, fit=(p1)(p9)(q1)(q5)(ttl)] (sys) {};
+\end{scope}
+\node[anchor=north, font=\bfseries, yshift=-2mm] at (sys.north) {M2 -- \modB};
+\umlactor{tn}{(-8.6,-2.0)}{Thu ngân}
+\umlactor{gw}{(9.0,-3.2)}{Cổng thanh toán\\MoMo / VNPAY}
+\umlactor{pc}{(9.0,-6.6)}{Pha chế}
+\foreach \u in {p1,p2,p3,p4,p5,p6,p7,p8,p9} \draw[assoc] (tn) -- (\u.west);
+\draw[include] (p3.east) -- node[above,sloped]{«include»} (q1.west);
+\draw[include] (p4.east) -- node[below,sloped]{«include»} (q1.south west);
+\draw[include] (q2.west) -- node[above,sloped]{«extend»} (p6.north east);
+\draw[include] (q3.west) -- node[below,sloped]{«extend»} (p6.east);
+\draw[assoc] (gw) -- (q3.east);
+\draw[assoc] (pc) -- (q4.east);
+\draw[assoc] (pc) -- (q5.east);
+\end{tikzpicture}}
+\caption{Biểu đồ use case module M2 -- \modB}\label{fig:uc-pos}
+\end{figure}
+\begin{table}[H]\centering\small\caption{Mô tả use case module M2}\label{tab:uc-pos}
+\begin{tabularx}{\linewidth}{p{4.2cm}p{2.7cm}X}\toprule
+\textbf{Use case} & \textbf{Tác nhân} & \textbf{Mô tả}\\\midrule
+Mở ca két / chốt ca két & Thu ngân & Nhập tiền đầu ca; cuối ca kiểm đếm theo mệnh giá, hệ thống tính chênh lệch để quản lý duyệt.\\
+Tạo đơn tại quầy & Thu ngân & Chọn tại quán hoặc mang đi, bao gồm chọn món, cỡ, tùy chọn; đơn được cấp số gọi.\\
+Gọi thêm món, tách / gộp đơn & Thu ngân & Bổ sung món vào đơn đang mở; tách theo món hoặc chia đều, gộp đơn chưa thanh toán.\\
+Thu tiền & Thu ngân & Thu tiền mặt (tính tiền thối) gắn với ca két đang mở; có thể mở rộng gắn khách, mã khuyến mãi, điểm hoặc thanh toán qua cổng.\\
+Hủy đơn chưa thanh toán & Thu ngân có quyền & Nút hủy bị ẩn với đơn đã thanh toán; cần nhập lý do, được ghi nhật ký.\\
+Xem và in hóa đơn & Thu ngân & Tra cứu đơn đã thu theo ngày, mã đơn hoặc số điện thoại và in lại.\\
+Hàng đợi / cập nhật pha chế & Pha chế & Xem món theo quầy (BAR, BÁNH), bắt đầu pha và báo sẵn sàng; màn gọi số cập nhật theo thời gian thực.\\\bottomrule
+\end{tabularx}\end{table}
+
+\par\medskip\noindent\textbf{d, Module M3: \modC}\par
+\begin{figure}[H]\centering
+\resizebox{.8\linewidth}{!}{%
+\begin{tikzpicture}[uml, y=1.18cm]
+\foreach \n/\y/\t in {m1/2.5/{Quản lý món\\và biến thể}, m2/1.25/{Quản lý danh mục\\và topping}, m3/0.0/{Quản lý khuyến mãi}, m4/-1.25/{Xem tồn kho\\và cảnh báo}, m5/-2.5/{Lập phiếu nhập kho}, m7/-3.75/{Quản lý nhà cung cấp}}
+  \node[uc=4.4cm] (\n) at (-3.1,\y) {\t};
+\node[uc=4.2cm] (r1) at (3.4,2.5) {Tải ảnh món};
+\node[uc=4.2cm] (r2) at (3.4,-2.5) {Ghi sổ chứng từ,\\cập nhật tồn kho};
+\begin{scope}[on background layer]
+  \coordinate (ttl) at ($(m1.north)+(0,0.75cm)$);
+  \node[sysbox, fit=(m1)(m7)(r1)(ttl)] (sys) {};
+\end{scope}
+\node[anchor=north, font=\bfseries, yshift=-2mm] at (sys.north) {M3 -- \modC};
+\umlactor{ql}{(-8.4,-0.6)}{Quản lý}
+\umlactor{cl}{(9.0,2.5)}{Cloudinary}
+\foreach \u in {m1,m2,m3,m4,m5,m7} \draw[assoc] (ql) -- (\u.west);
+\draw[include] (r1.west) -- node[above]{«extend»} (m1.east);
+\draw[include] (m5.east) -- node[above]{«include»} (r2.west);
+\draw[assoc] (cl) -- (r1.east);
+\end{tikzpicture}}
+\caption{Biểu đồ use case module M3 -- \modC}\label{fig:uc-kho}
+\end{figure}
+\begin{table}[H]\centering\small\caption{Mô tả use case module M3}\label{tab:uc-kho}
+\begin{tabularx}{\linewidth}{p{4.2cm}p{2.4cm}X}\toprule
+\textbf{Use case} & \textbf{Tác nhân} & \textbf{Mô tả}\\\midrule
+Quản lý món và biến thể & Quản lý & Thêm, sửa, ngừng bán món; khai báo cỡ và giá (VND nguyên); ảnh tải lên Cloudinary.\\
+Danh mục và topping & Quản lý & Sắp xếp danh mục, khai báo nhóm tùy chọn (đường, đá, topping) và giá cộng thêm.\\
+Quản lý khuyến mãi & Quản lý & Tạo mã giảm theo phần trăm hoặc số tiền, điều kiện đơn tối thiểu, thời gian, giới hạn lượt.\\
+Xem tồn kho & Quản lý & Xem tồn, giá trị tồn và nguyên liệu dưới ngưỡng tối thiểu.\\
+Nhập kho & Quản lý & Lập phiếu nháp rồi ghi sổ; khi ghi sổ hệ thống sinh biến động kho, phiếu đã ghi sổ không sửa trực tiếp.\\
+Quản lý nhà cung cấp & Quản lý & Lưu thông tin liên hệ, mã số thuế, hạn thanh toán; ngừng hợp tác thay vì xóa.\\\bottomrule
+\end{tabularx}\end{table}
+
+\par\medskip\noindent\textbf{e, Module M4: \modD}\par
+\begin{figure}[H]\centering
+\resizebox{.72\linewidth}{!}{%
+\begin{tikzpicture}[uml, y=1.18cm]
+\foreach \n/\y/\t in {d1/2.5/{Xem tổng quan}, d2/1.25/{Tra cứu đơn hàng}, d3/0.0/{Quản lý khách hàng}, d4/-1.25/{Quản lý nhân viên}, d5/-2.5/{Xếp ca làm việc}, d6/-3.75/{Xem báo cáo doanh thu}, d7/-5.0/{Duyệt ca két}, d8/-6.25/{Cài đặt hệ thống}}
+  \node[uc=4.4cm] (\n) at (-3.1,\y) {\t};
+\node[uc=4.2cm] (e1) at (3.4,0.0) {Điều chỉnh điểm\\khách hàng};
+\node[uc=4.2cm] (e2) at (3.4,-2.5) {Duyệt đề nghị\\nghỉ / đổi ca};
+\begin{scope}[on background layer]
+  \coordinate (ttl) at ($(d1.north)+(0,0.75cm)$);
+  \node[sysbox, fit=(d1)(d8)(e1)(ttl)] (sys) {};
+\end{scope}
+\node[anchor=north, font=\bfseries, yshift=-2mm] at (sys.north) {M4 -- \modD};
+\umlactor{ql}{(-8.4,-1.9)}{Quản lý}
+\foreach \u in {d1,d2,d3,d4,d5,d6,d7,d8} \draw[assoc] (ql) -- (\u.west);
+\draw[include] (e1.west) -- node[above]{«extend»} (d3.east);
+\draw[include] (e2.west) -- node[above]{«extend»} (d5.east);
+\end{tikzpicture}}
+\caption{Biểu đồ use case module M4 -- \modD}\label{fig:uc-nhansu}
+\end{figure}
+\begin{table}[H]\centering\small\caption{Mô tả use case module M4}\label{tab:uc-nhansu}
+\begin{tabularx}{\linewidth}{p{4.2cm}p{2.4cm}X}\toprule
+\textbf{Use case} & \textbf{Tác nhân} & \textbf{Mô tả}\\\midrule
+Xem tổng quan & Quản lý & Doanh thu, số đơn, giá trị đơn trung bình trong ngày, biểu đồ theo giờ và việc cần xử lý.\\
+Tra cứu đơn hàng & Quản lý & Lọc đơn theo trạng thái, kênh, ngày; xem chi tiết và lịch sử thanh toán.\\
+Quản lý khách hàng & Quản lý & Tra cứu khách, hạng thành viên; mở rộng điều chỉnh điểm có lý do và ghi nhật ký.\\
+Quản lý nhân viên & Quản lý & Tạo hồ sơ, gán vai trò, khóa / mở tài khoản; không xóa vật lý.\\
+Xếp ca làm việc & Quản lý & Xếp lịch theo tuần; mở rộng duyệt đề nghị nghỉ hoặc đổi ca của nhân viên.\\
+Báo cáo doanh thu & Quản lý có quyền & Doanh thu theo ngày, kênh và phương thức thanh toán trong khoảng thời gian chọn.\\
+Duyệt ca két & Quản lý có quyền & Xem chênh lệch kiểm đếm cuối ca, duyệt hoặc yêu cầu giải trình.\\
+Cài đặt hệ thống & Quản lý có quyền & Thông tin quán, quy tắc bán hàng, tích điểm, thanh toán, máy in.\\\bottomrule
+\end{tabularx}\end{table}
+
+\par\medskip\noindent\textbf{f, Biểu đồ tuần tự: khách thanh toán đơn qua MoMo}\par
+Biểu đồ tuần tự mô tả luồng tương tác chính khi khách thanh toán đơn bằng MoMo. Kết quả thanh toán chỉ được ghi nhận khi máy chủ nhận được thông báo IPN có chữ ký HMAC-SHA256 hợp lệ; trang chuyển hướng về chỉ dùng để hiển thị.
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{sequencediagram}
+\renewcommand\unitfactor{0.9}
+\newthread{kh}{Khách hàng}
+\newinst[2.2]{fe}{Giao diện React}
+\newinst[3.4]{be}{Spring Boot API}
+\newinst[2.6]{db}{PostgreSQL}
+\newinst[2.6]{mm}{Cổng MoMo}
+\mess{kh}{1. Chọn thanh toán MoMo}{fe}
+\begin{call}{fe}{2. POST /orders/\{token\}/momo}{be}{7. payUrl}
+  \begin{call}{be}{3. Lưu giao dịch PENDING}{db}{4. id}
+  \end{call}
+  \postlevel
+  \begin{call}{be}{5. Tạo yêu cầu (ký HMAC)}{mm}{6. payUrl, QR}
+  \end{call}
+  \postlevel
+\end{call}
+\mess{fe}{8. Chuyển tới trang MoMo}{kh}
+\postlevel
+\mess{kh}{9. Quét QR, xác nhận}{mm}
+\postlevel
+\begin{call}{mm}{10. POST /momo/ipn}{be}{13. 204}
+  \begin{call}{be}{11. Kiểm chữ ký, ghi PAID}{db}{12. trigger cập nhật đơn}
+  \end{call}
+  \postlevel
+\end{call}
+\postlevel
+\mess{mm}{14. Chuyển hướng về /momo/return}{fe}
+\postlevel
+\begin{call}{fe}{15. GET /orders/\{token\}}{be}{16. Đơn đã thanh toán}
+\end{call}
+\end{sequencediagram}}
+\caption{Biểu đồ tuần tự thanh toán đơn qua MoMo (đường dẫn rút gọn, tiền tố \ma{/api/public})}\label{fig:sd-momo}
+\end{figure}

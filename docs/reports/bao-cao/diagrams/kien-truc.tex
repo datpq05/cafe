@@ -1,0 +1,45 @@
+% Sơ đồ thành phần (UML component diagram) — kiến trúc logic.
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[uml]
+% ---- Frontend ----
+\node[comp=2.9cm] (kh)  at (-6.3,0) {Giao diện\\khách hàng};
+\node[comp=2.9cm] (pos) at (-2.1,0) {Giao diện\\bán hàng (POS)};
+\node[comp=2.9cm] (kds) at (2.1,0) {Pha chế (KDS),\\màn gọi số};
+\node[comp=2.9cm] (qt)  at (6.3,0) {Giao diện\\quản trị};
+\node[comp=13.3cm, anchor=north] (svc) at ($(pos.south -| 0,0)+(0,-0.7)$) {Tầng dịch vụ phía client: \ma{services/} (fetch REST), TanStack Query (bộ đệm), Zustand (phiên đăng nhập), client STOMP};
+\begin{scope}[on background layer]
+  \node[pkg, fit=(kh)(qt)(svc), label={[anchor=north west,font=\bfseries\small]north west:«subsystem» cafe-fe — React 19 SPA (Vite)}, inner ysep=7mm] (fe) {};
+\end{scope}
+% ---- Backend ----
+\node[comp=13.3cm, anchor=north] (sec) at ($(svc.south)+(0,-2.4)$) {Spring Security: bộ lọc JWT (\ma{SecurityConfig}, \ma{StaffJwtConverter}), phân quyền theo permission, CORS};
+\node[comp=6.1cm, anchor=north] (ctl) at ($(sec.south)+(-3.6,-0.6)$) {REST Controllers\\(\ma{controller/}, DTO, Bean Validation)};
+\node[comp=6.1cm, anchor=north, minimum height=1.62cm] (ws) at ($(sec.south)+(3.6,-0.6)$) {WebSocket STOMP\\(\ma{WebSocketConfig}, kênh \ma{/topic})};
+\node[comp=13.3cm, anchor=north] (srv) at ($(sec.south)+(0,-3.0)$) {Services nghiệp vụ (\ma{service/impl}): đơn hàng, thanh toán, kho, tích điểm, nhân sự, báo cáo; \ma{IdempotencyService}, ghi \ma{audit_log}};
+\node[comp=6.1cm, anchor=north, minimum height=1.9cm] (repo) at ($(srv.south)+(-3.6,-0.6)$) {Repositories\\(Spring Data JPA, JdbcClient)};
+\node[comp=6.1cm, anchor=north, minimum height=1.9cm] (gw) at ($(srv.south)+(3.6,-0.6)$) {Adapters tích hợp: \ma{MomoGateway}, \ma{VnpayGateway}, \ma{CloudinaryMediaStorage}, \ma{SmtpCustomerMailSender}};
+\begin{scope}[on background layer]
+  \node[pkg, fit=(sec)(repo)(gw), label={[anchor=north west,font=\bfseries\small]north west:«subsystem» cafe-be — Spring Boot 4 (Java 21)}, inner ysep=7mm] (be) {};
+\end{scope}
+% ---- Dữ liệu và dịch vụ ngoài ----
+\node[comp=4.2cm, fill=vpnode, anchor=north] (db) at ($(repo.south)+(-0.9,-1.6)$) {PostgreSQL 16\\(Flyway V1--V29, trigger, view)};
+\node[comp=2.2cm, fill=vpext, anchor=north] (momo) at (0.6,0 |- db.north) {MoMo};
+\node[comp=2.2cm, fill=vpext, anchor=north] (vnp) at (3.2,0 |- db.north) {VNPAY};
+\node[comp=2.2cm, fill=vpext, anchor=north] (cld) at (5.8,0 |- db.north) {Cloudinary};
+\node[comp=2.2cm, fill=vpext, anchor=north] (smtp) at (8.4,0 |- db.north) {Máy chủ SMTP};
+% ---- Phụ thuộc ----
+\foreach \c in {kh,pos,kds,qt} \draw[dep] (\c) -- (\c |- svc.north);
+\draw[dep] ($(svc.south)+(-3.6,0)$) -- node[lbl,right]{«REST/JSON» \ma{/api}} ($(sec.north)+(-3.6,0)$);
+\draw[dep] ($(svc.south)+(3.6,0)$) -- node[lbl,right]{«STOMP» \ma{/ws}} ($(sec.north)+(3.6,0)$);
+\draw[dep] (ctl.north |- sec.south) -- (ctl.north);
+\draw[dep] (ws.north |- sec.south) -- (ws.north);
+\draw[dep] (ctl.south) -- (ctl.south |- srv.north);
+\draw[dep] (ws.south |- srv.north) -- (ws.south) node[lbl,midway,right]{phát sự kiện};
+\draw[dep] (repo.north |- srv.south) -- (repo.north);
+\draw[dep] (gw.north |- srv.south) -- (gw.north);
+\draw[dep] (repo.south) -- node[lbl,right]{JDBC} (repo.south |- db.north);
+\foreach \e in {momo,vnp,cld,smtp} \draw[dep] (gw.south) -- (\e.north);
+\end{tikzpicture}}
+\caption{Sơ đồ thành phần (kiến trúc logic) của Artisan Cafe}
+\label{fig:c1b-kien-truc}
+\end{figure}
