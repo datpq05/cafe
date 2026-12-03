@@ -67,7 +67,7 @@ function setup() {
   );
   useSession.getState().start({
     accessToken: 'test', expiresAt: '2099-01-01T00:00:00Z',
-    employee: { id: 1, code: 'TN', fullName: 'Thu ngân', position: 'Thu ngân', permissions: ['ORDER_CREATE', 'ORDER_PAYMENT'] },
+    employee: { id: 1, code: 'TN', fullName: 'Thu ngân', position: 'Thu ngân', permissions: ['ORDER_CREATE', 'ORDER_PAYMENT', 'ORDER_DISCOUNT'] },
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={['/pos/pay/99']}><Routes><Route path="/pos/pay/:id" element={<PosPayPage />} /></Routes></MemoryRouter>
@@ -76,6 +76,40 @@ function setup() {
 }
 
 afterEach(() => useSession.getState().logout());
+
+it('chọn nhanh tiền khách đưa và xem hóa đơn tạm tính', async () => {
+  setup();
+  server.use(http.get('*/api/pos/orders/99/invoice', () => HttpResponse.json({
+    remainingAmount: 55000, netPaidTotal: 0, pointsUsed: 0, pointsDiscount: 0, discounts: [],
+  })));
+  const user = userEvent.setup();
+  expect(screen.queryByLabelText('Tiền khách đưa')).toBeNull();
+  await user.click(await screen.findByRole('button', { name: 'Tiếp tục thanh toán' }));
+  await user.click(await screen.findByRole('button', { name: /Vừa đủ · 55\.000\s*₫/ }));
+  expect((screen.getByLabelText('Tiền khách đưa') as HTMLInputElement).value).toBe('55000');
+  expect(screen.getByRole('button', { name: /60\.000\s*₫/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /200\.000\s*₫/ })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: /500\.000\s*₫/ }));
+  expect((screen.getByLabelText('Tiền khách đưa') as HTMLInputElement).value).toBe('500000');
+  await user.click(screen.getByRole('button', { name: 'Xem & In hóa đơn (80mm)' }));
+  const receipt = screen.getByRole('dialog', { name: 'Hóa đơn A099' });
+  expect(within(receipt).getByText('PHIẾU TẠM TÍNH')).toBeTruthy();
+  expect(within(receipt).getByText('TỔNG CỘNG')).toBeTruthy();
+});
+
+it('chỉ có một nút khách hàng và không hiện giảm giá tay', async () => {
+  setup();
+  expect(await screen.findAllByRole('button', { name: 'Khách hàng & ưu đãi' })).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Giảm giá tay' })).toBeNull();
+});
+
+it('không hiện giảm giá nếu thiếu quyền trực tiếp', async () => {
+  setup();
+  const session = useSession.getState().session!;
+  useSession.getState().start({ ...session, employee: { ...session.employee, permissions: ['ORDER_CREATE', 'ORDER_PAYMENT'] } });
+  expect(await screen.findByText('Thu tiền đơn A099')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Giảm giá tay' })).toBeNull();
+});
 
 it('tìm SĐT, gắn khách, hiển thị ưu đãi hạng và xác nhận đổi điểm một lần', async () => {
   const calls = setup();
@@ -88,6 +122,7 @@ it('tìm SĐT, gắn khách, hiển thị ưu đãi hạng và xác nhận đổ
   await waitFor(() => expect(screen.queryByRole('button', { name: /Gắn Khách thử/ })).toBeNull());
   expect(await screen.findByText(/Vàng · 240 điểm/)).toBeTruthy();
   expect(await screen.findByText(/Ưu đãi hạng/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Điểm & phiếu' }));
   await user.type(screen.getByLabelText('Số điểm đổi'), '40');
   await user.click(screen.getByRole('button', { name: 'Đổi điểm' }));
   expect(calls.filter(c => c.path === 'points')).toHaveLength(0);
@@ -105,20 +140,25 @@ it('tạo khách, chọn khuyến mãi, áp mã và hiện lỗi phiếu quà t�
   await user.click(await screen.findByRole('button', { name: 'Khách hàng & ưu đãi' }));
   await user.type(screen.getByLabelText('Tên khách mới'), customer.fullName);
   await user.type(screen.getByLabelText('Số điện thoại khách'), customer.phone);
+  expect((screen.getByLabelText('Số điện thoại khách mới') as HTMLInputElement).value).toBe(customer.phone);
   await user.click(screen.getByRole('button', { name: 'Tạo khách' }));
   await waitFor(() => expect(calls).toContainEqual({ path: 'create', body: { fullName: customer.fullName, phone: customer.phone } }));
+  await user.click(screen.getByRole('button', { name: 'Khuyến mãi' }));
   await user.click(await screen.findByRole('button', { name: /Chọn Giờ vàng/ }));
   await waitFor(() => expect(calls).toContainEqual({ path: 'promotion', body: { promotionId: 3 } }));
   await user.type(screen.getByLabelText('Mã ưu đãi'), 'VANG');
   await user.click(screen.getByRole('button', { name: 'Áp mã' }));
   await waitFor(() => expect(calls).toContainEqual({ path: 'promotion', body: { code: 'VANG' } }));
   await user.click(screen.getByRole('button', { name: 'Gỡ khuyến mãi' }));
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Gỡ khuyến mãi' }));
   await waitFor(() => expect(calls.some(c => c.path === 'remove')).toBe(true));
-  await user.click(screen.getByRole('button', { name: /Gắn Khách thử/ }));
+  await user.click(screen.getByRole('button', { name: /^Khách hàng$/ }));
+  await user.click(screen.getByRole('button', { name: 'Tìm khách' }));
+  await user.click(await screen.findByRole('button', { name: /Gắn Khách thử/ }));
+  await user.click(screen.getByRole('button', { name: 'Điểm & phiếu' }));
   await user.type(screen.getByLabelText('Mã phiếu quà'), 'bde75a71-a742-4f91-8209-b212d521d47b');
   await user.click(screen.getByRole('button', { name: 'Áp phiếu quà' }));
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Áp phiếu quà' }));
   expect((await screen.findByText('Phiếu quà đã hết hạn')).getAttribute('role')).toBe('alert');
 });
 
@@ -128,7 +168,10 @@ it('không đổi điểm không dương, hiển thị lỗi không đủ điể
     HttpResponse.json({ code: 'POINTS_INSUFFICIENT', message: 'Khách không đủ điểm' }, { status: 409 })));
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Khách hàng & ưu đãi' }));
+  await user.type(screen.getByLabelText('Số điện thoại khách'), customer.phone);
+  await user.click(screen.getByRole('button', { name: 'Tìm khách' }));
   await user.click(await screen.findByRole('button', { name: /Gắn Khách thử/ }));
+  await user.click(screen.getByRole('button', { name: 'Điểm & phiếu' }));
   await user.type(screen.getByLabelText('Số điểm đổi'), '0');
   expect((screen.getByRole('button', { name: 'Đổi điểm' }) as HTMLButtonElement).disabled).toBe(true);
   await user.clear(screen.getByLabelText('Số điểm đổi'));
@@ -148,15 +191,19 @@ it('phiếu quà thành công gửi đúng UUID, gỡ khách cần xác nhận',
   }));
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Khách hàng & ưu đãi' }));
+  await user.type(screen.getByLabelText('Số điện thoại khách'), customer.phone);
+  await user.click(screen.getByRole('button', { name: 'Tìm khách' }));
   await user.click(await screen.findByRole('button', { name: /Gắn Khách thử/ }));
+  await user.click(screen.getByRole('button', { name: 'Điểm & phiếu' }));
   await user.type(screen.getByLabelText('Mã phiếu quà'), voucherCode);
   await user.click(screen.getByRole('button', { name: 'Áp phiếu quà' }));
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Áp phiếu quà' }));
   await waitFor(() => expect(calls).toContainEqual({ path: 'voucher-ok', body: { code: voucherCode } }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  await user.click(screen.getByRole('button', { name: /^Khách hàng$/ }));
   await user.click(screen.getByRole('button', { name: 'Gỡ khách' }));
   expect(calls.some(c => c.path === 'attach' && (c.body as { customerId: number | null }).customerId === null)).toBe(false);
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Gỡ khách' }));
   await waitFor(() => expect(calls).toContainEqual({ path: 'attach', body: { customerId: null } }));
 });
 
@@ -168,11 +215,16 @@ it('hiển thị danh sách khách và khuyến mãi trống, lỗi khi tải l�
   );
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Khách hàng & ưu đãi' }));
+  await user.type(screen.getByLabelText('Số điện thoại khách'), '0900000000');
+  await user.click(screen.getByRole('button', { name: 'Tìm khách' }));
   expect(await screen.findByText('Không tìm thấy khách. Có thể tạo khách mới.')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Khuyến mãi' }));
   expect(await screen.findByText('Không có khuyến mãi phù hợp.')).toBeTruthy();
   server.use(http.get('*/api/pos/customers', () =>
     HttpResponse.json({ code: 'INTERNAL_ERROR', message: 'Không tải được khách' }, { status: 500 })));
-  await user.type(screen.getByLabelText('Số điện thoại khách'), '0900000000');
+  await user.click(screen.getByRole('button', { name: /^Khách hàng$/ }));
+  await user.clear(screen.getByLabelText('Số điện thoại khách'));
+  await user.type(screen.getByLabelText('Số điện thoại khách'), '0900000001');
   await user.click(screen.getByRole('button', { name: 'Tìm khách' }));
   expect(await screen.findByText('Không tải được khách')).toBeTruthy();
 });

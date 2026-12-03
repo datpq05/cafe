@@ -16,6 +16,7 @@ it('khóa thu tiền khi hóa đơn chưa có số còn phải thu từ máy ch�
   );
   render(<Providers><MemoryRouter initialEntries={['/pos/pay/1']}><Routes><Route path="/pos/pay/:id" element={<PosPayPage />} /></Routes></MemoryRouter></Providers>);
   expect(await screen.findByText(/Máy chủ chưa cung cấp số tiền còn phải thu/)).toBeTruthy();
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Tiếp tục thanh toán' }));
   expect((screen.getByRole('button', { name: /Xác nhận thu/ }) as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -27,6 +28,7 @@ it('dùng số còn phải thu do máy chủ trả, kể cả khi khác tổng t
     http.get('*/api/public/payment-gateways', () => HttpResponse.json([])),
   );
   render(<Providers><MemoryRouter initialEntries={['/pos/pay/2']}><Routes><Route path="/pos/pay/:id" element={<PosPayPage />} /></Routes></MemoryRouter></Providers>);
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'Tiếp tục thanh toán' }));
   expect(await screen.findByRole('button', { name: /Xác nhận thu 45\.000/ })).toBeTruthy();
   await userEvent.setup().type(screen.getByLabelText('Tiền khách đưa'), '50000');
   expect(screen.getAllByText(/5\.000/).length).toBeGreaterThan(0);

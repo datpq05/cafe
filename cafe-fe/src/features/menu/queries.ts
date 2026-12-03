@@ -3,7 +3,6 @@ import { keepPreviousData, queryOptions, useQueries, useQuery } from '@tanstack/
 import { menuService } from '../../services/menu.service';
 import type { ProductFilters } from '../../types/menu';
 import { useCart } from '../../stores/cart';
-import { useCustomerSession } from '../../stores/customerSession';
 import { estimateCart, estimateLine } from './estimate';
 import { quoteItems, useQuote } from './quote';
 
@@ -33,7 +32,6 @@ export function useProduct(id: number) {
   return useQuery(productQuery(id));
 }
 export function useCartPreview(channel?: 'TAKEAWAY' | 'DINE_IN', promotionCode?: string, points?: number) {
-  const qrTable = useCustomerSession(state => state.qrTable);
   const cart = useCart(state => state.cartItems);
   const ids = [...new Set(cart.map(line => line.productId))];
   const queries = useQueries({ queries: ids.map(productQuery) });
@@ -41,7 +39,7 @@ export function useCartPreview(channel?: 'TAKEAWAY' | 'DINE_IN', promotionCode?:
   // Old cached/mock products lack optionGroups; live B5 responses always include it.
   const legacy = queries.length > 0 && !promotionCode && !points
     && queries.every(query => query.data?.optionGroups === undefined && !query.isPending);
-  const quote = useQuote({ channel: channel ?? (qrTable ? 'DINE_IN' : 'TAKEAWAY'), items: quoteItems(cart), promotionCode, points }, cart.length > 0);
+  const quote = useQuote({ channel: channel ?? 'TAKEAWAY', items: quoteItems(cart), promotionCode, points }, cart.length > 0);
   const lines = cart.map((line, index) => {
     const query = byId.get(line.productId)!;
     const product = query.data;

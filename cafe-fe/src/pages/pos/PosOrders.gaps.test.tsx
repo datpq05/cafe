@@ -9,10 +9,10 @@ import { useSession } from '../../stores/session';
 import { PosOrdersPage } from './PosOrdersPage';
 import { KitchenPage } from './KitchenPage';
 
-function renderPage(kitchen = false) {
+function renderPage(kitchen = false, canCancel = true) {
   useSession.getState().start({
     accessToken: '', expiresAt: '2099-01-01T00:00:00Z',
-    employee: { id: 1, code: 'TN', fullName: 'Thu ngân', position: 'Thu ngân', permissions: ['ORDER_CREATE', 'KITCHEN_UPDATE', 'ORDER_PAYMENT'] },
+    employee: { id: 1, code: 'TN', fullName: 'Thu ngân', position: 'Thu ngân', permissions: ['ORDER_CREATE', 'KITCHEN_UPDATE', 'ORDER_PAYMENT', ...(canCancel ? ['ORDER_CANCEL'] : [])] },
   });
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={[kitchen ? '/pos/kitchen' : '/pos/orders/5']}><Routes>
@@ -87,7 +87,7 @@ it('sửa số lượng/ghi chú, gọi thêm món và xác nhận trước khi 
   await waitFor(() => expect(calls.some(c => c.method === 'delete')).toBe(true));
 });
 
-it('hủy món đã pha qua xác nhận và PIN có target order-item chính xác', async () => {
+it('hủy món đã pha trực tiếp sau xác nhận, không yêu cầu PIN', async () => {
   const calls = mockOrder();
   renderPage();
   const user = userEvent.setup();
@@ -95,17 +95,18 @@ it('hủy món đã pha qua xác nhận và PIN có target order-item chính xá
   await user.type(screen.getByLabelText('Lý do hủy món'), 'Khách đổi món');
   await user.click(screen.getByRole('button', { name: 'Tiếp tục hủy món' }));
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
-  expect(calls.some(c => c.method === 'cancel')).toBe(false);
-  await user.type(screen.getByLabelText('Mã nhân viên'), 'QL01');
-  await user.type(screen.getByLabelText('Mã PIN'), '1234');
-  await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
   await waitFor(() => expect(calls).toContainEqual({
-    method: 'pin', body: { employeeCode: 'QL01', pin: '1234', permission: 'ORDER_CANCEL', target: 'order-item:12' },
+    method: 'cancel', body: { reason: 'Khách đổi món' },
   }));
-  await waitFor(() => expect(calls).toContainEqual({
-    method: 'cancel', body: { reason: 'Khách đổi món', approvalToken: 'approval-test' },
-  }));
+  expect(calls.some(c => c.method === 'pin')).toBe(false);
   expect(await screen.findByText('Đã hủy')).toBeTruthy();
+});
+
+it('thiếu quyền hủy vẫn xóa được món chờ pha nhưng không hiện hủy món đã pha', async () => {
+  mockOrder();
+  renderPage(false, false);
+  expect(await screen.findByRole('button', { name: 'Xóa Latte' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Hủy Trà' })).toBeNull();
 });
 
 it('KDS bắt đầu riêng món gọi thêm và hiện lỗi server khi không chuyển được', async () => {
@@ -140,20 +141,17 @@ it('giữ form sửa món khi server từ chối đơn đã khóa', async () => 
   expect((screen.getByLabelText('Ghi chú món') as HTMLInputElement).value).toBe('Ít đá');
 });
 
-it('PIN sai không gọi endpoint hủy món', async () => {
+it('hiển thị lỗi thiếu quyền trong xác nhận hủy món', async () => {
   const calls = mockOrder();
-  server.use(http.post('*/api/pos/approvals', () =>
-    HttpResponse.json({ code: 'PIN_INVALID', message: 'PIN quản lý không đúng' }, { status: 403 })));
+  server.use(http.post('*/api/pos/orders/5/items/12/cancel', () =>
+    HttpResponse.json({ code: 'PERMISSION_DENIED', message: 'Bạn không có quyền hủy món' }, { status: 403 })));
   renderPage();
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Hủy Trà' }));
   await user.type(screen.getByLabelText('Lý do hủy món'), 'Khách đổi món');
   await user.click(screen.getByRole('button', { name: 'Tiếp tục hủy món' }));
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xác nhận' }));
-  await user.type(screen.getByLabelText('Mã nhân viên'), 'QL01');
-  await user.type(screen.getByLabelText('Mã PIN'), '1111');
-  await user.click(screen.getByRole('button', { name: 'Xác nhận' }));
-  expect(await screen.findByText('PIN quản lý không đúng')).toBeTruthy();
+  expect(await within(screen.getByRole('alertdialog')).findByText('Bạn không có quyền hủy món')).toBeTruthy();
   expect(calls.some(c => c.method === 'cancel')).toBe(false);
 });
 

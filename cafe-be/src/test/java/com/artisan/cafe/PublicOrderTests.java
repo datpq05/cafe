@@ -152,7 +152,8 @@ class PublicOrderTests extends OrderTestBase {
 
     @Test
     void channelAndQrMustMatch() throws Exception {
-        order(web("DINE_IN", null, line(latteS, 1))).andExpect(status().isBadRequest());
+        order(web("DINE_IN", null, line(latteS, 1))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.queueNumber").isNumber());
         order(web("TAKEAWAY", qrOf(newTable()), line(latteS, 1))).andExpect(status().isBadRequest());
         order(web("DINE_IN", UUID.randomUUID(), line(latteS, 1))).andExpect(status().isNotFound());
         long table = newTable();

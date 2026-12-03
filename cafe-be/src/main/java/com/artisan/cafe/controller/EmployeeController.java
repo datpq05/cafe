@@ -5,7 +5,6 @@ import com.artisan.cafe.dto.request.ChangePasswordRequest;
 import com.artisan.cafe.dto.request.CompensationRequest;
 import com.artisan.cafe.dto.request.EmployeeCreateRequest;
 import com.artisan.cafe.dto.request.EmployeeUpdateRequest;
-import com.artisan.cafe.dto.request.SetPinRequest;
 import com.artisan.cafe.dto.request.TerminateEmployeeRequest;
 import com.artisan.cafe.dto.response.CompensationResponse;
 import com.artisan.cafe.dto.response.EmployeeDetailResponse;
@@ -87,9 +86,4 @@ public class EmployeeController {
         service.changeMyPassword(CurrentUser.staffId(), request);
     }
 
-    @PutMapping("/api/me/pin")
-    @Operation(summary = "Nhân viên tự đặt mã PIN")
-    public void setMyPin(@Valid @RequestBody SetPinRequest request) {
-        service.setMyPin(CurrentUser.staffId(), request);
-    }
 }

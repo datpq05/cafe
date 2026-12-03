@@ -33,6 +33,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OrderCreateTests extends OrderTestBase {
 
     @Test
+    void locDonTheoKhoangNgayKinhDoanh() throws Exception {
+        JsonNode order = created(takeaway(line(latteS, 1)));
+        java.time.LocalDate date = java.time.LocalDate.parse(order.get("businessDate").asString());
+        mvc.perform(get("/api/pos/orders").header("Authorization", cashier)
+                        .param("from", date.toString()).param("to", date.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.id == " + order.get("id").asLong() + ")]").exists());
+        mvc.perform(get("/api/pos/orders").header("Authorization", cashier)
+                        .param("from", date.plusDays(1).toString()).param("to", date.toString()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void themMonIdempotentVaQuyenDocPos() throws Exception {
         long id = createdId(takeaway(line(latteM, 1)));
         String path = "/api/pos/orders/" + id + "/items";
@@ -104,7 +117,7 @@ class OrderCreateTests extends OrderTestBase {
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.paymentStatus").value("UNPAID"))
                 .andExpect(jsonPath("$.tableId").value(table))
-                .andExpect(jsonPath("$.queueNumber").doesNotExist())
+                .andExpect(jsonPath("$.queueNumber").isNumber())
                 .andExpect(jsonPath("$.subtotal").value(124_000))
                 .andExpect(jsonPath("$.total").value(124_000))
                 .andExpect(jsonPath("$.items.length()").value(1))
@@ -137,7 +150,9 @@ class OrderCreateTests extends OrderTestBase {
     void channelAndTableMustMatch() throws Exception {
         Map<String, Object> noTable = dineIn(0, line(latteM, 1));
         noTable.remove("tableId");
-        create(cashier, noTable).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        create(cashier, noTable).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.queueNumber").isNumber())
+                .andExpect(jsonPath("$.tableId").doesNotExist());
 
         Map<String, Object> takeawayWithTable = takeaway(line(latteM, 1));
         takeawayWithTable.put("tableId", newTable());

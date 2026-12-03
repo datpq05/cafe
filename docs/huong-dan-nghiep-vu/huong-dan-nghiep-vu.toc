@@ -1,0 +1,98 @@
+\xpg@aux {}{vietnamese}
+\contentsline {chapter}{\numberline {1}Làm quen với Artisan Cafe}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Bảng quyền theo menu}{1}{section.1.1}%
+\contentsline {chapter}{\numberline {2}Khách hàng}{3}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Đăng ký, kích hoạt và đăng nhập}{3}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Chọn món và đặt đơn}{3}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Thanh toán và theo dõi}{4}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Điểm, hạng, quà và thông báo}{4}{section.2.4}%
+\contentsline {section}{\numberline {2.5}Hướng dẫn từng thao tác}{5}{section.2.5}%
+\contentsline {subsection}{\numberline {2.5.1}Đăng ký tài khoản}{5}{subsection.2.5.1}%
+\contentsline {subsection}{\numberline {2.5.2}Kích hoạt hồ sơ do quầy tạo}{5}{subsection.2.5.2}%
+\contentsline {subsection}{\numberline {2.5.3}Đăng nhập và quên mật khẩu}{6}{subsection.2.5.3}%
+\contentsline {subsection}{\numberline {2.5.4}Chọn món và cỡ}{7}{subsection.2.5.4}%
+\contentsline {subsection}{\numberline {2.5.5}Đặt tại bàn hoặc mang đi}{9}{subsection.2.5.5}%
+\contentsline {subsection}{\numberline {2.5.6}Áp ưu đãi và dùng điểm}{9}{subsection.2.5.6}%
+\contentsline {subsection}{\numberline {2.5.7}Thanh toán trực tuyến hoặc trả tại quầy}{10}{subsection.2.5.7}%
+\contentsline {subsection}{\numberline {2.5.8}Theo dõi, lịch sử và đặt lại}{11}{subsection.2.5.8}%
+\contentsline {subsection}{\numberline {2.5.9}Xem hạng, đổi quà, yêu thích và thông báo}{11}{subsection.2.5.9}%
+\contentsline {chapter}{\numberline {3}Thu ngân và phục vụ tại POS}{14}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Vào ca và bán hàng}{14}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Gọi thêm, sửa, tách và gộp}{14}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Bàn, hóa đơn và hoàn tiền}{15}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Chốt ca và màn gọi số}{15}{section.3.4}%
+\contentsline {section}{\numberline {3.5}Hướng dẫn từng thao tác tại quầy}{15}{section.3.5}%
+\contentsline {subsection}{\numberline {3.5.1}Đăng nhập nhân viên và mở ca}{15}{subsection.3.5.1}%
+\contentsline {subsection}{\numberline {3.5.2}Tạo đơn tại chỗ hoặc mang đi}{16}{subsection.3.5.2}%
+\contentsline {subsection}{\numberline {3.5.3}Gắn khách và đăng ký khách thay}{18}{subsection.3.5.3}%
+\contentsline {subsection}{\numberline {3.5.4}Áp mã, điểm, phiếu quà hoặc giảm tay}{18}{subsection.3.5.4}%
+\contentsline {subsection}{\numberline {3.5.5}Thu tiền mặt}{19}{subsection.3.5.5}%
+\contentsline {subsection}{\numberline {3.5.6}Thu bằng MoMo QR hoặc VNPAY}{19}{subsection.3.5.6}%
+\contentsline {subsection}{\numberline {3.5.7}Gọi thêm món}{19}{subsection.3.5.7}%
+\contentsline {subsection}{\numberline {3.5.8}Sửa hoặc hủy món}{21}{subsection.3.5.8}%
+\contentsline {subsection}{\numberline {3.5.9}Tách hoặc gộp đơn}{21}{subsection.3.5.9}%
+\contentsline {subsection}{\numberline {3.5.10}Đặt bàn, chuyển bàn và báo đã dọn}{22}{subsection.3.5.10}%
+\contentsline {subsection}{\numberline {3.5.11}Xem, in hóa đơn và hoàn tiền}{23}{subsection.3.5.11}%
+\contentsline {subsection}{\numberline {3.5.12}Chốt ca két}{24}{subsection.3.5.12}%
+\contentsline {subsection}{\numberline {3.5.13}Xem màn gọi số}{25}{subsection.3.5.13}%
+\contentsline {chapter}{\numberline {4}Pha chế: màn KDS}{27}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Hướng dẫn từng thao tác pha chế}{27}{section.4.1}%
+\contentsline {subsection}{\numberline {4.1.1}Nhận phiếu và chọn quầy}{27}{subsection.4.1.1}%
+\contentsline {subsection}{\numberline {4.1.2}Bắt đầu pha và báo xong}{28}{subsection.4.1.2}%
+\contentsline {chapter}{\numberline {5}Quản lý và chủ quán}{29}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Tổng quan và thực đơn}{29}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Khách hàng và kho}{29}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Nhân sự, công và lương}{29}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Tài chính và hệ thống}{30}{section.5.4}%
+\contentsline {section}{\numberline {5.5}Thao tác điều hành và thực đơn}{30}{section.5.5}%
+\contentsline {subsection}{\numberline {5.5.1}Xem tổng quan}{30}{subsection.5.5.1}%
+\contentsline {subsection}{\numberline {5.5.2}Tạo, sửa và nhân bản món}{32}{subsection.5.5.2}%
+\contentsline {subsection}{\numberline {5.5.3}Quản lý danh mục, topping và công thức}{33}{subsection.5.5.3}%
+\contentsline {subsection}{\numberline {5.5.4}Quản lý khuyến mãi, quà và hạng}{35}{subsection.5.5.4}%
+\contentsline {subsection}{\numberline {5.5.5}Tra cứu khách và điều chỉnh điểm}{36}{subsection.5.5.5}%
+\contentsline {section}{\numberline {5.6}Thao tác kho và nhà cung cấp}{37}{section.5.6}%
+\contentsline {subsection}{\numberline {5.6.1}Khai báo nguyên liệu và đơn vị nhập}{37}{subsection.5.6.1}%
+\contentsline {subsection}{\numberline {5.6.2}Nhập kho và ghi sổ}{38}{subsection.5.6.2}%
+\contentsline {subsection}{\numberline {5.6.3}Kiểm kho mù và xử lý chênh lệch}{39}{subsection.5.6.3}%
+\contentsline {subsection}{\numberline {5.6.4}Trả hàng, xuất hủy và điều chỉnh}{40}{subsection.5.6.4}%
+\contentsline {subsection}{\numberline {5.6.5}Theo dõi nhà cung cấp và công nợ}{41}{subsection.5.6.5}%
+\contentsline {section}{\numberline {5.7}Thao tác nhân sự và lương}{42}{section.5.7}%
+\contentsline {subsection}{\numberline {5.7.1}Tạo nhân viên và phân quyền}{42}{subsection.5.7.1}%
+\contentsline {subsection}{\numberline {5.7.2}Xếp ca, đổi ca và nghỉ phép}{44}{subsection.5.7.2}%
+\contentsline {subsection}{\numberline {5.7.3}Chấm công và sửa công}{44}{subsection.5.7.3}%
+\contentsline {subsection}{\numberline {5.7.4}Tính, chốt, trả và gửi phiếu lương}{46}{subsection.5.7.4}%
+\contentsline {subsection}{\numberline {5.7.5}Xin và duyệt tạm ứng}{46}{subsection.5.7.5}%
+\contentsline {section}{\numberline {5.8}Thao tác tài chính và hệ thống}{47}{section.5.8}%
+\contentsline {subsection}{\numberline {5.8.1}Xem báo cáo và thu chi}{47}{subsection.5.8.1}%
+\contentsline {subsection}{\numberline {5.8.2}Duyệt ca két và hóa đơn điện tử}{49}{subsection.5.8.2}%
+\contentsline {subsection}{\numberline {5.8.3}Kiểm tra nhật ký và thay đổi cài đặt}{51}{subsection.5.8.3}%
+\contentsline {chapter}{\numberline {6}Nguyên tắc chung}{53}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Sơ đồ chuyển trạng thái}{53}{section.6.1}%
+\contentsline {subsection}{\numberline {6.1.1}Đơn hàng}{53}{subsection.6.1.1}%
+\contentsline {subsection}{\numberline {6.1.2}Thanh toán: trạng thái giao dịch và trạng thái đơn}{54}{subsection.6.1.2}%
+\contentsline {subsection}{\numberline {6.1.3}Phiếu kho}{54}{subsection.6.1.3}%
+\contentsline {subsection}{\numberline {6.1.4}Kỳ lương}{54}{subsection.6.1.4}%
+\contentsline {chapter}{\numberline {7}Tình huống thường gặp}{55}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Thanh toán và phục vụ}{55}{section.7.1}%
+\contentsline {subsection}{\numberline {7.1.1}Khách đã trả MoMo nhưng màn hình chưa báo}{55}{subsection.7.1.1}%
+\contentsline {subsection}{\numberline {7.1.2}Mất mạng khi đang thu tiền}{55}{subsection.7.1.2}%
+\contentsline {subsection}{\numberline {7.1.3}Hoàn tiền một phần}{55}{subsection.7.1.3}%
+\contentsline {subsection}{\numberline {7.1.4}Khách muốn tách hóa đơn}{55}{subsection.7.1.4}%
+\contentsline {subsection}{\numberline {7.1.5}Món hết giữa chừng}{56}{subsection.7.1.5}%
+\contentsline {subsection}{\numberline {7.1.6}Hủy món đã gửi pha}{56}{subsection.7.1.6}%
+\contentsline {subsection}{\numberline {7.1.7}Gọi thêm sau khi đã thanh toán}{56}{subsection.7.1.7}%
+\contentsline {section}{\numberline {7.2}Tài khoản và nhân sự}{56}{section.7.2}%
+\contentsline {subsection}{\numberline {7.2.1}Khách quên mật khẩu}{56}{subsection.7.2.1}%
+\contentsline {subsection}{\numberline {7.2.2}Khách do quầy tạo muốn đăng nhập}{56}{subsection.7.2.2}%
+\contentsline {subsection}{\numberline {7.2.3}Nhân viên quên chấm ra}{56}{subsection.7.2.3}%
+\contentsline {subsection}{\numberline {7.2.4}Yêu cầu tạm ứng bị từ chối}{57}{subsection.7.2.4}%
+\contentsline {section}{\numberline {7.3}Kho và ca két}{57}{section.7.3}%
+\contentsline {subsection}{\numberline {7.3.1}Lệch két khi chốt ca}{57}{subsection.7.3.1}%
+\contentsline {subsection}{\numberline {7.3.2}Sai số lượng phiếu nhập đã ghi sổ}{57}{subsection.7.3.2}%
+\contentsline {subsection}{\numberline {7.3.3}Phiếu kiểm kho có chênh lệch}{57}{subsection.7.3.3}%
+\contentsline {chapter}{\numberline {8}Thuật ngữ}{58}{chapter.8}%
+\contentsline {chapter}{\numberline {A}Giá trị mặc định trong Cài đặt}{59}{chapter.A}%
+\contentsline {section}{\numberline {A.1}Giới hạn ngoài bảng Cài đặt}{60}{section.A.1}%
+\contentsline {chapter}{\numberline {B}Bảng trạng thái}{61}{chapter.B}%
+\contentsline {chapter}{\numberline {C}Thông báo thường gặp và câu hỏi}{62}{chapter.C}%
+\contentsline {chapter}{\numberline {D}Nguồn quy tắc}{63}{chapter.D}%

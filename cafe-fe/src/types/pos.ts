@@ -155,6 +155,7 @@ export interface PaymentResponse {
   changeDue: number | null;
   status: PaymentStatus;
   paidAt: string | null;
+  refunds?: { id: number; amount: number }[] | null;
 }
 
 export interface InvoiceDiscountResponse {

@@ -219,7 +219,7 @@ public class PaymentServiceImpl implements PaymentService {
     public OrderResponse addManualDiscount(long orderId, ManualDiscountRequest request) {
         Order order = orders.findForUpdate(orderId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
-        long approverId = approvals.consume(request.getApprovalToken(), DISCOUNT_PERMISSION, "order:" + orderId);
+        long approverId = com.artisan.cafe.configuration.CurrentUser.requirePermission(DISCOUNT_PERMISSION);
         if (request.getAmount() > order.getSubtotal()) {
             throw new AppException(ErrorCode.DISCOUNT_INVALID, "Số tiền giảm vượt quá tổng món");
         }
@@ -244,6 +244,7 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     @PreAuthorize("hasAuthority('ORDER_PAYMENT')")
     public OrderResponse removeManualDiscount(long orderId) {
+        com.artisan.cafe.configuration.CurrentUser.requirePermission(DISCOUNT_PERMISSION);
         Order order = orders.findForUpdate(orderId)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
         long removed = discounts.deleteByOrderIdAndKind(orderId, DiscountKind.MANUAL);

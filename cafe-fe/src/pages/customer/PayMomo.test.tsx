@@ -1,11 +1,13 @@
 import { afterEach, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { http, HttpResponse } from 'msw';
 import { Providers } from '../../app/providers';
 import { AppRoutes } from '../../app/router';
 import { server } from '../../test/msw';
+import { PayReturnPage } from './PayReturnPage';
+import { rememberPosPayment } from '../../utils/posPaymentReturn';
 
 function renderAt(path: string) {
   return render(
@@ -115,4 +117,16 @@ it('hiển thị đúng tên cổng MoMo trên trang kết quả trả về', as
   renderAt(`/payment-result?provider=MOMO&status=FAILED&guestToken=${token}`);
   expect(await screen.findByRole('heading', { name: /Kết quả thanh toán \(MoMo\)/ })).toBeTruthy();
   expect(await screen.findByText(/Giao dịch MoMo chưa thành công/)).toBeTruthy();
+});
+
+it('trả về POS khi mã giao dịch thuộc phiên POS, không tin trạng thái URL', async () => {
+  rememberPosPayment('MM-A1021-test', 21);
+  render(<MemoryRouter initialEntries={['/payment-result?provider=MOMO&status=PAID&txnRef=MM-A1021-test']}>
+    <Routes>
+      <Route path="/payment-result" element={<PayReturnPage />} />
+      <Route path="/pos/pay/:id" element={<h1>Thanh toán POS</h1>} />
+    </Routes>
+  </MemoryRouter>);
+  expect(await screen.findByRole('heading', { name: 'Thanh toán POS' })).toBeTruthy();
+  expect(screen.queryByText('Không tìm thấy mã theo dõi đơn')).toBeNull();
 });

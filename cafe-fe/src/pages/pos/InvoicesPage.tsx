@@ -1,12 +1,21 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput, PinDialog, Skeleton, type PinSubmitPayload } from '../../components/ui';
+import { Button, ConfirmDialog, EmptyState, ErrorState, Input, Modal, MoneyInput, Skeleton } from '../../components/ui';
 import { posService } from '../../services/pos.service';
-import type { InvoiceResponse, PaymentMethod } from '../../types/pos';
+import type { InvoiceResponse, PaymentResponse } from '../../types/pos';
 import { formatDateTime } from '../../utils/datetime';
 import { createIdempotencyKey } from '../../utils/idempotency';
 import { formatVnd } from '../../utils/money';
 import { paymentStatusLabel } from '../../utils/labels';
+import { useSession } from '../../stores/session';
+
+function refundableAmount(payment: PaymentResponse): number | null {
+  if (!Number.isSafeInteger(payment.amount) || payment.amount <= 0 || !Array.isArray(payment.refunds)) return null;
+  if (!payment.refunds.every(r => Number.isSafeInteger(r.amount) && r.amount > 0)) return null;
+  const refunded = payment.refunds.reduce((sum, r) => sum + r.amount, 0);
+  if (!Number.isSafeInteger(refunded) || refunded > payment.amount) return null;
+  return payment.amount - refunded;
+}
 
 export function InvoicesPage() {
   const qc = useQueryClient();
@@ -15,10 +24,17 @@ export function InvoicesPage() {
   const [refundConfirm, setRefundConfirm] = useState(false);
   const [refundPinOpen, setRefundPinOpen] = useState(false);
   const [refundAmount, setRefundAmount] = useState(0);
+  const [validRefund, setValidRefund] = useState(true);
+  const [paymentId, setPaymentId] = useState<number | null>(null);
   const [refundReason, setRefundReason] = useState('');
   const [pinError, setPinError] = useState('');
+  const [refunding, setRefunding] = useState(false);
+  const refundingRef = useRef(false);
   const [notice, setNotice] = useState('');
   const refundKeyRef = useRef(createIdempotencyKey());
+  const canRefund = useSession(s => !!s.session?.employee.permissions.includes('ORDER_REFUND') && s.session.employee.permissions.includes('ORDER_PAYMENT'));
+  const selectedPayment = detail?.payments.find(p => p.id === paymentId && (p.status === 'PAID' || p.status === 'REFUNDED'));
+  const remaining = selectedPayment ? refundableAmount(selectedPayment) : null;
 
   const listQuery = useQuery({
     queryKey: ['pos-invoices', q],
@@ -28,31 +44,22 @@ export function InvoicesPage() {
   async function openInvoice(orderId: number) {
     const inv = await posService.getInvoice(orderId);
     setDetail(inv);
-    setRefundAmount(Math.max(0, inv.paidTotal - inv.refundedTotal));
+    setPaymentId(null);
+    setRefundAmount(0);
   }
 
-  async function handleRefundPin(pinPayload: PinSubmitPayload) {
-    if (!detail) return;
-    const paidPayment = detail.payments.find((p) => p.status === 'PAID' || p.status === 'REFUNDED');
-    if (!paidPayment) {
-      setPinError('Không tìm thấy giao dịch đã thanh toán để hoàn.');
-      return;
-    }
+  async function handleRefund() {
+    if (!detail || refundingRef.current || !canRefund || !selectedPayment || remaining === null || !validRefund || refundAmount <= 0 || refundAmount > remaining) return;
     setPinError('');
+    refundingRef.current = true;
+    setRefunding(true);
     try {
-      const approval = await posService.approvePin({
-        employeeCode: pinPayload.employeeCode ?? '',
-        pin: pinPayload.pin,
-        permission: 'ORDER_REFUND',
-        target: `Hoàn tiền đơn ${detail.orderCode}`,
-      });
       await posService.refundPayment(
-        paidPayment.id,
+        selectedPayment.id,
         {
           amount: refundAmount,
           reason: refundReason.trim() || 'Hoàn tiền theo yêu cầu khách',
-          method: (paidPayment.method as PaymentMethod) || 'CASH',
-          approvalToken: approval.approvalToken,
+          method: selectedPayment.method,
         },
         refundKeyRef.current,
       );
@@ -63,6 +70,9 @@ export function InvoicesPage() {
       await qc.invalidateQueries({ queryKey: ['pos-invoices'] });
     } catch (err) {
       setPinError(err instanceof Error ? err.message : 'Hoàn tiền không thành công.');
+    } finally {
+      refundingRef.current = false;
+      setRefunding(false);
     }
   }
 
@@ -122,8 +132,8 @@ export function InvoicesPage() {
           footer={
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => window.print()}>In 80mm</Button>
-              {detail.paidTotal - detail.refundedTotal > 0 && (
-                <Button variant="danger" onClick={() => setRefundConfirm(true)}>Hoàn tiền</Button>
+              {canRefund && detail.paidTotal - detail.refundedTotal > 0 && (
+                <Button variant="danger" onClick={() => { setPinError(''); setRefundConfirm(true); }}>Hoàn tiền</Button>
               )}
             </div>
           }
@@ -151,35 +161,48 @@ export function InvoicesPage() {
         open={refundConfirm}
         title="Xác nhận hoàn tiền?"
         description={`Số tiền còn hoàn được tối đa là ${formatVnd(detail ? Math.max(0, detail.paidTotal - detail.refundedTotal) : 0)}.`}
-        confirmLabel="Tiếp tục nhập PIN"
+        confirmLabel="Tiếp tục"
         cancelLabel="Hủy"
         onCancel={() => setRefundConfirm(false)}
         onConfirm={() => { setRefundConfirm(false); setRefundPinOpen(true); }}
       />
 
       {refundPinOpen && detail && (
-        <Modal open title="Thông tin hoàn tiền" onClose={() => setRefundPinOpen(false)}>
+        <Modal open title="Thông tin hoàn tiền" loading={refunding} onClose={() => setRefundPinOpen(false)}>
           <div className="grid gap-3">
+            <label className="f">Giao dịch thanh toán
+              <select className="in" value={paymentId ?? ''} disabled={refunding} onChange={e => {
+                const next = detail.payments.find(p => p.id === Number(e.target.value));
+                setPaymentId(next?.id ?? null);
+                setRefundAmount(next ? refundableAmount(next) ?? 0 : 0);
+                setPinError('');
+              }}>
+                <option value="">Chọn giao dịch</option>
+                {detail.payments.filter(p => p.status === 'PAID' || p.status === 'REFUNDED').map(p => {
+                  const available = refundableAmount(p);
+                  return <option key={p.id} value={p.id} disabled={available === null || available <= 0}>
+                    #{p.id} · {p.method} · {available === null ? 'Không xác định được số tiền còn hoàn' : `Còn hoàn ${formatVnd(available)}`}
+                  </option>;
+                })}
+              </select>
+            </label>
+            {remaining === null && <p role="status">Chọn giao dịch có số tiền còn hoàn xác định được.</p>}
             <MoneyInput
+              key={paymentId ?? 'none'}
               label="Số tiền hoàn"
               value={refundAmount}
-              maxValue={Math.max(0, detail.paidTotal - detail.refundedTotal)}
+              maxValue={remaining ?? 0}
               onChange={setRefundAmount}
+              onValidityChange={setValidRefund}
+              disabled={remaining === null || refunding}
             />
             <Input label="Lý do hoàn tiền" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} />
+            {pinError && <p role="alert">{pinError}</p>}
+            <Button variant="primary" loading={refunding} disabled={!validRefund || remaining === null || refundAmount <= 0 || refundAmount > remaining} onClick={() => void handleRefund()}>Xác nhận hoàn tiền</Button>
           </div>
         </Modal>
       )}
 
-      <PinDialog
-        open={refundPinOpen}
-        requireEmployeeCode
-        title="Duyệt hoàn tiền"
-        description="Nhập mã nhân viên và PIN quản lý có quyền ORDER_REFUND."
-        error={pinError}
-        onCancel={() => setRefundPinOpen(false)}
-        onSubmit={(p) => void handleRefundPin(p)}
-      />
     </>
   );
 }

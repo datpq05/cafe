@@ -30,7 +30,6 @@ import com.artisan.cafe.repository.SettingReader;
 import com.artisan.cafe.repository.StockDocumentLineRepository;
 import com.artisan.cafe.repository.StockDocumentRepository;
 import com.artisan.cafe.repository.SupplierRepository;
-import com.artisan.cafe.service.ApprovalService;
 import com.artisan.cafe.service.CashTransactionWriter;
 import com.artisan.cafe.service.CashTransactionWriter.WriteCommand;
 import com.artisan.cafe.service.StockDocumentService;
@@ -73,13 +72,12 @@ public class StockDocumentServiceImpl implements StockDocumentService {
     private final InventoryReader reader;
     private final SettingReader settings;
     private final CashTransactionWriter cashWriter;
-    private final ApprovalService approvals;
     private final InventoryMapper mapper;
     private final AfterCommitPublisher publisher;
     private final EntityManager em;
 
     @Override
-    @PreAuthorize("hasAnyAuthority('STOCK_MANAGE', 'KITCHEN_UPDATE')")
+    @PreAuthorize("hasAuthority('STOCK_MANAGE')")
     public void requireCreateAccess() {
         // Kiểm quyền mức URL trước Idempotency.
     }
@@ -109,12 +107,9 @@ public class StockDocumentServiceImpl implements StockDocumentService {
 
     @Override
     @Transactional
-    @PreAuthorize("hasAnyAuthority('STOCK_MANAGE', 'KITCHEN_UPDATE')")
+    @PreAuthorize("hasAuthority('STOCK_MANAGE')")
     public StockDocumentResponse create(StockDocumentRequest request) {
         long employeeId = requireEmployee();
-        if (!hasAuthority("STOCK_MANAGE")) {
-            approvals.consume(request.getApprovalToken(), "STOCK_MANAGE", "stock-document:create");
-        }
         validateDocumentRequest(request);
 
         StockDocument doc = new StockDocument();

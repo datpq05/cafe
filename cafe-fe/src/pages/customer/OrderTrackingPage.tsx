@@ -113,7 +113,7 @@ export function OrderTrackingPage() {
         <section className="card col g6">
           <div className="sb">
             <span>Hình thức</span>
-            <b>{order.channel === 'DINE_IN' ? `Tại bàn ${order.tableCode ?? ''}` : `Mang đi · Số gọi #${order.queueNumber ?? '--'}`}</b>
+            <b>{order.channel === 'DINE_IN' ? 'Tại quán' : 'Mang đi'} · Số gọi #{order.queueNumber ?? '--'}</b>
           </div>
           <div className="sb">
             <span>Thanh toán</span>

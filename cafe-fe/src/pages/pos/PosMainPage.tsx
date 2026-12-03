@@ -21,19 +21,14 @@ export function PosMainPage() {
   const [warnings, setWarnings] = useState<string[]>([]);
 
   const {
-    channel, tableId, note, lines, idempotencyKey,
-    setChannel, setTableId, setNote, addLine, setQuantity, clear,
+    channel, note, lines, idempotencyKey,
+    setChannel, setNote, addLine, setQuantity, clear,
   } = usePosCart();
 
   const shiftQuery = useQuery({
     queryKey: ['pos-cash-shift', 'POS-1'],
     queryFn: ({ signal }) => posService.currentCashShift('POS-1', signal),
     retry: false,
-  });
-
-  const tablesQuery = useQuery({
-    queryKey: ['pos-tables'],
-    queryFn: ({ signal }) => posService.tables(signal),
   });
 
   const categoriesQuery = useCategories();
@@ -78,10 +73,6 @@ export function PosMainPage() {
 
   async function handleSubmitOrder(mode: 'confirm' | 'pay') {
     if (!lines.length || submittingRef.current) return;
-    if (channel === 'DINE_IN' && !tableId) {
-      setSubmitError('Vui lòng chọn bàn cho đơn tại chỗ.');
-      return;
-    }
     submittingRef.current = true;
     setSubmitting(true);
     setSubmitError('');
@@ -89,7 +80,6 @@ export function PosMainPage() {
       const created = await posService.createOrder(
         {
           channel,
-          tableId: channel === 'DINE_IN' ? tableId ?? undefined : undefined,
           note: note.trim() || undefined,
           items: lines.map((l) => ({
             variantId: l.variantId,
@@ -132,7 +122,6 @@ export function PosMainPage() {
               <Link className="btn s" to="/pos/open-shift">Mở ca ngay</Link>
             </>
           ) : null}
-          <Link className="btn" to="/pos/tables">Sơ đồ bàn</Link>
         </div>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, flex: 1 }}>
@@ -171,7 +160,7 @@ export function PosMainPage() {
           )}
         </section>
 
-        <aside className="card col" style={{ flex: '1 1 360px', minWidth: 0 }} aria-label="Đơn đang tạo">
+        <aside className="card col" style={{ flex: '1 1 360px', minWidth: 0, maxHeight: 'calc(100dvh - 100px)' }} aria-label="Đơn đang tạo">
           <div className="sb">
             <h2>Đơn đang tạo</h2>
             <div className="seg">
@@ -180,25 +169,7 @@ export function PosMainPage() {
             </div>
           </div>
 
-          {channel === 'DINE_IN' && (
-            <label className="f">Chọn bàn
-              <select
-                aria-label="Chọn bàn"
-                className="in"
-                value={tableId ?? ''}
-                onChange={(e) => setTableId(e.target.value ? Number(e.target.value) : null)}
-              >
-                <option value="">-- Chọn bàn --</option>
-                {(tablesQuery.data ?? []).map((t) => (
-                  <option key={t.id} value={t.id}>
-                    Bàn {t.code} ({t.area}) · {tableStatusLabel(t.state)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          <div className="col g6 grow">
+          <div className="col g6 grow min-h-0 overflow-y-auto overscroll-contain" role="region" aria-label="Danh sách món trong đơn" tabIndex={0}>
             {!lines.length ? (
               <p className="note">Chưa có món. Chạm vào món bên trái để thêm.</p>
             ) : (
@@ -264,4 +235,3 @@ export function PosMainPage() {
     </>
   );
 }
-import { tableStatusLabel } from '../../utils/labels';

@@ -55,7 +55,6 @@ class OpenApiTests extends IntegrationTestBase {
 
     private static final List<String> PATHS = List.of(
             "/api/menu/products", "/api/menu/products/{id}",
-            "/api/pos/approvals",
             "/api/pos/tables", "/api/pos/tables/{id}/clean",
             "/api/pos/reservations", "/api/pos/reservations/{id}",
             "/api/pos/orders", "/api/pos/orders/{id}",
@@ -97,7 +96,7 @@ class OpenApiTests extends IntegrationTestBase {
             "/api/admin/employees", "/api/admin/employees/{id}",
             "/api/admin/employees/{id}/reset-password", "/api/admin/employees/{id}/terminate",
             "/api/admin/employees/{id}/compensations",
-            "/api/me/password", "/api/me/pin",
+            "/api/me/password",
             "/api/admin/roles", "/api/admin/roles/{id}", "/api/admin/permissions",
             "/api/admin/shift-templates", "/api/admin/shift-templates/{id}",
             "/api/admin/schedule", "/api/admin/schedule/cells",

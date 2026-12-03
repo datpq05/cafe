@@ -49,7 +49,6 @@ import { PayPage } from '../pages/customer/PayPage';
 import { PayReturnPage } from '../pages/customer/PayReturnPage';
 import { ProductPage } from '../pages/customer/ProductPage';
 import { ProfilePage } from '../pages/customer/ProfilePage';
-import { QrTablePage } from '../pages/customer/QrTablePage';
 import { QueuePage } from '../pages/customer/QueuePage';
 import { CartContents } from '../features/menu/CartContents';
 import { DevUiPage } from '../pages/DevUiPage';
@@ -64,7 +63,6 @@ import { PosMainPage } from '../pages/pos/PosMainPage';
 import { PosOrdersPage } from '../pages/pos/PosOrdersPage';
 import { PosPayPage } from '../pages/pos/PosPayPage';
 import { SplitBillPage } from '../pages/pos/SplitBillPage';
-import { TablesPage } from '../pages/pos/TablesPage';
 import { StatusPage } from '../pages/StatusPages';
 import { AdminLayout, PosLayout } from '../layouts/StaffLayouts';
 import { CustomerLayout } from '../layouts/CustomerLayout';
@@ -77,7 +75,6 @@ const routes = createRoutesFromElements(<>
       <Route path="menu" element={<MenuPage />}>
         <Route path=":id" element={<ProductPage />} />
       </Route>
-      <Route path="t/:qrToken" element={<QrTablePage />} />
       <Route path="cart" element={<main className="ph"><div className="scr"><h1>Giỏ hàng</h1><CartContents /></div></main>} />
       <Route path="checkout" element={<CheckoutPage />} />
       <Route path="pay/:guestToken" element={<PayPage />} />
@@ -100,7 +97,6 @@ const routes = createRoutesFromElements(<>
         <Route path="/pos/open-shift" element={<StaffGuard permission="CASH_SHIFT"><OpenShiftPage /></StaffGuard>} />
         <Route path="/pos/pay/:id" element={<StaffGuard permission="ORDER_PAYMENT"><PosPayPage /></StaffGuard>} />
         <Route path="/pos/split/:id" element={<StaffGuard permission="ORDER_CREATE"><SplitBillPage /></StaffGuard>} />
-        <Route path="/pos/tables" element={<StaffGuard permission="ORDER_CREATE"><TablesPage /></StaffGuard>} />
         <Route path="/pos/orders" element={<StaffGuard permission="ORDER_CREATE"><PosOrdersPage /></StaffGuard>} />
         <Route path="/pos/orders/:id" element={<StaffGuard permission="ORDER_CREATE"><PosOrdersPage /></StaffGuard>} />
         <Route path="/pos/kitchen" element={<StaffGuard permission="KITCHEN_UPDATE"><KitchenPage /></StaffGuard>} />

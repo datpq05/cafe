@@ -217,8 +217,7 @@ public class OrderSplitServiceImpl implements OrderSplitService {
             throw new AppException(ErrorCode.ORDER_INVALID_TRANSITION, "Món đã được hủy");
         }
         if (item.getDeductedAt() != null) {
-            item.setCancelApprovedBy(approvals.consume(request.getApprovalToken(), CANCEL_PERMISSION,
-                    "order-item:" + itemId));
+            item.setCancelApprovedBy(com.artisan.cafe.configuration.CurrentUser.requirePermission(CANCEL_PERMISSION));
         }
         item.setCancelReason(request.getReason().trim());
         item.setKitchenStatus(KitchenStatus.CANCELLED);
@@ -238,8 +237,7 @@ public class OrderSplitServiceImpl implements OrderSplitService {
                     ? "Không hủy được đơn đã hoàn thành" : "Đơn đã bị hủy trước đó");
         }
         if (items.existsByOrderIdAndDeductedAtIsNotNull(orderId)) {
-            order.setCancelApprovedBy(approvals.consume(request.getApprovalToken(), CANCEL_PERMISSION,
-                    "order:" + orderId));
+            order.setCancelApprovedBy(com.artisan.cafe.configuration.CurrentUser.requirePermission(CANCEL_PERMISSION));
         }
         order.setCancelReason(request.getReason().trim());
         order.setStatus(OrderStatus.CANCELLED);

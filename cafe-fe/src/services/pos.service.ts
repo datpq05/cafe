@@ -106,7 +106,7 @@ export const posService = {
     return (await http.post<CashShiftResponse>(`/api/pos/cash-shifts/${id}/approve`)).data;
   },
 
-  async listOrders(params?: { status?: string; channel?: string; page?: number; size?: number }, signal?: AbortSignal): Promise<PageResponse<PosOrderResponse>> {
+  async listOrders(params?: { status?: string; channel?: string; from?: string; to?: string; page?: number; size?: number }, signal?: AbortSignal): Promise<PageResponse<PosOrderResponse>> {
     return (await http.get<PageResponse<PosOrderResponse>>('/api/pos/orders', { params, signal })).data;
   },
 

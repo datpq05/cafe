@@ -175,6 +175,7 @@ class MomoPaymentsTests extends OrderTestBase {
 
     private String managerCode;
     private String managerPin;
+    private String managerToken;
     private String register;
     private long exact189800;
 
@@ -183,7 +184,9 @@ class MomoPaymentsTests extends OrderTestBase {
         seedCatalog();
         managerCode = Fixtures.unique("MGR");
         managerPin = "654321";
-        fixtures.employee(managerCode, Fixtures.unique("mgr"), PASSWORD, managerPin, "MANAGER");
+        String username = Fixtures.unique("mgr");
+        fixtures.employee(managerCode, username, PASSWORD, managerPin, "MANAGER");
+        managerToken = fixtures.token(username, PASSWORD);
         register = Fixtures.unique("POS");
         fixtures.openCashShift(cashierId, register, 1_000_000);
         long cat = fixtures.category(Fixtures.unique("MMCAT"));
@@ -456,17 +459,14 @@ class MomoPaymentsTests extends OrderTestBase {
 
         // MoMo từ chối -> 502, không ghi payment_refunds
         MOMO_REFUND_RESP.set(Map.of("resultCode", 99, "message", "Refund rejected"));
-        String tok1 = issueRefundApproval(paymentId);
-        send("/api/pos/payments/" + paymentId + "/refunds", cashier,
-                Map.of("amount", 20_000, "reason", "Thử từ chối", "method", "BANK_QR", "approvalToken", tok1),
+        send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
+                Map.of("amount", 20_000, "reason", "Thử từ chối", "method", "BANK_QR"),
                 UUID.randomUUID())
                 .andExpect(status().isBadGateway());
         assertThat(count("SELECT count(*) FROM payment_refunds WHERE payment_id = ?", paymentId)).isZero();
 
         // Hai yêu cầu hoàn 40.000đ song song -> 1 thành công, 1 409 REFUND_EXCEEDS
         MOMO_REFUND_RESP.set(Map.of("resultCode", 0, "message", "Successful."));
-        String tokA = issueRefundApproval(paymentId);
-        String tokB = issueRefundApproval(paymentId);
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         List<Integer> statuses = new ArrayList<>();
@@ -474,15 +474,15 @@ class MomoPaymentsTests extends OrderTestBase {
             Future<Integer> f1 = pool.submit(() -> {
                 ready.countDown();
                 start.await();
-                return send("/api/pos/payments/" + paymentId + "/refunds", cashier,
-                        Map.of("amount", 40_000, "reason", "Hoàn lần 1", "method", "BANK_QR", "approvalToken", tokA),
+                return send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
+                        Map.of("amount", 40_000, "reason", "Hoàn lần 1", "method", "BANK_QR"),
                         UUID.randomUUID()).andReturn().getResponse().getStatus();
             });
             Future<Integer> f2 = pool.submit(() -> {
                 ready.countDown();
                 start.await();
-                return send("/api/pos/payments/" + paymentId + "/refunds", cashier,
-                        Map.of("amount", 40_000, "reason", "Hoàn lần 2", "method", "BANK_QR", "approvalToken", tokB),
+                return send("/api/pos/payments/" + paymentId + "/refunds", managerToken,
+                        Map.of("amount", 40_000, "reason", "Hoàn lần 2", "method", "BANK_QR"),
                         UUID.randomUUID()).andReturn().getResponse().getStatus();
             });
             ready.await();

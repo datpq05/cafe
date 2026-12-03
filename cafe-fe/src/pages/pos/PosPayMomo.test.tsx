@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -22,10 +22,14 @@ const staffSession = {
 
 afterEach(() => {
   useSession.getState().logout();
+  vi.restoreAllMocks();
 });
 
 it('cho phép thu ngân tạo MoMo QR và hủy chờ MoMo trên POS Pay', async () => {
   let cancelledId = 0;
+  const replace = vi.fn();
+  const popup = { opener: window, closed: false, location: { replace }, close: vi.fn() };
+  const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
   server.use(
     http.get('*/api/pos/cash-shifts/current', () => HttpResponse.json(null)),
     http.get('*/api/public/payment-gateways', () =>
@@ -119,6 +123,7 @@ it('cho phép thu ngân tạo MoMo QR và hủy chờ MoMo trên POS Pay', async
   );
 
   const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Tiếp tục thanh toán' }));
   const momoTab = await screen.findByRole('tab', { name: 'MoMo QR' });
   await user.click(momoTab);
 
@@ -126,6 +131,10 @@ it('cho phép thu ngân tạo MoMo QR và hủy chờ MoMo trên POS Pay', async
   await user.click(createBtn);
 
   expect(await screen.findByText(/Đang chờ khách thanh toán MoMo mã MM-A099-1/)).toBeTruthy();
+  expect(open).toHaveBeenCalledWith('', '_blank');
+  expect(replace).toHaveBeenCalledWith('https://test-payment.momo.vn/pay/MM-A099-1');
+  expect(popup.opener).toBeNull();
+  expect(JSON.parse(localStorage.getItem('artisan.pos.payment-return.MM-A099-1')!).orderId).toBe(99);
   expect(screen.getByRole('link', { name: 'Mở trang MoMo' })).toBeTruthy();
 
   const cancelBtn = screen.getByRole('button', { name: 'Hủy chờ MoMo' });

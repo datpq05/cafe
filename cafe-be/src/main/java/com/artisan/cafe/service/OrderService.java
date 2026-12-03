@@ -17,7 +17,7 @@ public interface OrderService {
 
     OrderResponse create(CreateOrderRequest request);
 
-    PageResponse<OrderSummaryResponse> list(OrderStatus status, OrderChannel channel, LocalDate date, String keyword,
+    PageResponse<OrderSummaryResponse> list(OrderStatus status, OrderChannel channel, LocalDate date, LocalDate from, LocalDate to, String keyword,
                                             int page, int size);
 
     OrderResponse get(long id);

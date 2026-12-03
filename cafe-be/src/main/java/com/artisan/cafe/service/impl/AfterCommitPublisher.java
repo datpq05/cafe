@@ -1,6 +1,5 @@
 package com.artisan.cafe.service.impl;
 
-import com.artisan.cafe.common.enums.OrderChannel;
 import com.artisan.cafe.dto.response.RealtimeStatusResponse;
 import com.artisan.cafe.model.Order;
 import java.util.Collections;
@@ -67,11 +66,10 @@ public class AfterCommitPublisher {
     }
 
     /**
-     * Báo màn hình số gọi tải lại GET /api/public/queue. Chỉ đơn mang đi có số gọi; tin không chứa mã đơn
-     * hay thông tin khách.
+     * Báo màn hình số gọi tải lại GET /api/public/queue; tin không chứa mã đơn hay thông tin khách.
      */
     public void publishQueue(Order order) {
-        if (order.getChannel() == OrderChannel.TAKEAWAY) {
+        if (order.getQueueNumber() != null) {
             publish(QUEUE_TOPIC, 0, "QUEUE_CHANGED");
         }
     }

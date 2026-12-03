@@ -181,10 +181,11 @@ public class PublicOrderServiceImpl implements PublicOrderService {
     public PublicOrderResponse addItems(UUID guestToken, PublicAddItemsRequest request, String ip) {
         limit(ip, request.getItems());
         Order order = orders.findForUpdateByGuestToken(guestToken)
-                .filter(o -> o.getSource() == OrderSource.QR)
+                .filter(o -> o.getSource() == OrderSource.QR
+                        || o.getSource() == OrderSource.WEB && o.getChannel() == OrderChannel.DINE_IN)
                 .orElseThrow(() -> new NotFoundException("Không tìm thấy đơn"));
         requireChannelOpen(order.getChannel());
-        Order target = followUp.addTo(order, OrderSource.QR, () -> buildAvailable(request.getItems(), order.getChannel()));
+        Order target = followUp.addTo(order, order.getSource(), () -> buildAvailable(request.getItems(), order.getChannel()));
         discounts.refreshRulePromotions(target.getId());
         em.refresh(target);
         return view(target);
@@ -220,9 +221,6 @@ public class PublicOrderServiceImpl implements PublicOrderService {
 
     private CafeTable resolveTable(PublicCreateOrderRequest request) {
         if (request.getQrToken() == null) {
-            if (request.getChannel() != OrderChannel.TAKEAWAY) {
-                throw new AppException(ErrorCode.INVALID_INPUT, "Đặt tại bàn cần quét mã QR của bàn");
-            }
             return null;
         }
         if (request.getChannel() != OrderChannel.DINE_IN) {

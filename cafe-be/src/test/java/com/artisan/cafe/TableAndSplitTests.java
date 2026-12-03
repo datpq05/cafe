@@ -405,7 +405,8 @@ class TableAndSplitTests extends OrderTestBase {
         JsonNode items = tree(get_("/api/pos/orders/" + order)).get("items");
         long item = items.get(0).get("id").asLong();
 
-        post(itemCancel(order, item), Map.of("reason", "Pha sai", "approvalToken", approve("order-item:" + item)))
+        String manager = fixtures.token(managerCode, PASSWORD);
+        send(itemCancel(order, item), manager, Map.of("reason", "Pha sai"), null)
                 .andExpect(status().isOk());
         var itemAudit = owner.sql("""
                 SELECT employee_id, old_value ->> 'kitchen_status', new_value ->> 'kitchen_status',
@@ -414,11 +415,11 @@ class TableAndSplitTests extends OrderTestBase {
                   AND new_value ->> 'kitchen_status' = 'CANCELLED'""").param(String.valueOf(item))
                 .query((rs, i) -> List.of(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getString(5), rs.getTimestamp(6) != null)).single();
-        assertThat(itemAudit).containsExactly(cashierId, "PREPARING", "CANCELLED", "Pha sai",
+        assertThat(itemAudit).containsExactly(managerId, "PREPARING", "CANCELLED", "Pha sai",
                 String.valueOf(managerId), true);
 
-        post("/api/pos/orders/" + order + "/cancel", Map.of("reason", "Khách bỏ về",
-                "approvalToken", approve("order:" + order))).andExpect(status().isOk());
+        send("/api/pos/orders/" + order + "/cancel", manager, Map.of("reason", "Khách bỏ về"), null)
+                .andExpect(status().isOk());
         var orderAudit = owner.sql("""
                 SELECT employee_id, old_value ->> 'status', new_value ->> 'status', new_value ->> 'cancel_reason',
                        new_value ->> 'cancel_approved_by'
@@ -426,24 +427,16 @@ class TableAndSplitTests extends OrderTestBase {
                   AND new_value ->> 'status' = 'CANCELLED'""").param(String.valueOf(order))
                 .query((rs, i) -> List.of(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
                         rs.getString(5))).single();
-        assertThat(orderAudit).containsExactly(cashierId, "PREPARING", "CANCELLED", "Khách bỏ về",
+        assertThat(orderAudit).containsExactly(managerId, "PREPARING", "CANCELLED", "Khách bỏ về",
                 String.valueOf(managerId));
     }
 
     @Test
-    void aLockedApproverCannotApproveSoTheStartedItemStaysUncancelled() throws Exception {
-        // Chi tiết khóa 5 lần và 5 phút đã kiểm trong ApprovalTests; ở đây kiểm luồng hủy bị chặn theo.
-        String code = Fixtures.unique("mgr");
-        fixtures.employee(code, code, PASSWORD, PIN, "MANAGER");
+    void legacyApprovalEndpointCannotAuthorizeCancellation() throws Exception {
         long order = startedOrder();
         long item = firstItem(order);
-        Map<String, Object> wrong = Map.of("employeeCode", code, "pin", "000000", "permission", "ORDER_CANCEL",
-                "target", "order-item:" + item);
-        for (int attempt = 1; attempt <= 5; attempt++) {
-            post("/api/pos/approvals", wrong).andExpect(status().is(attempt < 5 ? 403 : 423));
-        }
-        post("/api/pos/approvals", Map.of("employeeCode", code, "pin", PIN, "permission", "ORDER_CANCEL",
-                "target", "order-item:" + item)).andExpect(status().isLocked());
+        post("/api/pos/approvals", Map.of("employeeCode", managerCode, "pin", PIN, "permission", "ORDER_CANCEL",
+                "target", "order-item:" + item)).andExpect(status().isNotFound());
         post(itemCancel(order, item), Map.of("reason", "Pha sai")).andExpect(status().isForbidden());
         assertThat(owner.sql("SELECT kitchen_status FROM order_items WHERE id = ?").param(item)
                 .query(String.class).single()).isEqualTo("PREPARING");
@@ -469,56 +462,60 @@ class TableAndSplitTests extends OrderTestBase {
     }
 
     @Test
-    void cancellingAStartedItemNeedsManagerApprovalForThatItemOnly() throws Exception {
+    void cancellingAStartedItemRequiresDirectPermissionEvenWithLegacyToken() throws Exception {
         long order = startedOrder();
         long item = firstItem(order);
         long other = createdId(dineIn(newTable(), line(latteM, 1)));
+        assertThat(count("""
+                SELECT count(*) FROM employee_roles er JOIN role_permissions rp ON rp.role_id = er.role_id
+                WHERE er.employee_id = ? AND rp.permission_code = 'ORDER_CANCEL' AND rp.requires_pin
+                """, cashierId)).isPositive();
 
-        post(itemCancel(order, item), Map.of("reason", "Pha sai")).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("APPROVAL_INVALID"));
-        String forAnother = approve("order-item:" + (item + 1_000));
+        post(itemCancel(order, item), Map.of("reason", "Pha sai")).andExpect(status().isForbidden());
+        String forAnother = UUID.randomUUID().toString();
         post(itemCancel(order, item), Map.of("reason", "Pha sai", "approvalToken", forAnother))
                 .andExpect(status().isForbidden());
-        String wrongPermission = approve("ORDER_REFUND", "order-item:" + item);
+        String wrongPermission = UUID.randomUUID().toString();
         post(itemCancel(order, item), Map.of("reason", "Pha sai", "approvalToken", wrongPermission))
                 .andExpect(status().isForbidden());
 
-        String token = approve("order-item:" + item);
-        post(itemCancel(order, item), Map.of("reason", "Pha sai", "approvalToken", token)).andExpect(status().isOk());
+        String token = UUID.randomUUID().toString();
+        post(itemCancel(order, item), Map.of("reason", "Pha sai", "approvalToken", token))
+                .andExpect(status().isForbidden());
+        send(itemCancel(order, item), fixtures.token(managerCode, PASSWORD), Map.of("reason", "Pha sai"), null)
+                .andExpect(status().isOk());
         assertThat(owner.sql("SELECT cancel_approved_by FROM order_items WHERE id = ?").param(item)
                 .query(Long.class).single()).isEqualTo(managerId);
         assertThat(other).isPositive();
     }
 
     @Test
-    void anApprovalTokenCannotBeUsedTwice() throws Exception {
+    void directPermissionAllowsCancellingMultipleItemsWithoutPin() throws Exception {
         long order = startedOrder(line(latteM, 1), line(latteS, 1));
         JsonNode items = tree(get_("/api/pos/orders/" + order)).get("items");
         long first = items.get(0).get("id").asLong();
         long second = items.get(1).get("id").asLong();
-        String token = approve("order-item:" + first);
-
-        post(itemCancel(order, first), Map.of("reason", "Pha sai", "approvalToken", token))
+        String manager = fixtures.token(managerCode, PASSWORD);
+        send(itemCancel(order, first), manager, Map.of("reason", "Pha sai"), null)
                 .andExpect(status().isOk());
-        post(itemCancel(order, second), Map.of("reason", "Pha sai", "approvalToken", token))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("APPROVAL_INVALID"));
+        send(itemCancel(order, second), manager, Map.of("reason", "Pha sai"), null)
+                .andExpect(status().isOk());
         assertThat(owner.sql("SELECT kitchen_status FROM order_items WHERE id = ?").param(second)
-                .query(String.class).single()).isNotEqualTo("CANCELLED");
+                .query(String.class).single()).isEqualTo("CANCELLED");
     }
 
     @Test
-    void theSameApprovalTokenUsedFromTwoTerminalsCancelsOnlyOnce() throws Exception {
+    void concurrentCancellationByAuthorizedEmployeeSucceedsOnlyOnce() throws Exception {
         long order = startedOrder();
         long item = firstItem(order);
-        String token = approve("order-item:" + item);
-        var body = Map.of("reason", "Pha sai", "approvalToken", token);
+        String manager = fixtures.token(managerCode, PASSWORD);
+        var body = Map.of("reason", "Pha sai");
 
-        List<Integer> codes = race(() -> post(itemCancel(order, item), body), () -> post(itemCancel(order, item), body));
+        List<Integer> codes = race(() -> send(itemCancel(order, item), manager, body, null),
+                () -> send(itemCancel(order, item), manager, body, null));
 
         assertThat(codes).containsOnlyOnce(200);
         assertThat(codes).noneMatch(c -> c >= 500);
-        assertThat(count("SELECT count(*) FROM approval_tokens WHERE id = ?::uuid AND used_at IS NOT NULL", token))
-                .isEqualTo(1);
     }
 
     @Test
@@ -532,11 +529,11 @@ class TableAndSplitTests extends OrderTestBase {
         long started = startedOrder();
         post("/api/pos/orders/" + started + "/cancel", Map.of("reason", "Khách bỏ về"))
                 .andExpect(status().isForbidden());
-        String token = approve("order:" + started);
-        post("/api/pos/orders/" + started + "/cancel", Map.of("reason", "Khách bỏ về", "approvalToken", token))
+        String manager = fixtures.token(managerCode, PASSWORD);
+        send("/api/pos/orders/" + started + "/cancel", manager, Map.of("reason", "Khách bỏ về"), null)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
         assertThat(orderValue(started, "cancel_approved_by")).isEqualTo(String.valueOf(managerId));
-        post("/api/pos/orders/" + started + "/cancel", Map.of("reason", "Lần ba", "approvalToken", token))
+        send("/api/pos/orders/" + started + "/cancel", manager, Map.of("reason", "Lần ba"), null)
                 .andExpect(status().isConflict());
     }
 
@@ -652,16 +649,6 @@ class TableAndSplitTests extends OrderTestBase {
 
     private static String itemCancel(long order, long item) {
         return "/api/pos/orders/" + order + "/items/" + item + "/cancel";
-    }
-
-    private String approve(String target) throws Exception {
-        return approve("ORDER_CANCEL", target);
-    }
-
-    private String approve(String permission, String target) throws Exception {
-        JsonNode result = tree(post("/api/pos/approvals", Map.of("employeeCode", managerCode, "pin", PIN,
-                "permission", permission, "target", target)));
-        return result.get("approvalToken").asString();
     }
 
     private ResultActions post(String path, Object body) throws Exception {

@@ -11,7 +11,7 @@ import { ProductImage } from '../../features/menu/ProductGrid';
 export function HomePage() {
   const navigate = useNavigate();
   const cart = useCartPreview();
-  const { session, qrTable, lastGuestToken } = useCustomerSession();
+  const { session, lastGuestToken } = useCustomerSession();
   const productsQuery = useProducts({ page: 0, size: 20 });
 
   const loyaltyQuery = useQuery({
@@ -51,11 +51,6 @@ export function HomePage() {
             {session && <Link className="btn s" to="/notifications">Thông báo{meQuery.data?.unreadNotificationCount != null ? ` (${meQuery.data.unreadNotificationCount} chưa đọc)` : ''}</Link>}
           </div>
           <p className="mut sm">Cà phê rang xay & bánh ngọt tươi mỗi ngày</p>
-          {qrTable && (
-            <div className="note">
-              <b>Bạn đang ở bàn {qrTable.code} · {qrTable.area}.</b> Món gọi sẽ mang tới bàn.
-            </div>
-          )}
           {session ? (
             <>
               <Link className="opt" to="/loyalty">

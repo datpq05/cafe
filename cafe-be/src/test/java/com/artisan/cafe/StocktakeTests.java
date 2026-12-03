@@ -246,22 +246,27 @@ class StocktakeTests extends OrderTestBase {
         assertThat(owner.sql("SELECT on_hand FROM ingredients WHERE id = ?").param(ingId)
                 .query(BigDecimal.class).single()).isEqualByComparingTo("700.000");
 
-        // Pha chế (có STOCK_MANAGE qua PIN) lập phiếu hủy 300g -> tồn còn 400g (< min_stock 500g) -> phát cảnh báo realtime
-        String pinToken = tree(send("/api/pos/approvals", barista,
-                Map.of("employeeCode", managerCode, "pin", managerPin,
-                        "permission", "STOCK_MANAGE", "target", "stock-document:create"), null)
-                .andExpect(status().isOk())).get("approvalToken").asString();
+        // Quyền qua PIN không còn hợp lệ; nhân viên có quyền trực tiếp lập phiếu.
+        mvc.perform(post("/api/admin/stock-documents")
+                        .header("Authorization", barista)
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of(
+                                "kind", "WASTE", "reason", "Hỏng do nhiệt độ",
+                                "lines", List.of(Map.of("ingredientId", ingId, "quantity", 300))))))
+                .andExpect(status().isForbidden());
 
         long wasteId = tree(mvc.perform(post("/api/admin/stock-documents")
-                        .header("Authorization", barista)
+                        .header("Authorization", serverToken)
                         .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of(
                                 "kind", "WASTE",
                                 "reason", "Hỏng do nhiệt độ",
-                                "approvalToken", pinToken,
                                 "lines", List.of(Map.of("ingredientId", ingId, "quantity", 300))))))
                 .andExpect(status().isCreated())).get("id").asLong();
+        assertThat(owner.sql("SELECT created_by FROM stock_documents WHERE id = ?").param(wasteId)
+                .query(Long.class).single()).isEqualTo(serverId);
 
         mvc.perform(post("/api/admin/stock-documents/" + wasteId + "/post")
                         .header("Authorization", managerToken)

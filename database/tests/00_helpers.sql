@@ -1,4 +1,17 @@
 -- Hàm hỗ trợ kiểm thử. Chỉ tạo trong database cafe_test.
+-- Nhân viên bổ sung chỉ phục vụ các kịch bản nhiều người, không có tài khoản đăng nhập.
+INSERT INTO employees (code, full_name, phone, position, employment_type, has_insurance, hired_on) VALUES
+  ('NV04', 'Thu ngân kiểm thử', '0000000004', 'Thu ngân', 'FULL_TIME', true, '2025-03-15'),
+  ('NV05', 'Pha chế kiểm thử', '0000000005', 'Pha chế', 'PART_TIME', false, '2025-06-01'),
+  ('NV07', 'Phục vụ kiểm thử', '0000000007', 'Phục vụ', 'PART_TIME', false, '2025-07-01'),
+  ('NV08', 'Pha chế kiểm thử 2', '0000000008', 'Pha chế', 'PART_TIME', false, '2025-07-01'),
+  ('NV10', 'Phục vụ kiểm thử 2', '0000000010', 'Phục vụ', 'PART_TIME', false, '2026-01-01');
+INSERT INTO employee_roles (employee_id, role_id)
+SELECT e.id, r.id FROM employees e JOIN roles r ON r.code = CASE
+  WHEN e.position = 'Thu ngân' THEN 'CASHIER'
+  WHEN e.position = 'Pha chế' THEN 'BARISTA' ELSE 'SERVER' END
+WHERE e.code IN ('NV04', 'NV05', 'NV07', 'NV08', 'NV10');
+
 CREATE OR REPLACE FUNCTION t_ok(label text, cond boolean) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF cond IS NOT TRUE THEN RAISE EXCEPTION 'KHÔNG ĐẠT: %', label; END IF; END $$;
 

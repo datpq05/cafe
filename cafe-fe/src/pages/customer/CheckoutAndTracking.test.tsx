@@ -41,16 +41,10 @@ const latteProduct = {
   variants: [{ id: 10, name: 'M', price: 55000 }],
 };
 
-it('khóa nút đặt khi giỏ trống và xác nhận QR bàn', async () => {
-  server.use(
-    http.get('*/api/public/tables/qr-123', () => HttpResponse.json({ code: 'B02', area: 'Tầng 1' })),
-    http.get('*/api/public/tables/qr-bad', () => HttpResponse.json({ message: 'Bàn không tồn tại' }, { status: 404 })),
-  );
-
-  renderAt('/t/qr-123');
-  expect(await screen.findByText(/Bàn B02 · Tầng 1/)).toBeTruthy();
-
+it('khóa nút đặt khi giỏ trống và cho chọn hình thức không cần bàn', () => {
   renderAt('/checkout');
+  expect(screen.getByRole('button', { name: 'Tại chỗ' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Mang đi' })).toBeTruthy();
   const submitBtn = screen.getByRole('button', { name: 'Xác nhận đặt món' });
   expect((submitBtn as HTMLButtonElement).disabled).toBe(true);
 });

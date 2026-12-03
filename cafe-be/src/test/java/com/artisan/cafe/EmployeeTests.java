@@ -92,28 +92,17 @@ class EmployeeTests extends IntegrationTestBase {
         mvc.perform(get("/api/me/schedule?week=2026-12-07").header("Authorization", empToken))
                 .andExpect(status().isOk());
 
-        // 3. Đặt PIN theo FR-001: từ chối lặp số hoặc 1234, chấp nhận PIN hợp lệ
+        // API PIN cũ không còn được hỗ trợ.
+        String pinHashBefore = ownerValue("SELECT coalesce(pin_hash, '') FROM employees WHERE id = " + empId);
         mvc.perform(put("/api/me/pin")
                         .header("Authorization", empToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"pin": "1111"}
                                 """))
-                .andExpect(status().isBadRequest());
-        mvc.perform(put("/api/me/pin")
-                        .header("Authorization", empToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"pin": "1234"}
-                                """))
-                .andExpect(status().isBadRequest());
-        mvc.perform(put("/api/me/pin")
-                        .header("Authorization", empToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"pin": "4829"}
-                                """))
-                .andExpect(status().isOk());
+                .andExpect(status().isNotFound());
+        assertThat(ownerValue("SELECT coalesce(pin_hash, '') FROM employees WHERE id = " + empId))
+                .isEqualTo(pinHashBefore);
 
         // 4. Cho nghỉ việc -> token cũ trả 401 và ca tương lai bị hủy
         mvc.perform(post("/api/admin/employees/" + empId + "/terminate")
